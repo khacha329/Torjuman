@@ -15,6 +15,7 @@ import type {
   HadithConfirmation,
   HadithRecord,
   LibraryFolder,
+  MatnSharhLink,
   Page,
   QulCompilation,
   QulEntry,
@@ -127,6 +128,8 @@ import {
   listGlossary,
   listLibraryFolders,
   listMarks,
+  listMatnSharhLinks,
+  listMatnSharhLinksOfSharh,
   listProfiles,
   listQuickTranslations,
   listShareRecords,
@@ -139,6 +142,7 @@ import {
   putHadithConfirmation,
   putLibraryFolder,
   putMarks,
+  putMatnSharhLink,
   putProfile,
   putQuickTranslation,
   putReadingPosition,
@@ -588,6 +592,20 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async deleteLibraryFolder(id: string): Promise<void> {
     return deleteLibraryFolder(this.lazyHandle, id, Date.now());
+  }
+
+  // ---------------------------------------------- matns linked to their sharḥs
+
+  async listMatnSharhLinks(matnShamelaId: number): Promise<MatnSharhLink[]> {
+    return listMatnSharhLinks(this.lazyHandle, matnShamelaId);
+  }
+
+  async listMatnSharhLinksOfSharh(sharhShamelaId: number): Promise<MatnSharhLink[]> {
+    return listMatnSharhLinksOfSharh(this.lazyHandle, sharhShamelaId);
+  }
+
+  async putMatnSharhLink(link: MatnSharhLink): Promise<void> {
+    return putMatnSharhLink(this.lazyHandle, link);
   }
 
   // ---------------------------------------------- confirmed ḥadīth, per passage

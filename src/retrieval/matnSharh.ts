@@ -1,7 +1,7 @@
-import type { Page } from '../types';
+import type { MatnSharhResult, Page } from '../types';
 import { markedPattern, parseArabicNumber } from '../lib/arabic';
 import {
-  MAX_CELLS, placeExplanations, wordsOf, type MatnSharhResult, type PrintedWord, type SharhReading, type SourceBlock,
+  MAX_CELLS, placeExplanations, wordsOf, type PrintedWord, type SharhReading, type SourceBlock,
 } from './matnAlign';
 
 // Which note of a sharḥ explains which words of its matn
@@ -30,6 +30,12 @@ import {
 //   back and forth.
 // - Notes are paired with markers in order, inside one printed page, because
 //   the numbering starts again on each.
+
+/**
+ * Raised by one with every change that can move a match, here or in
+ * matnAlign.ts: a stored match made by another number is rebuilt.
+ */
+export const MATCHER_VERSION = 1;
 
 /** The parts of a book the matcher reads: its blocks in book order, its pages. */
 export interface MatnSharhBook {
@@ -67,7 +73,7 @@ const openingNumber = (text: string): number | null => {
   return found ? parseArabicNumber(found[1]) : null;
 };
 
-/** One page of the sharḥ, in printed order. `sheet` is its volume and printed page. */
+/** One page of the sharḥ, in printed order, without its footnotes. `sheet` is its volume and printed page. */
 interface SharhPage {
   blocks: SourceBlock[];
   volume: number;
@@ -75,7 +81,7 @@ interface SharhPage {
   sheet: string;
 }
 
-function pagesInPrintedOrder(sharh: MatnSharhBook): SharhPage[] {
+export function pagesInPrintedOrder(sharh: MatnSharhBook): SharhPage[] {
   const known = new Map(sharh.pages.map((page) => [page.id, page]));
   const pages = new Map<string, SharhPage>();
   let volume = 0;

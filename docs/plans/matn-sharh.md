@@ -145,6 +145,12 @@ place is saved the block leaves the address, so a reload or a return from Settin
 stays there. It also changed `blockLayout.ts`: a jump to the top of the screen is
 checked a second time, as centred ones were, since a fresh load landed 55 px low.
 
+PR 4 as built: a choice is held to its whole matn paragraph and its whole note, as
+words. One that lapses is kept, marked, and shown as "Not sure"; it stands again if its
+words come back. A restore joins a backup's links to the tablet's: of a pair in both, the
+row changed later, with the choices of both. Left for PR 5: what identifies a book's text
+in `matchedFrom`, and naming the links in the backup's count (`describeWorkBundle`).
+
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates
 STATUS, and ARCHITECTURE where a flow changes.

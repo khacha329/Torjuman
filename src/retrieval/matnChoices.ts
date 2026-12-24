@@ -1,0 +1,98 @@
+import type {
+  Block, MatchedNote, MatnSharhAnswer, MatnSharhChoice, MatnSharhResult,
+} from '../types';
+import { sha256 } from '../lib/hash';
+import { wordsOf } from './matnAlign';
+import { pagesInPrintedOrder, type MatnSharhBook } from './matnSharh';
+
+// The owner's choices about the notes the matcher was not sure of, and what
+// becomes of them when the matches are rebuilt (docs/plans/matn-sharh.md).
+//
+// The rule is the owner's: a choice stays only if its matn words and its note
+// are unchanged; otherwise the note is "Not sure" again. Both are compared as
+// the matcher reads them, by `wordsOf`: vowels and punctuation are not a
+// change, a word is.
+//
+// - "Its matn words" are the whole paragraph they stand in. A place is a count
+//   of words from the paragraph's start, so a word added before it would point
+//   the choice at another word; and the few words before a place can be the
+//   same in two paragraphs, where a whole paragraph is not.
+// - "Its note" runs to the next note, as it does for the reader. So a note is
+//   changed too when a new one is found inside it.
+//
+// Where it cannot tell, it asks again: a wrong place shown as the owner's own
+// choice costs more than a question does. Pure, as the matcher is.
+
+/** The matn and the sharḥ, and what the matcher made of them. */
+export interface MatchedBooks {
+  matn: MatnSharhBook;
+  sharh: MatnSharhBook;
+  result: MatnSharhResult;
+}
+
+const hashOf = (texts: readonly string[]) => sha256(texts.map((text) => wordsOf(text).join(' ')).join('\n'));
+
+/** The two hashes of a choice as these books have it; null for a text they lack. */
+function hashesIn({ matn, sharh, result }: MatchedBooks) {
+  const paragraphs = new Map(matn.blocks.map((block) => [block.id, block.text]));
+  const printed: Pick<Block, 'id' | 'text'>[] = pagesInPrintedOrder(sharh).flatMap((page) => page.blocks);
+  const rows = new Map(printed.map((block, row) => [block.id, row]));
+  const opens = new Set(result.kind === 'matched' ? result.notes.map((note) => note.blockId) : []);
+
+  return {
+    matn(answer: MatnSharhAnswer): string | null {
+      const places = answer.kind === 'place' ? [answer.place] : answer.offered;
+      const texts = [...new Set(places.map((place) => place.blockId))].map((id) => paragraphs.get(id));
+      return texts.every((text) => text !== undefined) ? hashOf(texts) : null;
+    },
+    note(noteBlockId: string): string | null {
+      const first = rows.get(noteBlockId);
+      if (first === undefined || !opens.has(noteBlockId)) return null;
+      let end = first + 1;
+      while (end < printed.length && !opens.has(printed[end].id)) end++;
+      return hashOf(printed.slice(first, end).map((block) => block.text));
+    },
+  };
+}
+
+/** A new choice, tied to the words it is made on. Null when these books do not have them. */
+export function makeChoice(
+  noteBlockId: string,
+  answer: MatnSharhAnswer,
+  books: MatchedBooks,
+  chosenAt: number,
+): MatnSharhChoice | null {
+  const hashes = hashesIn(books);
+  const matnHash = hashes.matn(answer);
+  const noteHash = hashes.note(noteBlockId);
+  if (matnHash === null || noteHash === null) return null;
+  return { noteBlockId, answer, matnHash, noteHash, stands: true, chosenAt };
+}
+
+/**
+ * The choices after a rebuild, each judged afresh against the new books and
+ * matches. None is dropped: one that no longer holds has `stands` false, and
+ * stands again if a later rebuild finds its words back.
+ */
+export function carryChoices(choices: readonly MatnSharhChoice[], rebuilt: MatchedBooks): MatnSharhChoice[] {
+  if (choices.length === 0) return [];
+  const hashes = hashesIn(rebuilt);
+  return choices.map((choice) => ({
+    ...choice,
+    stands: hashes.matn(choice.answer) === choice.matnHash && hashes.note(choice.noteBlockId) === choice.noteHash,
+  }));
+}
+
+/**
+ * What to show for a note: the owner's answer while it stands. A note whose
+ * answer no longer stands is unsure even where the matcher is now confident:
+ * the owner answered once, and is asked again rather than overruled.
+ */
+export function noteStanding(
+  note: MatchedNote,
+  choices: readonly MatnSharhChoice[],
+): MatchedNote['certainty'] | MatnSharhAnswer {
+  const choice = choices.find(({ noteBlockId }) => noteBlockId === note.blockId);
+  if (!choice) return note.certainty;
+  return choice.stands ? choice.answer : 'unsure';
+}

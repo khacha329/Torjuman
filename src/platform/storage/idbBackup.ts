@@ -2,7 +2,7 @@ import type { IDBPDatabase } from 'idb';
 import type { WorkBundle, WorkRestoreReport } from './StorageAdapter';
 import { DB_VERSION, type SameUnion, type Schema } from './idbSchema';
 import type { SearchEntry } from './idbLibrary';
-import { putSettings, SETTINGS_KEY } from './idbWork';
+import { mergeMatnSharhLinks, putSettings, SETTINGS_KEY } from './idbWork';
 
 // The work backup: export the user's work (and the retrieval cache it leans
 // on) as one bundle, and restore one. Moved verbatim from IdbStorageAdapter.ts
@@ -46,6 +46,9 @@ const WORK_STORES = [
   // 14. Absent on every earlier backup, which `write` handles. Not counted in
   // the restore's "Restored N card(s)": they are not cards until kept as one.
   'quickTranslations',
+  // After it for the same reason: matns linked to their sharḥs, version 15.
+  // Absent on every earlier backup, which leaves the tablet's own untouched.
+  'matnSharhLinks',
 ] as const;
 
 type WorkStore = (typeof WORK_STORES)[number];
@@ -118,7 +121,9 @@ export async function importWork(
   };
 
   for (const store of WORK_STORES) {
-    await write(store, bundle[store]);
+    // Joined to the tablet's own rather than put over them; its comment says why.
+    if (store === 'matnSharhLinks') await mergeMatnSharhLinks(handle, bundle.matnSharhLinks ?? []);
+    else await write(store, bundle[store]);
   }
   if (bundle.settings) await putSettings(handle, bundle.settings);
 

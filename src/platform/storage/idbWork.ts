@@ -6,6 +6,7 @@ import type {
   GlossaryEntry,
   HadithConfirmation,
   LibraryFolder,
+  MatnSharhLink,
   Mark,
   QuickTranslation,
   ReadingPosition,
@@ -21,7 +22,8 @@ import type { Schema } from './idbSchema';
 // settings, explanation and sharḥ cards, share records and word glosses —
 // and, since version 12, how the library is arranged (placements, folders);
 // since version 13, the owner's confirmed ḥadīth per quoted passage; since
-// version 14, Reading mode's quick translations.
+// version 14, Reading mode's quick translations; since version 15, matns linked
+// to their sharḥs.
 // Moved verbatim from IdbStorageAdapter.ts in restructure Phase 4 step 4f
 // (docs/refactor/plans/phase4-storage.md), each method made a function whose
 // first parameter fetches the database handle — a fetcher rather than the
@@ -357,6 +359,99 @@ export async function deleteLibraryFolder(
     tx.objectStore('libraryFolders').delete(id),
   ]);
   await tx.done;
+}
+
+// Matns linked to their sharḥs (version 15; see MatnSharhLink).
+
+/** Every key that begins with this matn: an array sorts after any number. */
+const linksOfMatn = (matnShamelaId: number) =>
+  IDBKeyRange.bound([matnShamelaId], [matnShamelaId, []]);
+
+export async function listMatnSharhLinks(
+  handle: () => IDBPDatabase<Schema>,
+  matnShamelaId: number,
+): Promise<MatnSharhLink[]> {
+  return handle().getAll('matnSharhLinks', linksOfMatn(matnShamelaId));
+}
+
+export async function listMatnSharhLinksOfSharh(
+  handle: () => IDBPDatabase<Schema>,
+  sharhShamelaId: number,
+): Promise<MatnSharhLink[]> {
+  return handle().getAllFromIndex('matnSharhLinks', 'bySharh', sharhShamelaId);
+}
+
+/**
+ * Writes the link and, when it is active, turns the matn's others off, in one
+ * transaction: a failure between two would leave the matn with two sharḥs, or
+ * with none. The others keep their `updatedAt`: nothing in them was decided.
+ */
+export async function putMatnSharhLink(
+  handle: () => IDBPDatabase<Schema>,
+  link: MatnSharhLink,
+): Promise<void> {
+  const tx = handle().transaction('matnSharhLinks', 'readwrite');
+  const others = link.active
+    ? (await tx.store.getAll(linksOfMatn(link.matnShamelaId))).filter(
+        (other) => other.active && other.sharhShamelaId !== link.sharhShamelaId,
+      )
+    : [];
+  await Promise.all([
+    ...others.map((other) => tx.store.put({ ...other, active: false })),
+    tx.store.put(link),
+  ]);
+  await tx.done;
+}
+
+/**
+ * A work backup's links joined to the tablet's own, in one transaction.
+ *
+ * Not written over them, as the other stores' rows are: one row holds every
+ * choice made on a pair of books, so an older backup would take away all the
+ * choices made since. Of a pair in both, the row changed later is kept (the
+ * file's, when equal), with the choices of both. And of a matn's links only the
+ * one changed last stays active, since the file and the tablet may each have
+ * brought one.
+ */
+export async function mergeMatnSharhLinks(
+  handle: () => IDBPDatabase<Schema>,
+  links: MatnSharhLink[],
+): Promise<void> {
+  const tx = handle().transaction('matnSharhLinks', 'readwrite');
+  for (const matnShamelaId of new Set(links.map((link) => link.matnShamelaId))) {
+    const rows = new Map(
+      (await tx.store.getAll(linksOfMatn(matnShamelaId))).map((row) => [row.sharhShamelaId, row]),
+    );
+    for (const link of links) {
+      if (link.matnShamelaId !== matnShamelaId) continue;
+      const own = rows.get(link.sharhShamelaId);
+      rows.set(link.sharhShamelaId, own ? joinLinks(own, link) : link);
+    }
+    const active = [...rows.values()]
+      .filter((row) => row.active)
+      .reduce<MatnSharhLink | null>((last, row) => (last && last.updatedAt > row.updatedAt ? last : row), null);
+    await Promise.all(
+      [...rows.values()].map((row) => tx.store.put({ ...row, active: row === active })),
+    );
+  }
+  await tx.done;
+}
+
+/** Two copies of one link: the later row, with the later choice for each note. */
+function joinLinks(own: MatnSharhLink, file: MatnSharhLink): MatnSharhLink {
+  const [kept, other] = own.updatedAt > file.updatedAt ? [own, file] : [file, own];
+  const [from, otherFrom] = [kept.matchedFrom, other.matchedFrom];
+  const sameTexts =
+    from.matcher === otherFrom.matcher && from.matn === otherFrom.matn && from.sharh === otherFrom.sharh;
+  const choices = new Map(kept.choices.map((choice) => [choice.noteBlockId, choice]));
+  for (const choice of other.choices) {
+    const same = choices.get(choice.noteBlockId);
+    if (same && same.chosenAt >= choice.chosenAt) continue;
+    // Whether it stands was judged on the other row's texts. On different ones
+    // nobody has judged it, so it waits, unsure, for the next rebuild.
+    choices.set(choice.noteBlockId, { ...choice, stands: choice.stands && sameTexts });
+  }
+  return { ...kept, choices: [...choices.values()] };
 }
 
 // The owner's confirmed ḥadīth per quoted passage (version 13; see

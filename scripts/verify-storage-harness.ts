@@ -216,6 +216,37 @@ function confirmation(bookId: string, blockId: string, quote: string, name: stri
   return row;
 }
 
+/**
+ * A matn linked to a sharḥ (version 15): one sure note, one the matcher only
+ * has a range for, and the owner's choice about that one.
+ */
+function link(matn: number, sharh: number, extra: Row = {}): Row {
+  const place = (row: number, word: number) => ({ blockId: `shamela-${matn}:p1:${row}`, word });
+  return {
+    matnShamelaId: matn, sharhShamelaId: sharh, active: true,
+    result: {
+      kind: 'matched',
+      notes: [
+        { blockId: `shamela-${sharh}:p1:0`, certainty: 'confident', by: 'matn', place: place(0, 2), range: null },
+        { blockId: `shamela-${sharh}:p1:1`, certainty: 'unsure', by: 'between', place: null, range: { from: place(0, 2), to: place(1, 1) } },
+      ],
+      paragraphs: [{ blockId: `shamela-${matn}:p1:0`, status: 'noted' }, { blockId: `shamela-${matn}:p1:1`, status: 'unsure' }],
+    },
+    choices: [choice(sharh, 1)],
+    matchedFrom: { matcher: 1, matn: 'matn-text-1', sharh: 'sharh-text-1' },
+    linkedAt: T0, updatedAt: T0, ...extra,
+  };
+}
+
+/** A choice about the sharḥ's note at `row`. */
+function choice(sharh: number, row: number, extra: Row = {}): Row {
+  return {
+    noteBlockId: `shamela-${sharh}:p1:${row}`,
+    answer: { kind: 'place', place: { blockId: 'shamela-990001:p1:1', word: 1 } },
+    matnHash: 'matn-hash', noteHash: `note-hash-${row}`, stands: true, chosenAt: T0, ...extra,
+  };
+}
+
 function shareRecord(id: string, bookId: string, createdAt: number): Row {
   return {
     id, key: `share-key-${id}`, title: `مشاركة ${id}`, bookId, bookTitle: 'كتاب تجريبي',
@@ -231,7 +262,7 @@ const SETTINGS: Row = {
 };
 
 /**
- * One or two rows in each of the 28 stores — every store the whole-tablet
+ * One or two rows in each of the 29 stores — every store the whole-tablet
  * transfer moves, the backup reads, or an upgrade must keep. Keys are chosen
  * so key order differs from insertion order in the stores whose order a
  * method sorts.
@@ -322,6 +353,12 @@ export function syntheticRows(): Rows {
         vowelling: { text: 'الطَّهَارَةُ شَرْطُ الصَّلَاةِ', model: 'synthetic-vowelling-model', createdAt: T0 + 3 },
       }),
       quick('quick-b1', B, 'quick-cache-b1'),
+    ],
+    // Version 15. A's sharḥ, and the one it replaced, turned off with its
+    // choice kept; neither sharḥ is a book on this tablet.
+    matnSharhLinks: [
+      link(990001, 990007, { updatedAt: T0 + 5 }),
+      link(990001, 990006, { active: false }),
     ],
   };
 }
@@ -454,7 +491,7 @@ const ALL_STORES = Object.keys(syntheticRows());
 /** The stores a work backup carries (exportWork's fields, settings included). */
 const WORK_STORES = ['cards', 'explanationCards', 'sharhCards', 'marks', 'glossary', 'profiles', 'positions',
   'wordGlosses', 'quranVerses', 'hadiths', 'shareRecords', 'qulCompilations', 'bookPlacements', 'libraryFolders',
-  'hadithConfirmations', 'quickTranslations', 'settings'];
+  'hadithConfirmations', 'quickTranslations', 'matnSharhLinks', 'settings'];
 
 const phases: Record<string, Phase> = {
   // -------------------------------------------------- schema and upgrades
@@ -591,6 +628,9 @@ const phases: Record<string, Phase> = {
       ['listLibraryFolders', 'listLibraryFolders', () => s.listLibraryFolders()],
       ['putLibraryFolder', 'putLibraryFolder', () => s.putLibraryFolder(r('libraryFolders'))],
       ['deleteLibraryFolder', 'deleteLibraryFolder', () => s.deleteLibraryFolder('folder-d1')],
+      ['listMatnSharhLinks', 'listMatnSharhLinks', () => s.listMatnSharhLinks(990001)],
+      ['listMatnSharhLinksOfSharh', 'listMatnSharhLinksOfSharh', () => s.listMatnSharhLinksOfSharh(990007)],
+      ['putMatnSharhLink', 'putMatnSharhLink', () => s.putMatnSharhLink(r('matnSharhLinks'))],
       ['getHadithConfirmations', 'getHadithConfirmations', () => s.getHadithConfirmations(A)],
       ['putHadithConfirmation', 'putHadithConfirmation', () => s.putHadithConfirmation(r('hadithConfirmations', 1))],
       ['deleteHadithConfirmation', 'deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
@@ -1040,6 +1080,35 @@ const phases: Record<string, Phase> = {
   },
 
   /**
+   * A matn linked to its sharḥs (version 15): found from the matn (and not from
+   * a matn whose id is next to it) and from the sharḥ; a second sharḥ linked
+   * turns the first off and keeps its choices, and leaves another matn's link
+   * alone; an inactive row written turns nothing off; both books deleted, every
+   * row still there.
+   */
+  async 'family-matn-sharh-links'() {
+    const record = new Recorder();
+    const s = await opened(record);
+    await record.step('listMatnSharhLinks (empty)', () => s.listMatnSharhLinks(990001));
+    await record.step('putMatnSharhLink 990001 to 990006', () => s.putMatnSharhLink(link(990001, 990006) as never));
+    await record.step('putMatnSharhLink 990002 to 990006 (one sharḥ of two matns)', () => s.putMatnSharhLink(link(990002, 990006) as never));
+    await record.step('putMatnSharhLink 990001 to 990007 (replaces 990006)', () =>
+      s.putMatnSharhLink(link(990001, 990007, { choices: [], updatedAt: T0 + 5 }) as never));
+    await record.step('listMatnSharhLinks 990001 (990006 off, its choice kept)', () => s.listMatnSharhLinks(990001));
+    await record.step('listMatnSharhLinks 990002 (still on)', () => s.listMatnSharhLinks(990002));
+    await record.step('listMatnSharhLinks 990000 (none)', () => s.listMatnSharhLinks(990000));
+    await record.step('listMatnSharhLinksOfSharh 990006', () => s.listMatnSharhLinksOfSharh(990006));
+    await record.step('putMatnSharhLink 990001 to 990006, still off, with no match', () =>
+      s.putMatnSharhLink(link(990001, 990006, { active: false, result: { kind: 'unsupported-layout' }, updatedAt: T0 + 6 }) as never));
+    await record.step('listMatnSharhLinks 990001 (990007 still on)', () => s.listMatnSharhLinks(990001));
+    await pageHelpers().put({ books: [book(A, 990001, 'كتاب المثال'), book('shamela-990007', 990007, 'شرح المثال')] });
+    await record.step('deleteBook, the matn', () => s.deleteBook(A));
+    await record.step('deleteBook, the sharḥ', () => s.deleteBook('shamela-990007'));
+    await record.step('listMatnSharhLinks 990001 after both are deleted', () => s.listMatnSharhLinks(990001));
+    return record.result();
+  },
+
+  /**
    * The owner's confirmed ḥadīth per quoted passage (version 13): rows read by
    * book through the index, a passage confirmed again (a different candidate,
    * the same key) replacing its row, a confirmation withdrawn and a missing
@@ -1289,6 +1358,35 @@ const phases: Record<string, Phase> = {
     if (input.dropHadithConfirmations) delete bundle.hadithConfirmations;
     // A backup written before version 14 has no quick translations.
     if (input.dropQuickTranslations) delete bundle.quickTranslations;
+    // The file as version 14 wrote it.
+    if (input.asVersion14) {
+      delete bundle.matnSharhLinks;
+      bundle.version = 14;
+    }
+    // Links made on this tablet, met by the file's two (990007, on, and 990006,
+    // off). 990007: changed here since, so this row is kept and stays off, with
+    // its own later choice for note 1; the file's older one for note 2 it lacks
+    // comes in, not standing, since this row was matched on another text.
+    // 990006: older here, so the file's row wins, and this one's choice for
+    // note 3 comes in standing, the texts being the same. 990008: only here,
+    // and changed last, so it is the one that stays on. And another matn's.
+    if (input.ownLinks) {
+      const file = (bundle.matnSharhLinks as Row[] | undefined)?.find((row) => row.sharhShamelaId === 990007);
+      (file?.choices as Row[] | undefined)?.push(choice(990007, 2));
+      await pageHelpers().put({
+        matnSharhLinks: [
+          link(990001, 990007, {
+            active: false, updatedAt: T0 + 20,
+            matchedFrom: { matcher: 1, matn: 'matn-text-1', sharh: 'sharh-text-2' },
+            choices: [choice(990007, 1, { answer: { kind: 'none', offered: [{ blockId: `${A}:p1:0`, word: 2 }] }, chosenAt: T0 + 20 })],
+          }),
+          link(990001, 990006, { active: false, updatedAt: T0 - 5, choices: [choice(990006, 3)] }),
+          link(990001, 990008, { updatedAt: T0 + 30 }),
+          link(990002, 990009),
+        ],
+      });
+      await record.snapshot('before');
+    }
     if (input.extraReferencedBook) {
       (bundle.referencedBooks as unknown[]).push({ shamelaId: 990999, bookId: 'shamela-990999', title: 'كتاب غائب' });
     }
@@ -1362,6 +1460,8 @@ const phases: Record<string, Phase> = {
         // A quick translation of one of its paragraphs (version 14): work,
         // kept as cards are.
         quickTranslations: [quick('quick-kept', A, 'quick-cache-kept')],
+        // Its link to a sharḥ (version 15), which a replace must keep.
+        matnSharhLinks: [link(990001, 990007)],
       });
       await record.snapshot('with the book');
       await run('importBookFile A, onConflict false', fileFrom(files[A].base64, `a.hashiya.gz`), false);
@@ -1602,6 +1702,7 @@ const phases: Record<string, Phase> = {
       ['putBookPlacements', () => s.putBookPlacements([{ shamelaId: 990005, pinned: true, position: 0, folderId: null, updatedAt: 1 }] as never)],
       ['putLibraryFolder', () => s.putLibraryFolder({ id: 'folder-share', name: 'x', collapsed: false, createdAt: 1 } as never)],
       ['deleteLibraryFolder', () => s.deleteLibraryFolder('folder-d1')],
+      ['putMatnSharhLink', () => s.putMatnSharhLink(link(990005, 990007) as never)],
       ['putHadithConfirmation', () => s.putHadithConfirmation(confirmation('shamela-990005', 'shamela-990005:p1:0', 'نص مشارك', 'Riyāḍ aṣ-Ṣāliḥīn 2') as never)],
       ['deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
       ['rewriteHadithConfirmations', () => s.rewriteHadithConfirmations([{ key: `${A}|${A}:p1:1|الطهاره شرط الصلاه`, expected: r('hadithConfirmations'), next: null }] as never)],
@@ -1651,6 +1752,8 @@ const phases: Record<string, Phase> = {
       ['bundle: getPage (no HTML travels)', () => s.getPage(A, 1)],
       ['bundle: listBookPlacements (none; the visitor has some)', () => s.listBookPlacements()],
       ['bundle: listLibraryFolders (none; the visitor has one)', () => s.listLibraryFolders()],
+      ['bundle: listMatnSharhLinks (none; the visitor has two)', () => s.listMatnSharhLinks(990001)],
+      ['bundle: listMatnSharhLinksOfSharh (none; the visitor has one)', () => s.listMatnSharhLinksOfSharh(990007)],
       ['bundle: getHadithConfirmations shared book (none)', () => s.getHadithConfirmations('shamela-990005')],
       ['bundle: getHadithConfirmations A (none; the visitor has one)', () => s.getHadithConfirmations(A)],
       ['bundle: listHadithConfirmations (none; the visitor has one)', () => s.listHadithConfirmations()],
@@ -1682,6 +1785,8 @@ async function same(before: { rows: Rows; local: [string, string][] }): Promise<
   fakeKeys: FAKE_KEYS,
   // The real list, for the order assertion in verify-storage.mjs.
   bookStores: [...BOOK_STORES],
+  // What `seed-then-open` put in, for the upgrade assertion there.
+  rowsFor,
   run: (name: string, input: Record<string, unknown> = {}) => {
     const phase = phases[name];
     if (!phase) throw new Error(`no harness phase "${name}"`);
