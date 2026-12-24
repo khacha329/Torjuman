@@ -53,7 +53,8 @@
 //   - both: the screen turned and turned back deep in a book of 12,000 blocks,
 //     in Study and Reading mode, after a jump, and with a scroll right after;
 //     and the width changed in quick steps (FOUND_ISSUES 252); a link that
-//     opens the book at a block (docs/plans/matn-sharh.md, PR 1)
+//     opens the book at a block (docs/plans/matn-sharh.md, PR 1); the contents
+//     drawer opening at the current heading, the page behind it still (PR 2)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
@@ -71,6 +72,7 @@
 import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
+import { CONTENTS_BOOK, contentsBook } from './selectionFixture.mjs';
 
 /**
  * The panel's share of the screen at most, read from the source the way
@@ -1426,6 +1428,98 @@ async function savedPosition(page) {
   }, BOOK));
 }
 
+const CONTENTS = 'the contents drawer opens at the current heading, and the page behind it stays';
+
+/**
+ * The contents drawer in a book of 1,050 headings, three deep
+ * (docs/plans/matn-sharh.md, PR 2): opened at the book's first heading, at one
+ * among hundreds of its own depth, at one two branches down, and at the last,
+ * it shows that heading, in the middle of the list wherever the list can
+ * scroll that far. Opening it, opening a branch, scrolling the list past its
+ * end and closing it leave the page where it was.
+ */
+async function contentsDrawer(page, base) {
+  const { rows, places } = contentsBook();
+  await putRows(page, 'seeding the long contents', rows);
+  const list = page.locator('[role="dialog"][aria-label="Table of contents"] nav');
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const heading = (title) => places.find((place) => place.titles[place.titles.length - 1].startsWith(title));
+  const last = places[places.length - 1];
+
+  for (const [what, place] of [
+    ['the first heading', places[0]],
+    ['a heading among hundreds of its depth', heading('الباب 155')],
+    ['a heading two branches down', heading('المسألة 2 من الفصل 3 من الباب 150')],
+    ['the last heading', last],
+  ]) {
+    await page.goto(`${base}#/read/${encodeURIComponent(CONTENTS_BOOK)}/${encodeURIComponent(place.blockId)}`);
+    await page.reload();
+    await page.locator(`[data-block-id="${place.blockId}"]`).waitFor({ timeout: 10_000 });
+    await settle(page, 900);
+    const before = await scrollY();
+    await page.getByRole('button', { name: 'Contents', exact: true }).tap();
+    await list.waitFor();
+    await settle(page, 200);
+    const title = place.titles[place.titles.length - 1];
+    /** The heading marked as current, and where its row is in the list. */
+    const current = () => list.evaluate((nav) => {
+      const button = nav.querySelector('button.text-accent');
+      if (!button) return null;
+      const row = button.parentElement.getBoundingClientRect();
+      const box = nav.getBoundingClientRect();
+      return {
+        title: button.textContent,
+        inView: row.top >= box.top && row.bottom <= box.bottom,
+        offMiddle: Math.round((row.top + row.bottom) / 2 - (box.top + box.bottom) / 2),
+        scrollTop: Math.round(nav.scrollTop),
+        end: nav.scrollHeight - nav.clientHeight,
+      };
+    });
+    const shown = await current();
+    // At the end of the book the last screen can hold more than one heading's
+    // text, and the current one is the first of them.
+    const right = shown !== null && (place === last ? shown.title.endsWith('من الباب 300') : shown.title === title);
+    const atAnEdge = shown !== null && (shown.scrollTop <= 1 || shown.scrollTop >= shown.end - 1);
+    check(
+      `opened at ${what}: it is in view${place === places[0] || place === last ? '' : ', in the middle of the list'}`,
+      right && shown.inView &&
+        (place === places[0] || place === last ? atAnEdge : Math.abs(shown.offMiddle) <= 2),
+      JSON.stringify(shown),
+    );
+    const opened = await scrollY();
+    check('  and the page behind has not moved', opened === before, `${before} → ${opened}`);
+
+    if (place === last) {
+      // A scroll at the list's edge has nowhere to go
+      // but the page behind, unless the list keeps it. Tried at the list's
+      // top and upwards: the page is at its own end, so only up would show.
+      const box = await list.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await list.evaluate((nav) => { nav.scrollTop = 0; });
+      await page.mouse.wheel(0, -1500);
+      await settle(page, 400);
+      const pushed = await scrollY();
+      check('  the list scrolled past its edge leaves the page where it was', pushed === before, `${before} → ${pushed}`);
+    } else if (place.titles.length > 1) {
+      // Opening another branch must not bring the list back to the heading.
+      await list.evaluate((nav) => { nav.scrollTop -= 300; });
+      await list.getByRole('button', { name: 'Expand' }).first().evaluate((button) => button.click());
+      await settle(page, 200);
+      const open = await list.getByRole('button', { name: 'Collapse' }).count();
+      const after = await current();
+      check(
+        '  scrolled by hand and a branch opened: the list is not pulled back to the heading',
+        open === 3 && after !== null && Math.abs(after.offMiddle) >= 200,
+        JSON.stringify({ open, ...after }),
+      );
+    }
+    await page.getByRole('button', { name: 'Close', exact: true }).tap();
+    await settle(page, 200);
+    const closed = await scrollY();
+    check('  nor once it is closed', closed === before, `${before} → ${closed}`);
+  }
+}
+
 const LINKED = 'a link opens the book at a block, and saves no place until the reader scrolls';
 /** The place saved before any link is followed, and the blocks linked to. */
 const LINK_SAVED = 300;
@@ -2032,6 +2126,7 @@ const longBook = (page) => seed(page, LONG_BLOCKS, longTextOf);
 async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, ROTATION, (page) => rotationKeepsPlace(page, profile), longBook);
   await scenario(browser, base, profile, LINKED, (page) => linkedBlock(page, profile));
+  await scenario(browser, base, profile, CONTENTS, (page) => contentsDrawer(page, base));
   await scenario(browser, base, profile, 'Ctrl+\\ toggles the card panel', async (page) => {
     const before = await panelState(page);
     await page.keyboard.press('Control+Backslash');
@@ -3153,6 +3248,7 @@ async function portraitControls(browser, base, profile) {
   await searchPageScenarios(browser, base, profile);
   await scenario(browser, base, profile, ROTATION, (page) => rotationKeepsPlace(page, profile), longBook);
   await scenario(browser, base, profile, LINKED, (page) => linkedBlock(page, profile));
+  await scenario(browser, base, profile, CONTENTS, (page) => contentsDrawer(page, base));
 }
 
 const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';
