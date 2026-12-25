@@ -3025,6 +3025,12 @@ values('values.secrets', () => {
   steps.publishToken = { storage: snapshot(), get: secrets.getPublishToken(), hasAnyProviderKey: secrets.hasAnyProviderKey() };
   secrets.setPublishToken('');
   steps.publishTokenCleared = { storage: snapshot(), get: secrets.getPublishToken() };
+  // The Gemini key for shared chapters: never read as the owner's own Gemini
+  // key, and never counted as one (docs/plans/share-matn-sharh.md, PR 1).
+  secrets.setShareReaderKey('  q-secrets-share-reader-key  ');
+  steps.shareReaderKey = { storage: snapshot(), get: secrets.getShareReaderKey(), reads: reads(), hasAnyProviderKey: secrets.hasAnyProviderKey() };
+  secrets.setShareReaderKey('');
+  steps.shareReaderKeyCleared = { storage: snapshot(), get: secrets.getShareReaderKey() };
   storageMap.clear();
   return steps;
 });

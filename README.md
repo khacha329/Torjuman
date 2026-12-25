@@ -1112,6 +1112,13 @@ set, rotate and probe it (`check.ps1 -Shares`). A leaked token can also put
 back an older sealed copy of a chapter it has seen; the owner accepted that
 risk on 2026-12-14, and rotating the token is the fix.
 
+The same section holds the "Gemini key for shared chapters", a key of its own
+for the readers of a share to translate with
+(`docs/plans/share-matn-sharh.md`). Nothing uses it yet, and this app never
+translates with it: `translateOnCloud` is given its providers' keys by the
+caller, so a reader's taps can run on the sealed key and on no provider key of
+their own. (A sunnah.com key saved on the device is still read there.)
+
 ## Structured output
 
 The model is no longer *asked* for JSON — the shape is enforced. Anthropic gets

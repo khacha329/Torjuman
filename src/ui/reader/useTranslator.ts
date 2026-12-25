@@ -614,6 +614,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           useProviderId,
           useModel,
           apiKey,
+          providerKeyFor: secrets.getProviderKey,
           crossProvider: settings.crossProviderFallback,
           quran: {
             translationId: settings.quranTranslationId,

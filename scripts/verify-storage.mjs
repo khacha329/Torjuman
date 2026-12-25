@@ -63,10 +63,10 @@
 //     bytes are the browser's, not this code's.
 //
 // Asserted on every run, --write included (a failure is never recorded):
-//   - the four fake API keys (harness FAKE_KEYS: three provider and service
-//     keys and the proxy publishing token) are in no work backup, no
+//   - the five fake API keys (harness FAKE_KEYS: three provider and service
+//     keys, the proxy publishing token and the key for shared chapters) are in no work backup, no
 //     per-book file and no whole-tablet file written without keys, and all
-//     four are in the one written with them;
+//     five are in the one written with them;
 //   - after a whole-tablet restore every row equals the sending tablet's;
 //   - a work backup restored on a fresh tablet brings back its quick
 //     translations (version 14) equal to the rows it was made from, and one
