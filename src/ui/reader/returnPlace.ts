@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { navigate } from '../../app/router';
 
 // The paragraph a note of the sharḥ was opened from, so that Back returns to
 // it with its translation open (docs/plans/matn-sharh.md, PR 6).
@@ -10,16 +11,39 @@ import { useEffect, useState } from 'react';
 // would send every later reload to the paragraph.
 
 const KEY = 'matnReturn';
+/** On the sharḥ's entry: the sharḥ's book, opened from a note, so the entry before it is the matn. */
+const VISIT = 'matnVisit';
 
-function stored(): string | undefined {
+function stored(key: string): string | undefined {
   const state: unknown = window.history.state;
-  if (typeof state !== 'object' || state === null || !(KEY in state)) return undefined;
-  return typeof state[KEY] === 'string' ? state[KEY] : undefined;
+  if (typeof state !== 'object' || state === null) return undefined;
+  const value: unknown = (state as Record<string, unknown>)[key];
+  return typeof value === 'string' ? value : undefined;
 }
 
-/** Called just before leaving the matn for a note. */
-export function rememberReturn(blockId: string): void {
-  window.history.replaceState({ ...window.history.state, [KEY]: blockId }, '');
+/** From paragraph `from` of the matn to a note of its sharḥ, with the way back kept on both entries. */
+export function openNote(from: string, sharhId: string, noteBlockId: string): void {
+  window.history.replaceState({ ...window.history.state, [KEY]: from }, '');
+  navigate({ name: 'reader', bookId: sharhId, blockId: noteBlockId });
+  // The new entry is already the current one: a change of the hash is made at once.
+  window.history.replaceState({ [VISIT]: sharhId }, '');
+}
+
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener('hashchange', onChange);
+  window.addEventListener('popstate', onChange);
+  return () => {
+    window.removeEventListener('hashchange', onChange);
+    window.removeEventListener('popstate', onChange);
+  };
+}
+
+/**
+ * Whether this book was opened from a note of its matn: then the reader shows
+ * "Back to matn", which is the browser's own Back, so the two cannot differ.
+ */
+export function useOpenedFromMatn(bookId: string): boolean {
+  return useSyncExternalStore(subscribe, () => stored(VISIT) === bookId);
 }
 
 /**
@@ -28,9 +52,9 @@ export function rememberReturn(blockId: string): void {
  * reload opens the saved place as ever.
  */
 export function useReturnPlace(startBlockId: string | undefined): { blockId: string | undefined; openAt: string | undefined } {
-  const [first] = useState(() => ({ blockId: stored(), startBlockId }));
+  const [first] = useState(() => ({ blockId: stored(KEY), startBlockId }));
   useEffect(() => {
-    if (stored() === undefined) return;
+    if (stored(KEY) === undefined) return;
     window.history.replaceState({ ...window.history.state, [KEY]: undefined }, '');
   }, []);
   return {

@@ -137,8 +137,9 @@ in the sharh to its matn; any change to `findSharh`'s cards.
 | 4 | The store, its backup and version 15 (skill `new-store`; Opus review) | harmless, stays empty | storage |
 | 5 | The Library's "Sharh" page: link, replace, unlink, count, unmatched list | usable: unmatched paragraphs open in the matn | library, markup |
 | 6 | Reading mode: the closed line, the list, previews, opening a note, Back | the feature itself | reader, selection, translate |
+| 6b | "Back to matn" in the sharh, moved forward from PR 8 (the owner, 2026-12-25) | usable | reader, markup |
 | 7 | "Not sure" choices, "None of these", changing a choice | usable | storage, reader |
-| 8 | In the sharh: next / previous note, "Back to matn", Reading mode for the visit | usable | reader, selection |
+| 8 | In the sharh: next / previous note, Reading mode for the visit | usable | reader, selection |
 
 PR 1 as built: a block the book lacks opens the saved position; once the reader's own
 place is saved the block leaves the address, so a reload or a return from Settings
@@ -172,6 +173,13 @@ saved mode until PR 8. The scroll risk below: in desktop Chromium, Back between 
 of one open book lands right, because the address names the block and the reader jumps to it. So it does
 on the tablet, in Chrome and DuckDuckGo. Chrome's Back passes over an entry that a script
 added with no touch: PR 8's steps must come from taps.
+
+PR 6b as built: on the tablet the owner opened a note and did not see how to return, so
+the button came before PR 7. It is the browser's own Back, so it cannot differ from
+Android's. The sharḥ's history entry says it was opened from a note, and still says so
+after a reload or a scroll there; opened from the Library, there is no button. It stands in
+the Library button's place, because with both the header took a second line in portrait.
+PR 8's steps must replace the entry and keep its state (`replaceRoute` does).
 
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates

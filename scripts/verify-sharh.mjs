@@ -469,12 +469,17 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await shot('12-sharh-opened');
   await page.waitForTimeout(1200);
   is('  and its saved place is not written', await positions(), places);
-  await page.goBack();
+  const backToMatn = page.getByRole('button', { name: 'Back to matn', exact: true });
+  await page.reload();
+  await block(note).waitFor();
+  is('  Back to matn is there, after a reload too', await backToMatn.count(), 1);
+  await backToMatn.tap();
   await translation(TWO).getByText('English number').waitFor();
   await line(TWO).locator('[data-sharh-note]').first().waitFor();
-  is('Back: the paragraph under the header, its translation and its list open', near(await underHeader(matnBlock(TWO))), true);
+  is('Back to matn: the paragraph under the header, its translation and its list open', near(await underHeader(matnBlock(TWO))), true);
   is('  and nothing was asked for', asked.length, before);
   is('  the return is used once', await page.evaluate(() => history.state?.matnReturn ?? null), null);
+  is('  no Back to matn in the matn', await backToMatn.count(), 0);
   await shot('13-back');
 
   // The other kinds of paragraph.
@@ -488,12 +493,18 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await page.mouse.wheel(0, 500);
   await page.waitForFunction(() => !location.hash.includes('%3A'));
   is('  scrolled there: its place is saved', (await positions()).includes(`shamela-${READ_SHARH}`), true);
+  is('  and Back to matn is still there', await backToMatn.count(), 1);
   await page.goBack();
   is('  and Back returns to the paragraph all the same', near(await underHeader(matnBlock(NEXT))), true);
 
   // The address still named the paragraph the matn was opened at, another one.
   await page.mouse.wheel(0, 500);
   is('  scrolled after that: no block is left in the address', await page.waitForFunction(() => !location.hash.includes('%3A')).then(() => true, () => false), true);
+
+  await page.goto(`${base}#/`);
+  await page.goto(`${base}#/read/shamela-${READ_SHARH}`);
+  await block(id(READ_SHARH, 3, 2)).waitFor();
+  is('the sharḥ opened from the Library: no Back to matn', await backToMatn.count(), 0);
 
   await openAt(ABSENT);
   await tap(ABSENT);

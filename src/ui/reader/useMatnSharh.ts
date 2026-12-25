@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { navigate } from '../../app/router';
 import { refreshLink } from '../../retrieval/matnLinking';
 import { headingIds } from '../../retrieval/matnMatches';
 import { notePreviews, notesByParagraph, type NotePreview, type ParagraphNotes } from '../../retrieval/matnNotes';
 import type { Block, Book } from '../../types';
-import { rememberReturn } from './returnPlace';
+import { openNote } from './returnPlace';
 
 // Reading mode: what the sharḥ linked to this matn has on each paragraph
 // (docs/plans/matn-sharh.md, PR 6). From the two books on the tablet alone: no
@@ -117,10 +116,7 @@ export function useMatnSharh({
     if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, returned };
     return {
       preview: state.preview,
-      open: (from, noteBlockId) => {
-        rememberReturn(from);
-        navigate({ name: 'reader', bookId: state.sharhId, blockId: noteBlockId });
-      },
+      open: (from, noteBlockId) => openNote(from, state.sharhId, noteBlockId),
       returned,
     };
   }, [state, returned]);

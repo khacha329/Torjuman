@@ -84,9 +84,14 @@ export function navigate(route: Route): void {
  * Go to `route` without adding a history entry. For moves inside one screen,
  * such as Settings' tabs: the Android back gesture then leaves the screen
  * instead of walking back through every tab that was looked at.
+ *
+ * It stays the same entry, so what the entry's own state holds stays too: the
+ * browser would drop it, and with it the sharḥ's "Back to matn" (returnPlace.ts).
  */
 export function replaceRoute(route: Route): void {
+  const state: unknown = window.history.state;
   window.location.replace(hrefFor(route));
+  window.history.replaceState(state, '');
 }
 
 function parseHash(hash: string): Route {

@@ -1427,6 +1427,9 @@ kept in the matn's own history entry (`returnPlace.ts`): a variable would also
 catch the matn opened from the Library, and an address would send every reload
 there. Back spends nothing: it shows the stored translation, or awaits a request
 still out (`requestsOut`, `useQuickTranslations.ts`), never sending a second.
+"Back to matn", in the sharḥ's header where the Library button was, is that same
+Back. The sharḥ's entry records that a note opened it, so the button is there on
+that visit only.
 
 **The biography sheet and the sharḥ card draw their Arabic as the reader
 does.** Since step 5 the sheet's header, its candidate names and the
