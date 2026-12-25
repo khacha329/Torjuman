@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
+import { madhhabNames } from '../../madhhab/names';
 import type { Block, EntityRange, MarkRange } from '../../types';
-import { classesFor, flattenAnnotations } from './annotations';
+import { classesFor, flattenAnnotations, madhhabClassFor } from './annotations';
 import { withHonorifics } from './HonorificText';
 
 // Renders a block's display text with every annotation layer applied.
@@ -20,6 +21,7 @@ export function BlockText({
   entities = [],
   marks = [],
   highlight,
+  colourNames = false,
 }: {
   block: Block;
   /** This block's share of each resolved entity. */
@@ -28,12 +30,15 @@ export function BlockText({
   marks?: MarkRange[];
   /** Display-text offsets of a search match to mark, if any. */
   highlight?: [start: number, end: number];
+  /** Colour the names of the four schools (useMadhhabNames). */
+  colourNames?: boolean;
 }) {
   const segments = flattenAnnotations(block.text.length, {
     spans: block.spans,
     entities,
     marks,
     highlight,
+    names: colourNames ? madhhabNames(block.text, block.spans) : undefined,
   });
 
   const parts: ReactNode[] = [];
@@ -48,6 +53,10 @@ export function BlockText({
     if (segment.highlighted) {
       content = <mark className="rounded-sm bg-find/70 text-ink">{withHonorifics(slice, around)}</mark>;
     }
+    // Around the search hit, so the hit keeps its own text colour and, in
+    // dark, the name's underline still runs under it.
+    const nameClass = madhhabClassFor(segment);
+    if (nameClass) content = <span className={nameClass}>{content}</span>;
 
     if (classes === '' && !segment.entity) {
       parts.push(<Fragment key={segment.start}>{content}</Fragment>);

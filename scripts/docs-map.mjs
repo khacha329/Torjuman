@@ -39,7 +39,7 @@ const LAYERS = [
   {
     id: 'L2',
     name: '2 · domain',
-    pattern: /^(shamela|ingest|dictionary|quran|biography|retrieval|qul|translation(\/.*)?|library|share|catalog)$/,
+    pattern: /^(shamela|ingest|dictionary|quran|biography|retrieval|qul|translation(\/.*)?|library|share|catalog|madhhab)$/,
   },
   { id: 'L1', name: '1 · platform, services, components (UI only)', pattern: /^(platform\/.*|services|components)$/ },
   { id: 'L0', name: '0 · types, lib', pattern: /^(types|lib)$/ },

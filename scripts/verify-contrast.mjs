@@ -281,7 +281,8 @@ const TEXT = 4.5;
 const MARK = 3;
 
 // [id, what and where, foreground stack, background stack, floor or null
-// (reported, not gated)]. The numbers are the plan's D8 rows; its rows 24,
+// (reported, not gated), and the one theme it is drawn in when it is not
+// both]. The numbers are the plan's D8 rows; its rows 24,
 // 30, 36 and 37 are the same colours as 1, 20, 20 and 21 and are not
 // repeated, and 18p, 45a and 54–56 were added when the code was read pair by
 // pair (the review of step 3). A stack lists colours top first and ends on an
@@ -343,6 +344,17 @@ const PAIRS = [
   ['51', 'Madhhab marker, Ḥanafī (mark)', ['madhhab-hanafi'], ['parchment'], MARK],
   ['52', 'Madhhab marker, Ḥanbalī (mark)', ['madhhab-hanbali'], ['parchment'], MARK],
   ['53', 'Madhhab marker, Shāfiʿī (mark)', ['madhhab-shafii'], ['parchment'], MARK],
+  // The schools' names in light are coloured words; in dark they are ink with
+  // an underline in the marker's colour (index.css, "Madhhab names"), which
+  // rows 50 to 53 measure on the page. Both also on the skip highlight, and
+  // the words on a matn block. A row is measured only in the theme that draws
+  // it, its last entry: light has no underline, dark no coloured word.
+  ...[['Mālikī', 'maliki', 'maliki-word'], ['Ḥanafī', 'hanafi', 'hanafi-word'], ['Ḥanbalī', 'hanbali', 'hanbali'], ['Shāfiʿī', 'shafii', 'shafii']].flatMap(([name, line, word], n) => [
+    [`n${n + 1}`, `${name} name on the page`, [`madhhab-${word}`], ['parchment'], TEXT, 'light'],
+    [`n${n + 1}s`, `${name} name on the skip highlight`, [`madhhab-${word}`], ['--tint-skip', 'parchment'], TEXT, 'light'],
+    [`n${n + 1}m`, `${name} name in a matn block`, [`madhhab-${word}`], ['matn'], TEXT, 'light'],
+    [`n${n + 1}u`, `${name} underline on the skip highlight (mark)`, [`madhhab-${line}`], ['--tint-skip', 'parchment'], MARK, 'dark'],
+  ]),
   ['q1', 'Translated-range strip: accent/40 (quiet)', ['accent/40', 'parchment'], ['parchment'], null],
   ['q2', 'Narrator underline: ink/45 on the ḥadīth tint (quiet)', ['ink/45', '--tint-hadith', 'parchment'], ['--tint-hadith', 'parchment'], null],
   ['q3', 'Name hover underline: name/55 (quiet)', ['name/55', 'parchment'], ['parchment'], null],
@@ -368,9 +380,13 @@ const RESERVED = new Set(['50', '51', '52', '53']);
 console.log('Contrast (WCAG 2.x), floor 4.5 for text, 3 for marks, "q" rows reported only\n');
 const themeNames = Object.keys(THEMES);
 console.log(`  ${'#'.padEnd(4)} ${'pair'.padEnd(62)} ${'floor'.padStart(5)} ${themeNames.map((t) => t.padStart(7)).join(' ')}`);
-for (const [id, label, fg, bg, floor] of PAIRS) {
+for (const [id, label, fg, bg, floor, only] of PAIRS) {
   const cells = [];
   for (const theme of themeNames) {
+    if (only && only !== theme) {
+      cells.push('·'.padStart(7));
+      continue;
+    }
     const top = stack(fg, THEMES[theme]);
     const bottom = stack(bg, THEMES[theme]);
     if (top === null || bottom === null) {
@@ -416,6 +432,22 @@ const GROUPS = [
     name: 'Text colours in the Arabic column',
     floor: 10,
     members: [['ink', ['ink']], ['verse', ['verse']], ['name', ['name']], ['accent', ['accent']], ['muted', ['muted']]],
+  },
+  {
+    // Light's coloured words. Dark's are ink, and its lines are the markers below.
+    name: 'The schools’ names, as words',
+    floor: 10,
+    members: [
+      ['Mālikī', ['madhhab-maliki-word']],
+      ['Ḥanafī', ['madhhab-hanafi-word']],
+      ['Ḥanbalī', ['madhhab-hanbali']],
+      ['Shāfiʿī', ['madhhab-shafii']],
+      ['ink', ['ink']],
+      ['muted', ['muted']],
+      ['accent', ['accent']],
+      ['verse', ['verse']],
+      ['name', ['name']],
+    ],
   },
   {
     name: 'Markers: madhhab, the skip and read bands, verse, name',

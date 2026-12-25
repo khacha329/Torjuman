@@ -159,8 +159,10 @@
   --color-skip-band: #b07f22;
   /* The "Skip" badge's text on a note card, on the skip colour at 25%. */
   --color-skip-ink: #7a5a12;
-  /* The four madhhab colours, reserved before the feature that uses them
-     (docs/STATUS.md, Ideas; the owner's Q3): markers and tints, never text.
+  /* The four madhhab colours (docs/plans/madhhab-colours.md; the owner's Q3).
+     Reserved for markers and tints, never text, until the owner chose to
+     colour the schools' names in light: Ḥanbalī and Shāfiʿī read as text as
+     they are, Mālikī and Ḥanafī have a darker shade for words below.
      Mālikī is an olive-yellow because the skip mark is already amber; check
      C keeps all four apart from each other, the skip and read marks, the
      verse and the names, in both themes. */
@@ -168,6 +170,11 @@
   --color-madhhab-hanafi: #2e7d32;
   --color-madhhab-hanbali: #b3261e;
   --color-madhhab-shafii: #1f5fbf;
+  /* A Mālikī or Ḥanafī name in light. The colours above fall short of the
+     4.5:1 text needs: Mālikī is 3.30 on the page, Ḥanafī 4.17 on the skip
+     highlight. */
+  --color-madhhab-maliki-word: #746600;
+  --color-madhhab-hanafi-word: #28752c;
 }
 
 /* The reading surface's tints, mixed from the tokens above (D2). Named here,
@@ -252,6 +259,10 @@
   --color-madhhab-hanafi: #7ccf84;
   --color-madhhab-hanbali: #f08079;
   --color-madhhab-shafii: #86aef0;
+  /* Not drawn: in dark a name keeps the text's colour and is underlined
+     ("Madhhab names" below). Set so that no token is without a dark value. */
+  --color-madhhab-maliki-word: #e8d44d;
+  --color-madhhab-hanafi-word: #7ccf84;
   /* The tints again, because dark draws them at other strengths (verse 12
      and 19, ḥadīth 9 and 16, against light's) and the selection in another
      hue; only --tint-skip repeats its light mix, kept beside the others so
@@ -596,6 +607,42 @@ pre {
 .entity-person:hover {
   text-decoration: underline dotted color-mix(in srgb, var(--color-name) 55%, transparent);
   text-underline-offset: 4px;
+}
+
+/* Madhhab names ----------------------------------------------------------- */
+
+/* The names of the four schools, in the books that offer them
+   (docs/plans/madhhab-colours.md, "Names"). Light: the word in its school's
+   colour. Dark: a coloured underline and the word left as it is, which is the
+   look the owner chose from a preview of both. So this is a place where the
+   two themes differ in more than a token's value.
+
+   The line sits closer to the word than a read mark's (0.35em), so a name in
+   text marked as read shows both. */
+.madhhab-name-maliki {
+  --madhhab-word: var(--color-madhhab-maliki-word);
+  --madhhab-line: var(--color-madhhab-maliki);
+}
+.madhhab-name-hanafi {
+  --madhhab-word: var(--color-madhhab-hanafi-word);
+  --madhhab-line: var(--color-madhhab-hanafi);
+}
+.madhhab-name-hanbali {
+  --madhhab-word: var(--color-madhhab-hanbali);
+  --madhhab-line: var(--color-madhhab-hanbali);
+}
+.madhhab-name-shafii {
+  --madhhab-word: var(--color-madhhab-shafii);
+  --madhhab-line: var(--color-madhhab-shafii);
+}
+.madhhab-name {
+  color: var(--madhhab-word);
+}
+:root[data-theme='dark'] .madhhab-name {
+  color: inherit;
+  text-decoration: underline 2px var(--madhhab-line);
+  text-underline-offset: 0.22em;
+  text-decoration-skip-ink: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

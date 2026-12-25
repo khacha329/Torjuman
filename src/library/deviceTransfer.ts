@@ -1,7 +1,7 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import { API_KEY_STORAGE_KEYS } from '../services/secrets';
 import { formatBytes } from '../lib/format';
-import { READING_MODE_PREFIX } from '../lib/localKeys';
+import { PER_BOOK_PREFIXES } from '../lib/localKeys';
 import { canGunzip, canGzip, gunzipStream, gzipStream } from '../lib/gzip';
 
 // Moving everything on one tablet to another, as one file.
@@ -363,7 +363,7 @@ export async function restoreDevice(
       total = totalOf(header.counts);
       await storage.clearAllStores();
       for (const key of local.keys()) {
-        if (key.startsWith(READING_MODE_PREFIX)) local.remove(key);
+        if (PER_BOOK_PREFIXES.some((prefix) => key.startsWith(prefix))) local.remove(key);
       }
       cleared = true;
       continue;
