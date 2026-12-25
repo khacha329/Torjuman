@@ -113,6 +113,10 @@ many notes are not sure, the key warning, Publish. Update and Withdraw are in
 Settings → Published chapters, as for every link. Update keeps the link; a student
 gets the new version on the next open.
 
+**PR 5 as built (2026-12-25).** One link per pair: "Share with students" updates the
+link when there is one. The key for shared chapters is required, and refused when it
+is the owner's own Gemini key. The view for a link without a key stays, unused.
+
 ## PRs, in order
 
 | # | PR | Alone it is | Checks |

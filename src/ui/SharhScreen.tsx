@@ -6,6 +6,7 @@ import { linkSharh, refreshLink, unlinkSharh } from '../retrieval/matnLinking';
 import { suggestSharhs, summarise } from '../retrieval/matnMatches';
 import { Button, LinkButton, Spinner, TopBar } from './kit';
 import { NotesToSettle } from './NotesToSettle';
+import { SharePair } from './SharePair';
 
 // The "Sharh" page of a matn (docs/plans/matn-sharh.md, PR 5), from the
 // Library's book menu: which sharḥ it is linked to, how well the two matched,
@@ -46,6 +47,7 @@ export function SharhScreen({ bookId }: { bookId: string }) {
   const [loaded, setLoaded] = useState<Loaded | 'missing' | null>(null);
   const [link, setLink] = useState<MatnSharhLink | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState<'checking' | 'matching' | 'unlinking' | null>(null);
   /** The check failed: the matches shown may be another text's, and must not be answered on. */
   const [unchecked, setUnchecked] = useState(false);
@@ -161,6 +163,9 @@ export function SharhScreen({ bookId }: { bookId: string }) {
   };
 
   const summary = link && summarise(link, blocks);
+  // Only matches known to be true of both books as they are.
+  const shareable =
+    link?.result.kind === 'matched' && !unchecked && sharh !== undefined && isWhole(matn) && isWhole(sharh);
 
   return (
     <Page title="Sharh" subtitle={<bdi className="arabic">{matn.title}</bdi>} box={box}>
@@ -219,7 +224,20 @@ export function SharhScreen({ bookId }: { bookId: string }) {
             <Button onClick={() => void unlink()} disabled={busy !== null}>
               Unlink
             </Button>
+            {shareable && (
+              <Button onClick={() => setSharing(!sharing)} disabled={busy !== null} aria-expanded={sharing}>
+                Share with students
+              </Button>
+            )}
           </div>
+          {sharing && shareable && busy === null && (
+            <SharePair
+              key={link.sharhShamelaId}
+              pair={{ matnShamelaId: link.matnShamelaId, sharhShamelaId: link.sharhShamelaId }}
+              stamp={link.updatedAt}
+              onClose={() => setSharing(false)}
+            />
+          )}
         </section>
       )}
 

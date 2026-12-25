@@ -213,7 +213,7 @@ export function LibraryScreen() {
     // A failed read only loses the extra sentence; the delete is still asked.
     const published = await storage
       .listShareRecords()
-      .then((records) => records.some((record) => record.bookId === book.id))
+      .then((records) => records.some((record) => record.bookId === book.id || record.pair?.sharhShamelaId === book.shamelaId))
       .catch(() => false);
     const confirmed = window.confirm(
       `Delete "${book.title}"?\n\nThis removes the imported text, and any translation cards anchored to it, from this device. It cannot be undone.` +
