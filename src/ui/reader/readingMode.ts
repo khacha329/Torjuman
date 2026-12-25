@@ -96,7 +96,7 @@ export function useReadingMode(
  * property itself throws (site data blocked): the reader then opens in
  * Study rather than not opening.
  */
-function localStore(): ModeStore {
+export function localStore(): ModeStore {
   try {
     return window.localStorage;
   } catch {

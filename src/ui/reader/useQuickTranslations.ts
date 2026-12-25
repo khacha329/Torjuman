@@ -97,6 +97,11 @@ export interface UseQuickTranslationsInput {
    */
   inReadingMode: boolean;
   /**
+   * A tap asks for a translation. Not where the reader chose the sharḥ alone
+   * (tapShows.ts): then nothing here sends a request.
+   */
+  translates: boolean;
+  /**
    * The translator's session totals, which quick requests share (D11).
    * `requests` defaults to one; a quick translation counts its requests as
    * they are answered and then its result with none (FOUND_ISSUES 100).
@@ -115,7 +120,7 @@ export interface UseQuickTranslationsInput {
   reopened: string | undefined;
 }
 
-export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, inReadingMode, countRequest, showsWithout, reopened }: UseQuickTranslationsInput) {
+export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, inReadingMode, translates, countRequest, showsWithout, reopened }: UseQuickTranslationsInput) {
   const { storage, http, activeProfile, glossary, settings } = useApp();
   const glossaryHash = glossaryHashOf(glossary);
 
@@ -129,6 +134,11 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   const [served, setServed] = useState<ReadonlyMap<string, TranslationCard>>(new Map());
   /** The paragraphs whose quick translation is open. In memory only (D4). */
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(reopened === undefined ? [] : [reopened]));
+  /**
+   * The open paragraphs a tap opened for their sharḥ alone. With translations
+   * shown again, a stored one of theirs is not vowelled until they are tapped.
+   */
+  const sharhOnlyRef = useRef(new Set<string>(translates || reopened === undefined ? [] : [reopened]));
   const [notice, setNotice] = useState<string | null>(null);
   /** The rows a Retry is running for, so a second tap waits for the first. */
   const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set());
@@ -535,22 +545,40 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * unless its sharḥ has something to say (`showsWithout`). Once
    * what it shows is a translation, the paragraphs after it are translated
    * ahead; after a failure, nothing is. A block with no words opens nothing.
+   * Where a tap shows the sharḥ alone it asks for nothing. The choice can
+   * change with paragraphs open, so one that is open and shows nothing, or
+   * only its sharḥ where a tap translates, is opened by the tap, not closed.
    */
   const toggle = useCallback(
     (block: Block) => {
       if (nothingToTranslate(block)) return;
       if (unvowelledRef.current === block.id) unvowelledRef.current = undefined;
-      if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
-        setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
-        if (showsWithout(block)) setOpen((was) => new Set(was).add(block.id));
-        return;
-      }
-      if (open.has(block.id)) {
+      const close = () =>
         setOpen((was) => {
           const next = new Set(was);
           next.delete(block.id);
           return next;
         });
+      sharhOnlyRef.current.delete(block.id);
+      if (!translates) {
+        if (!showsWithout(block)) setNotice('The sharh has no notes on this.');
+        else if (open.has(block.id)) close();
+        else {
+          sharhOnlyRef.current.add(block.id);
+          setOpen((was) => new Set(was).add(block.id));
+        }
+        return;
+      }
+      const shown = shownFor(block);
+      const isOpen = open.has(block.id) && (shown !== undefined || showsWithout(block));
+      const hasKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER) !== '';
+      if (!isOpen && !shown && !hasKey) {
+        setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        if (showsWithout(block)) setOpen((was) => new Set(was).add(block.id));
+        return;
+      }
+      if (isOpen && (shown || !hasKey)) {
+        close();
         return;
       }
       setOpen((was) => new Set(was).add(block.id));
@@ -558,7 +586,6 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // a mode switch, leaving the book or another tap while that request is
       // out means no run ahead starts from it.
       const runId = ++aheadRunRef.current;
-      const shown = shownFor(block);
       if (shown) {
         // A card asked for again whose replacement failed or stopped part-way:
         // after a reload only that row is known, and the card is looked up.
@@ -578,7 +605,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         if (result?.status === 'complete') void translateAheadOf(block, runId);
       });
     },
-    [blocks, keyFor, open, run, shownFor, showsWithout, storage, translateAheadOf],
+    [blocks, keyFor, open, run, shownFor, showsWithout, storage, translateAheadOf, translates],
   );
 
   /**
@@ -707,9 +734,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   // the switch is on: when it opens, when its translation arrives, or when the
   // switch is turned on with it open. Never one only translated ahead.
   useEffect(() => {
-    if (!vowellingOn || !inReadingMode) return;
+    if (!vowellingOn || !inReadingMode || !translates) return;
     for (const id of open) {
-      if (id === unvowelledRef.current) continue;
+      if (id === unvowelledRef.current || sharhOnlyRef.current.has(id)) continue;
       const block = blocks.find((candidate) => candidate.id === id);
       const row = block ? shownFor(block) : undefined;
       // A served card is not a quick row: Reading mode vowels quick rows only
@@ -717,7 +744,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       const quickRow = row ? rows.find((existing) => existing.id === row.id) : undefined;
       if (block && quickRow) void vowel(quickRow, block);
     }
-  }, [blocks, inReadingMode, open, rows, shownFor, vowel, vowellingOn]);
+  }, [blocks, inReadingMode, open, rows, shownFor, translates, vowel, vowellingOn]);
 
   /** The open paragraphs and what each shows, for the block list. */
   const inline = useMemo(() => {
@@ -796,7 +823,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
     [isStale, storage],
   );
 
-  /** Stop a run ahead before its next request (switching to Study). */
+  /** Stop a run ahead before its next request (switching to Study, or to the sharḥ alone). */
   const stopAhead = useCallback(() => {
     aheadRunRef.current++;
   }, []);

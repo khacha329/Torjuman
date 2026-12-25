@@ -1439,6 +1439,14 @@ still out (`requestsOut`, `useQuickTranslations.ts`), never sending a second.
 Back. The sharḥ's entry records that a note opened it, so the button is there on
 that visit only.
 
+**What a tap shows can be chosen: Both, Translation or Sharh.** In a matn with a
+sharḥ, Reading tapped again in the header opens the choice (it has no button of its
+own because portrait has no room for one). It is kept per book on the device
+(`ui/reader/tapShows.ts`), Both being no entry at all. Sharh alone sends nothing to
+a model: no translation, none ahead, no machine vowelling. A stored translation is
+put away, not deleted. A paragraph opened for its sharḥ and then tapped with
+translations shown again is translated, where a tap would otherwise close it.
+
 **A note the matcher was not sure of is a question to the owner.** (PR 7.) It offers
 up to three places (`retrieval/matnPlaces.ts`): the matcher's guess, then ends of
 clauses between the certain notes on either side, by the words each shares with the

@@ -316,7 +316,7 @@ In the reader, in Reading mode (PR 6). The same check first, then:
 flowchart TD
   open["The matn opened in Reading mode: refreshLink<br/>ui/reader/useMatnSharh.ts"]
   notes["notesByParagraph, notePreviews<br/>retrieval/matnNotes.ts"]
-  tap["A paragraph tapped: its translation, and under it<br/>the sharḥ's notes (MatnSharhView.tsx)"]
+  tap["A paragraph tapped: its translation, and under it<br/>the sharḥ's notes (MatnSharhView.tsx), or one of the two<br/>as chosen (tapShows.ts)"]
   leave["A note tapped: openNote, the way back in the history entries<br/>ui/reader/returnPlace.ts"]
   sharh["The sharḥ, at the note's block"]
   back["Back to matn, or Back: the paragraph, its translation and list open"]

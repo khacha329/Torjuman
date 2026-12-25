@@ -1,4 +1,4 @@
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { useApp } from '../../app/AppContext';
 import { toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
@@ -8,6 +8,7 @@ import { Button, LinkButton } from '../kit';
 import type { BlockListHandle } from './BlockList';
 import type { useHeaderHeight } from './useHeaderHeight';
 import type { ReadingMode } from './readingMode';
+import type { TapShows } from './tapShows';
 import { backToMatn } from './returnPlace';
 
 // The reader's sticky header: the way back to the library, the book and
@@ -45,6 +46,8 @@ export function ReaderHeader({
   settings,
   readingMode,
   setReadingMode,
+  tapShows,
+  setTapShows,
 }: {
   headerRef: ReturnType<typeof useHeaderHeight>['headerRef'];
   readOnly: boolean;
@@ -70,6 +73,9 @@ export function ReaderHeader({
   settings: ReturnType<typeof useApp>['settings'];
   readingMode: ReadingMode;
   setReadingMode: (mode: ReadingMode) => void;
+  /** What a tap shows in Reading mode, in a matn with a sharḥ; elsewhere there is no choice. */
+  tapShows: TapShows | undefined;
+  setTapShows: (shows: TapShows) => void;
 }) {
   return (
     <header
@@ -135,7 +141,7 @@ export function ReaderHeader({
 
       {/* Study or Reading, remembered per book (readingMode.ts). Not in a
           shared view: a visitor has no key, and Reading mode only translates. */}
-      {!readOnly && <ReadingModeSwitch mode={readingMode} onChange={setReadingMode} />}
+      {!readOnly && <ReadingModeSwitch mode={readingMode} onChange={setReadingMode} tapShows={tapShows} setTapShows={setTapShows} />}
 
       <Button onClick={() => setShowToc(true)}>Contents</Button>
       <Button onClick={() => setShowSearch((value) => !value)}>Search</Button>
@@ -172,35 +178,131 @@ export function ReaderHeader({
  * The book's reading mode, as two buttons side by side: which one is on must
  * be readable at a glance in the middle of a lesson, which a single toggle
  * labelled with the mode it would switch to is not.
+ *
+ * In a matn with a sharḥ, Reading tapped again opens the choice of what a tap
+ * shows. It has no button of its own because the header has no room for one in
+ * portrait: it would take a second line.
  */
 function ReadingModeSwitch({
   mode,
   onChange,
+  tapShows,
+  setTapShows,
 }: {
   mode: ReadingMode;
   onChange: (mode: ReadingMode) => void;
+  tapShows: TapShows | undefined;
+  setTapShows: (shows: TapShows) => void;
 }) {
+  const [choosing, setChoosing] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const choice = mode === 'reading' ? tapShows : undefined;
   const options: [ReadingMode, string, string][] = [
     ['study', 'Study', 'Select a passage to translate it into a card, and mark the text'],
     ['reading', 'Reading', 'Tap a paragraph to see its quick translation under it'],
   ];
+  const close = useCallback(() => setChoosing(false), []);
+  return (
+    <div ref={box} className="relative shrink-0">
+      <div
+        role="group"
+        aria-label="Study or Reading"
+        className="flex overflow-hidden rounded-md border border-rule text-xs"
+      >
+        {options.map(([id, label, hint], index) => (
+          <button
+            key={id}
+            onClick={() => {
+              if (id === 'reading' && choice) setChoosing(!choosing);
+              else {
+                setChoosing(false);
+                onChange(id);
+              }
+            }}
+            title={id === 'reading' && choice ? 'Choose what a tap shows' : hint}
+            aria-pressed={mode === id}
+            aria-haspopup={id === 'reading' && choice ? 'menu' : undefined}
+            aria-expanded={id === 'reading' && choice ? choosing : undefined}
+            className={`px-2 py-1 ${index > 0 ? 'border-l border-rule' : ''} ${
+              mode === id ? 'bg-accent text-on-solid' : 'bg-surface text-muted hover:bg-parchment'
+            }`}
+          >
+            {label}
+            {id === 'reading' && choice && (
+              <span aria-hidden>
+                {choice !== 'both' && <span className="hidden min-[900px]:inline">: {choice === 'sharh' ? 'Sharh' : 'Translation'}</span>} ▾
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      {choosing && choice && <TapShowsMenu box={box} shows={choice} onChoose={setTapShows} onClose={close} />}
+    </div>
+  );
+}
+
+const TAP_SHOWS: [TapShows, string, string][] = [
+  ['both', 'Both', 'The translation, and the sharh under it'],
+  ['translation', 'Translation', 'The sharh stays out of the way'],
+  ['sharh', 'Sharh', 'Nothing is sent to Gemini'],
+];
+
+function TapShowsMenu({
+  box,
+  shows,
+  onChoose,
+  onClose,
+}: {
+  box: RefObject<HTMLDivElement | null>;
+  shows: TapShows;
+  onChoose: (shows: TapShows) => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    // The tap that closes the menu does nothing else: on a paragraph it would
+    // open it, and could send a request nobody meant.
+    const outside = (event: MouseEvent) => {
+      if (box.current?.contains(event.target as Node)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('click', outside, true);
+      document.removeEventListener('keydown', onEscape);
+    };
+  }, [box, onClose]);
+
   return (
     <div
-      role="group"
-      aria-label="Study or Reading"
-      className="inline-flex shrink-0 overflow-hidden rounded-md border border-rule text-xs"
+      dir="ltr"
+      role="menu"
+      aria-label="A tap shows"
+      className="ltr-isolate absolute top-full right-0 z-50 mt-1 w-72 rounded-lg border border-rule bg-surface p-1 shadow-xl"
     >
-      {options.map(([id, label, hint], index) => (
+      <p className="px-3 pt-1 text-xs text-muted">A tap on a paragraph shows</p>
+      {TAP_SHOWS.map(([id, label, hint]) => (
         <button
           key={id}
-          onClick={() => onChange(id)}
-          title={hint}
-          aria-pressed={mode === id}
-          className={`px-2 py-1 ${index > 0 ? 'border-l border-rule' : ''} ${
-            mode === id ? 'bg-accent text-on-solid' : 'bg-surface text-muted hover:bg-parchment'
-          }`}
+          type="button"
+          role="menuitemradio"
+          aria-checked={shows === id}
+          onClick={() => {
+            onChoose(id);
+            onClose();
+          }}
+          className="flex min-h-11 w-full items-center gap-2 rounded px-3 py-1.5 text-left hover:bg-parchment"
         >
-          {label}
+          <span aria-hidden className="w-4 shrink-0 text-accent">{shows === id && '✓'}</span>
+          <span>
+            <span className="block text-sm">{label}</span>
+            <span className="block text-xs text-muted">{hint}</span>
+          </span>
         </button>
       ))}
     </div>

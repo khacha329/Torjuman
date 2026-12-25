@@ -30,6 +30,8 @@
 //     sharḥ's saved place stays unwritten until the reader scrolls there;
 //   - Back returns to the paragraph with its translation and its list open,
 //     and asks for nothing, even where the translation was still on its way;
+//   - Reading tapped again offers what a tap shows: Both, the translation or
+//     the sharḥ alone, which asks a model for nothing; kept after a reload;
 //   - with no key and no network the line is there all the same, also in the
 //     installed app started with no network.
 //
@@ -628,6 +630,60 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await shot('20-page-not-sure');
   is('  taken back: under "not sure" again', await answers(), [[noteId, 'open']]);
 
+  // What a tap shows: both, the translation or the sharḥ alone.
+  const reading = page.getByRole('button', { name: 'Reading', exact: true });
+  const menu = page.getByRole('menu', { name: 'A tap shows' });
+  const choose = async (label) => {
+    await reading.tap();
+    await menu.getByRole('menuitemradio').filter({ has: page.getByText(label, { exact: true }) }).tap();
+    await menu.waitFor({ state: 'detached' });
+  };
+  const shown = async (n) => [await translation(n).count(), await line(n).count()];
+  const ALONE = LATER + 2;
+  await openAt(ALONE);
+  const headerHeight = () => page.evaluate(() => document.querySelector('header').offsetHeight);
+  const height = await headerHeight();
+  await reading.tap();
+  await menu.waitFor();
+  is('Reading tapped again: what a tap shows, Both until changed', await menu.locator('[aria-checked=true]').getByText('Both', { exact: true }).count(), 1);
+  await shot('21-tap-shows');
+  const unasked = asked.length;
+  await tap(ALONE);
+  await menu.waitFor({ state: 'detached' });
+  await page.waitForTimeout(500);
+  is('  a tap beside the menu only closes it', [await shown(ALONE), asked.length], [[0, 0], unasked]);
+  await choose('Sharh');
+  is('Sharh chosen: the header is no taller', await headerHeight(), height);
+  await tap(ALONE);
+  await line(ALONE).locator('[data-sharh-note]').waitFor();
+  await page.waitForTimeout(700);
+  is('  a tap shows the notes alone, and nothing is asked for, ahead or here', [await shown(ALONE), asked.length], [[0, 1], unasked]);
+  await shot('22-sharh-alone');
+  await line(ALONE).locator('[data-sharh-note]').tap();
+  await backToMatn.tap();
+  await line(ALONE).locator('[data-sharh-note]').waitFor();
+  await page.waitForTimeout(700);
+  is('  a note opened and Back: the same', [await shown(ALONE), asked.length], [[0, 1], unasked]);
+  await page.reload();
+  await block(matnBlock(ALONE)).waitFor();
+  // At once, while the link is still being looked for.
+  await tap(ALONE);
+  await line(ALONE).locator('[data-sharh-note]').waitFor();
+  await page.waitForTimeout(500);
+  is('  and after a reload', [await shown(ALONE), asked.length], [[0, 1], unasked]);
+  await choose('Translation');
+  await page.waitForTimeout(500);
+  is('Translation chosen: the notes go, and still nothing is asked for', [await shown(ALONE), asked.length], [[0, 0], unasked]);
+  await tap(ALONE);
+  await translation(ALONE).getByText('English number').waitFor();
+  is('  the paragraph tapped is translated, with no notes', await shown(ALONE), [1, 0]);
+  await shot('23-translation-alone');
+  await choose('Sharh');
+  is('Sharh again: its translation is put away', await shown(ALONE), [0, 1]);
+  await choose('Both');
+  is('Both: the two are there', await shown(ALONE), [1, 1]);
+  is('  and Both is written as no entry', await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('tap-shows'))), []);
+
   // Left while the translation was on its way.
   await openAt(LATER + 5);
   await page.waitForTimeout(500);
@@ -665,6 +721,31 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await tap(0);
   await translation(0).getByText('English number').waitFor();
   is('a heading: nothing of the sharḥ', await line(0).count(), 0);
+  await tap(0);
+  await translation(0).waitFor({ state: 'detached' });
+  await choose('Sharh');
+  await tap(0);
+  await page.getByText('The sharh has no notes on this.').waitFor();
+  is('  with the sharḥ alone: said, and it does not open', await shown(0), [0, 0]);
+  // Opened for the sharḥ, then the choice changed: a tap translates, where it would have closed.
+  await openAt(LATER + 17);
+  await tap(LATER + 17);
+  await line(LATER + 17).waitFor();
+  await choose('Both');
+  await page.waitForTimeout(500);
+  is('opened for the sharḥ, then Both: no translation until a tap', await shown(LATER + 17), [0, 1]);
+  await tap(LATER + 17);
+  await translation(LATER + 17).getByText('English number').waitFor();
+  is('  which translates it, and leaves it open', await shown(LATER + 17), [1, 1]);
+  // A heading open with its translation shows nothing once that is put away.
+  await openAt(1);
+  await tap(0);
+  await translation(0).waitFor();
+  await choose('Sharh');
+  await choose('Translation');
+  await tap(0);
+  await translation(0).waitFor({ state: 'detached' });
+  await choose('Both');
   await page.evaluate(() => localStorage.removeItem('shamela-reader.gemini-api-key'));
   await openAt(LATER + 15);
   await page.waitForTimeout(500);
