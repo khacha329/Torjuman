@@ -75,6 +75,10 @@ export function summarise({ result, choices }: Pick<MatnSharhLink, 'result' | 'c
     (standing) => standing === 'confident' || (typeof standing === 'object' && standing.kind === 'place'),
   ).length;
   const status = new Map(result.paragraphs.map((paragraph) => [paragraph.blockId, paragraph.status]));
+  // Where the owner has put a note, the paragraph has one, whatever the matcher made of it.
+  for (const standing of standings) {
+    if (typeof standing === 'object' && standing.kind === 'place') status.set(standing.place.blockId, 'noted');
+  }
   const headings = headingIds(matn);
   const paragraphs = matn.filter((block) => !headings.has(block.id) && wordsOf(block.text).length > 0);
   return {
@@ -96,7 +100,7 @@ export function summarise({ result, choices }: Pick<MatnSharhLink, 'result' | 'c
  * find, 15 are typed as headings, and leaving out the repeats too leaves 12. Four words of five are
  * enough, since the two printings differ by a word here and there.
  */
-export function headingIds(blocks: readonly Block[]): Set<string> {
+export function headingIds(blocks: readonly Pick<Block, 'id' | 'type' | 'text'>[]): Set<string> {
   const headings = new Set<string>();
   let title: Set<string> | null = null;
   for (const { id, type, text } of blocks) {

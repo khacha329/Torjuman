@@ -41,7 +41,7 @@ function hashesIn({ matn, sharh, result }: MatchedBooks) {
 
   return {
     matn(answer: MatnSharhAnswer): string | null {
-      const places = answer.kind === 'place' ? [answer.place] : answer.offered;
+      const places = answer.kind === 'place' ? [answer.place] : answer.kind === 'none' ? answer.offered : [];
       const texts = [...new Set(places.map((place) => place.blockId))].map((id) => paragraphs.get(id));
       return texts.every((text) => text !== undefined) ? hashOf(texts) : null;
     },
@@ -86,13 +86,14 @@ export function carryChoices(choices: readonly MatnSharhChoice[], rebuilt: Match
 /**
  * What to show for a note: the owner's answer while it stands. A note whose
  * answer no longer stands is unsure even where the matcher is now confident:
- * the owner answered once, and is asked again rather than overruled.
+ * the owner answered once, and is asked again rather than overruled. An answer
+ * taken back is none.
  */
 export function noteStanding(
   note: MatchedNote,
   choices: readonly MatnSharhChoice[],
-): MatchedNote['certainty'] | MatnSharhAnswer {
+): MatchedNote['certainty'] | Exclude<MatnSharhAnswer, { kind: 'open' }> {
   const choice = choices.find(({ noteBlockId }) => noteBlockId === note.blockId);
-  if (!choice) return note.certainty;
+  if (!choice || choice.answer.kind === 'open') return note.certainty;
   return choice.stands ? choice.answer : 'unsure';
 }

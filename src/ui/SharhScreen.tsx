@@ -5,6 +5,7 @@ import type { Block, Book, MatnSharhLink, MatnSharhResult } from '../types';
 import { linkSharh, refreshLink, unlinkSharh } from '../retrieval/matnLinking';
 import { suggestSharhs, summarise } from '../retrieval/matnMatches';
 import { Button, LinkButton, Spinner, TopBar } from './kit';
+import { NotesToSettle } from './NotesToSettle';
 
 // The "Sharh" page of a matn (docs/plans/matn-sharh.md, PR 5), from the
 // Library's book menu: which sharḥ it is linked to, how well the two matched,
@@ -20,8 +21,12 @@ import { Button, LinkButton, Spinner, TopBar } from './kit';
 /** Rows shown at first, and added by "Show more": a wrong sharḥ can leave thousands. */
 const ROWS = 100;
 
-/** Where the list was left for a paragraph, so that Back returns to that row. */
-let leftAt: { bookId: string; top: number; rows: number } | null = null;
+/**
+ * Where the list was left for a paragraph, so that Back returns to that row:
+ * how far down the page it stood. Not how far the page was scrolled, since the
+ * notes above the list may have been open, and are closed on return.
+ */
+let leftAt: { bookId: string; blockId: string; top: number; rows: number } | null = null;
 
 const FAILED: Record<Exclude<MatnSharhResult['kind'], 'matched'>, string> = {
   'too-long': 'These books are too long to match in this version.',
@@ -90,7 +95,11 @@ export function SharhScreen({ bookId }: { bookId: string }) {
   const settled = shown && busy === null;
   useEffect(() => {
     if (!settled) return;
-    if (leftAt?.bookId === bookId) box.current?.scrollTo(0, leftAt.top);
+    const left = leftAt;
+    if (left?.bookId === bookId) {
+      const row = box.current?.querySelector(`[data-not-found="${CSS.escape(left.blockId)}"]`);
+      if (row) box.current?.scrollBy(0, row.getBoundingClientRect().top - left.top);
+    }
     leftAt = null;
   }, [settled, bookId]);
 
@@ -225,6 +234,8 @@ export function SharhScreen({ bookId }: { bookId: string }) {
         busy !== 'checking' &&
         sharh &&
         summary && (
+          <>
+          <NotesToSettle key={link.sharhShamelaId} link={link} matn={matn} sharh={sharh} onLink={setLink} />
           <section aria-label="Paragraphs not found">
             <h2 className="mb-1 text-sm font-semibold">
               {summary.notFound.length > 0
@@ -248,8 +259,9 @@ export function SharhScreen({ bookId }: { bookId: string }) {
                 <li key={block.id}>
                   <a
                     href={hrefFor({ name: 'reader', bookId: matn.id, blockId: block.id })}
-                    onClick={() => {
-                      leftAt = { bookId, top: box.current?.scrollTop ?? 0, rows };
+                    data-not-found={block.id}
+                    onClick={(event) => {
+                      leftAt = { bookId, blockId: block.id, top: event.currentTarget.getBoundingClientRect().top, rows };
                     }}
                     className="block rounded-md border border-rule bg-surface px-3 py-2.5 hover:bg-parchment"
                   >
@@ -266,6 +278,7 @@ export function SharhScreen({ bookId }: { bookId: string }) {
               </div>
             )}
           </section>
+          </>
         )
       )}
     </Page>

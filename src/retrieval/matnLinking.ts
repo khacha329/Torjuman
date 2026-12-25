@@ -1,5 +1,6 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { Block, Book, MatnSharhLink, MatnSharhResult } from '../types';
+import type { Block, Book, MatnSharhAnswer, MatnSharhLink, MatnSharhResult } from '../types';
+import { makeChoice } from './matnChoices';
 import type { Matches } from './matnMatches';
 import type { MatnSharhBook } from './matnSharh';
 
@@ -10,7 +11,8 @@ import type { MatnSharhBook } from './matnSharh';
 // calls `refreshLink` first, which reads both books and rebuilds only when a
 // text or the matcher is another one than the matches were made from.
 
-async function readBook(storage: StorageAdapter, { id }: Book): Promise<MatnSharhBook> {
+/** A book as the matcher reads it. */
+export async function readBook(storage: StorageAdapter, { id }: Book): Promise<MatnSharhBook> {
   const [blocks, pages] = await Promise.all([storage.listBlocks(id), storage.listPageMeta(id)]);
   return {
     // Only what the matcher reads: the rest would be copied to the worker for nothing.
@@ -110,6 +112,31 @@ export async function refreshLink(
   const rebuilt: MatnSharhLink = { ...link, ...matches, updatedAt: Date.now() };
   await storage.putMatnSharhLink(rebuilt);
   return rebuilt;
+}
+
+/**
+ * Stores the owner's answer for one note, in place of any earlier one, and
+ * returns the row as it now is. `link` is the row the question was asked from:
+ * matched again since, from other texts, its places may be other words, and the
+ * answer is refused.
+ */
+export async function answerNote(
+  storage: StorageAdapter,
+  link: MatnSharhLink,
+  books: { matn: MatnSharhBook; sharh: MatnSharhBook },
+  noteBlockId: string,
+  answer: MatnSharhAnswer,
+): Promise<MatnSharhLink> {
+  const now = await findLink(storage, link.matnShamelaId, link.sharhShamelaId);
+  const chosenAt = Date.now();
+  const choice = makeChoice(noteBlockId, answer, { ...books, result: link.result }, chosenAt);
+  if (!now || !choice || JSON.stringify(now.matchedFrom) !== JSON.stringify(link.matchedFrom)) {
+    throw new Error('the matches have changed. Open the book again.');
+  }
+  const choices = [...now.choices.filter((other) => other.noteBlockId !== noteBlockId), choice];
+  const answered: MatnSharhLink = { ...now, choices, updatedAt: chosenAt };
+  await storage.putMatnSharhLink(answered);
+  return answered;
 }
 
 /** Turns the link off. The row stays, and the owner's choices in it: linking the two again brings them back. */

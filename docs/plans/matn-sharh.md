@@ -181,6 +181,17 @@ after a reload or a scroll there; opened from the Library, there is no button. I
 the Library button's place, because with both the header took a second line in portrait.
 PR 8's steps must replace the entry and keep its state (`replaceRoute` does).
 
+PR 7 as built: a note that is not sure asks its question in place, in the reader and on the
+Library's Sharh page, which also lists the notes settled: one set aside with "None of
+these" stands under no paragraph, so only there can it be changed later. In the reader,
+an answer that takes the note away says so, with Undo. The question shows the note (700
+letters) and each place with the matn either side of it. The places are ends of clauses
+between the certain notes on either side, the matcher's own guess first (`matnPlaces.ts`).
+Measured on both pairs, for the 39 unsure notes: the right paragraph is offered for all
+39, the exact place for 30, and one within six words of it for 34. For the 12 with only
+a range, the exact place for 6. The rule was written and measured on the same books.
+An answer taken back is stored as `open`: an app older than this cannot read that row.
+
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates
 STATUS, and ARCHITECTURE where a flow changes.
@@ -191,8 +202,6 @@ STATUS, and ARCHITECTURE where a flow changes.
   scroll restoration, which PR 1 does not check. Test it before relying on it.
 - Two pairs, one layout, one source: books crawled from shamela.ws may split
   paragraphs differently and were not measured.
-- Whether the up to 3 suggested places include the right one was not measured for
-  the 12 notes that have only a range.
 
 ## Decisions added at approval (the owner, 2026-12-24)
 

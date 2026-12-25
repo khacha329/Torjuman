@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { refreshLink } from '../../retrieval/matnLinking';
+import { answerNote, readBook, refreshLink } from '../../retrieval/matnLinking';
 import { headingIds } from '../../retrieval/matnMatches';
 import { notePreviews, notesByParagraph, type NotePreview, type ParagraphNotes } from '../../retrieval/matnNotes';
-import type { Block, Book } from '../../types';
+import { noteQuestions, type NoteQuestion } from '../../retrieval/matnPlaces';
+import type { MatnSharhBook } from '../../retrieval/matnSharh';
+import type { Block, Book, MatnSharhAnswer, MatnSharhLink } from '../../types';
 import { openNote } from './returnPlace';
 
 // Reading mode: what the sharḥ linked to this matn has on each paragraph
@@ -21,13 +23,24 @@ export interface MatnSharhActions {
   preview: (noteBlockId: string) => NotePreview | null;
   /** Opens the sharḥ at a note; Back returns to paragraph `from`. */
   open: (from: string, noteBlockId: string) => void;
+  /** What to ask about a note that is not sure, or was settled by the owner. */
+  question: (noteBlockId: string) => NoteQuestion | null;
+  /** Stores the owner's answer, and shows the note where it now belongs. */
+  answer: (noteBlockId: string, answer: MatnSharhAnswer) => Promise<void>;
   /** The paragraph Back returned to: its list is open, as it was left. */
   returned: string | undefined;
 }
 
 type State =
   | Extract<SharhLine, { kind: 'checking' | 'problem' }>
-  | { kind: 'ready'; sharhId: string; paragraphs: Map<string, ParagraphNotes>; preview: MatnSharhActions['preview'] };
+  | {
+      kind: 'ready';
+      link: MatnSharhLink;
+      sharhId: string;
+      books: { matn: MatnSharhBook; sharh: MatnSharhBook };
+      preview: MatnSharhActions['preview'];
+      ask: ReturnType<typeof noteQuestions>;
+    };
 
 const CHECKING: State = { kind: 'checking' };
 const problem = (message: string): State => ({ kind: 'problem', message });
@@ -64,18 +77,14 @@ export function useMatnSharh({
       const fresh = await refreshLink(storage, link, book, sharh, abort.signal);
       if (!fresh.active) return null;
       if (fresh.result.kind !== 'matched') return problem('it can no longer be matched. See Sharh in the book’s Library menu.');
-      const [text, pages] = await Promise.all([storage.listBlocks(sharh.id), storage.listPageMeta(sharh.id)]);
+      const [matnBook, sharhBook] = await Promise.all([readBook(storage, book), readBook(storage, sharh)]);
       return {
         kind: 'ready',
+        link: fresh,
         sharhId: sharh.id,
-        paragraphs: notesByParagraph(fresh, blocks),
-        preview: notePreviews(
-          {
-            blocks: text,
-            pages: pages.map(({ pageIndex, volume, printPage }) => ({ id: `${sharh.id}:p${pageIndex}`, volume, printPage })),
-          },
-          fresh.result.notes.map((note) => note.blockId),
-        ),
+        books: { matn: matnBook, sharh: sharhBook },
+        preview: notePreviews(sharhBook, fresh.result.notes.map((note) => note.blockId)),
+        ask: noteQuestions(matnBook, sharhBook),
       };
     };
     load().then(
@@ -92,14 +101,16 @@ export function useMatnSharh({
   }, [storage, book, blocks, wanted, settled]);
 
   const linked = state !== null;
+  const link = state?.kind === 'ready' ? state.link : null;
+  const paragraphs = useMemo(() => (link ? notesByParagraph(link, blocks) : null), [link, blocks]);
   const headings = useMemo(() => (linked ? headingIds(blocks) : null), [linked, blocks]);
 
   const lineFor = useCallback(
     (blockId: string): SharhLine | undefined => {
       if (!state || headings?.has(blockId)) return undefined;
-      return state.kind === 'ready' ? state.paragraphs.get(blockId) : state;
+      return state.kind === 'ready' ? paragraphs?.get(blockId) : state;
     },
-    [state, headings],
+    [state, paragraphs, headings],
   );
   const shows = useCallback((block: Block) => lineFor(block.id) !== undefined, [lineFor]);
   const linesFor = useCallback(
@@ -113,13 +124,19 @@ export function useMatnSharh({
 
   const actions = useMemo<MatnSharhActions | undefined>(() => {
     if (!state) return undefined;
-    if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, returned };
+    if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, question: () => null, answer: () => Promise.resolve(), returned };
     return {
       preview: state.preview,
       open: (from, noteBlockId) => openNote(from, state.sharhId, noteBlockId),
+      question: (noteBlockId) => state.ask(state.link, noteBlockId),
+      answer: async (noteBlockId, answer) => {
+        const link = await answerNote(storage, state.link, state.books, noteBlockId, answer);
+        // Not over another link's: the book may have been left meanwhile.
+        setState((now) => (now?.kind === 'ready' && now.books === state.books ? { ...now, link } : now));
+      },
       returned,
     };
-  }, [state, returned]);
+  }, [state, returned, storage]);
 
   return { shows, linesFor, actions };
 }

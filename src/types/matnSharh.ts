@@ -43,7 +43,12 @@ export type MatnSharhResult =
 export type MatnSharhAnswer =
   | { kind: 'place'; place: MatnPlace }
   /** "None of these", with the places that were offered: it says nothing of any other. */
-  | { kind: 'none'; offered: MatnPlace[] };
+  | { kind: 'none'; offered: MatnPlace[] }
+  /**
+   * An answer taken back: the matcher's word holds again. Stored, and not the
+   * choice deleted, or restoring an older backup would bring the answer in again.
+   */
+  | { kind: 'open' };
 
 /**
  * One choice, at most one for each note. It is made of words, not only of ids:
