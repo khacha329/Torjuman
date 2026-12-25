@@ -171,7 +171,7 @@ export const BlockRow = memo(function BlockRow({
             paragraph's verses, ḥadīth and names go with it, as chips: in
             Reading mode a tap on them is the paragraph's (step P5). */}
         {quick && (
-          <QuickTranslationView quick={quick} onRetry={onQuickRetry} entities={entities} onOpenEntity={onQuickEntity} />
+          <QuickTranslationView key={quick.row.id} quick={quick} onRetry={onQuickRetry} entities={entities} onOpenEntity={onQuickEntity} />
         )}
         {sharh && sharhActions && <MatnSharhView blockId={block.id} line={sharh} actions={sharhActions} />}
       </div>

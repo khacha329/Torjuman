@@ -145,6 +145,17 @@ export function samePassage(
 }
 
 /**
+ * Whether `next` stopped part-way and so says less than `other`: a whole
+ * translation, or a longer part. Then it does not take the other's place.
+ */
+export function stoppedShorterThan(
+  next: Pick<TranslationCard, 'partial' | 'coverage'>,
+  other: Pick<TranslationCard, 'partial' | 'coverage'>,
+): boolean {
+  return next.partial !== undefined && (other.partial === undefined || (next.coverage ?? 0) < (other.coverage ?? 0));
+}
+
+/**
  * Whether a card translates a text of its own (a dictionary entry), not the
  * passage it is anchored on.
  *

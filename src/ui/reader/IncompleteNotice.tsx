@@ -2,6 +2,22 @@ import { isIncomplete, MIN_COVERAGE } from '../../translation/coverage';
 import type { TranslationCard } from '../../types';
 import type { ReactNode } from 'react';
 
+/** Whether the app itself says that words of the passage are missing. */
+export function saysIncomplete(card: TranslationCard): boolean {
+  if (card.status !== 'complete') return false;
+  if (card.partial) return true;
+  return (
+    card.coverage !== undefined &&
+    isIncomplete({
+      sourceWords: 0,
+      translatedWords: 0,
+      ratio: card.coverage,
+      reachedEnd: card.reachedEnd ?? true,
+      ...(card.skipped ? { skipped: card.skipped } : {}),
+    })
+  );
+}
+
 /**
  * The notice above a translation that did not bring the whole passage back.
  *
@@ -23,16 +39,8 @@ export function IncompleteNotice({
   /** What the reader can do about it, where there is something. */
   children?: ReactNode;
 }) {
-  if (card.status !== 'complete' || card.partial || card.coverage === undefined) return null;
+  if (card.partial || card.coverage === undefined || !saysIncomplete(card)) return null;
   const reachedEnd = card.reachedEnd ?? true;
-  const incomplete = isIncomplete({
-    sourceWords: 0,
-    translatedWords: 0,
-    ratio: card.coverage,
-    reachedEnd,
-    ...(card.skipped ? { skipped: card.skipped } : {}),
-  });
-  if (!incomplete) return null;
 
   return (
     <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">

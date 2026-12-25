@@ -64,7 +64,7 @@
 // card has the two glosses added and one flag, the screen says so under the
 // segment, and the added glosses are asserted to be the marked ones.
 //
-// Five groups for Reading mode (docs/plans/lecture-mode.md, step 5) come next
+// Six groups for Reading mode (docs/plans/lecture-mode.md, step 5) come next
 // to last, before Card vowelling (docs/plans/reading-vowels.md):
 // the book opened in Reading mode (its localStorage entry), translate ahead 0, and
 // a paragraph tapped as a finger would (`tapParagraph`, off its entities). A
@@ -85,6 +85,9 @@
 // discarded (a letter changed: the reason, nothing stored); none for a matn;
 // only the prose around a marked verse sent, the verse kept as printed; and
 // none once its own switch is off.
+// A sixth asks for finished translations again (Retranslate): the old one
+// stays through a failure, a reload and a reply cut short, a double tap sends
+// one request, and a card shown in place is never changed.
 // Every other group runs with Experimental features off and records no
 // vowelling request. VERIFY_ONLY=<text> runs the groups whose name holds it
 // and compares nothing.
@@ -1169,6 +1172,129 @@ async function readingGroup(scenario, { page, nextLoad }) {
 }
 
 /**
+ * Retranslate under a paragraph: a finished translation asked for again, with
+ * the old one there until the new one is stored, whatever happens to it.
+ */
+async function readingRetranslateGroup(scenario, { page, nextLoad }) {
+  const reply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
+  const under = (index) => page.locator(`[data-quick-translation="${blockId(index)}"]`);
+  const rowsOf = async (index) => (await quickRowsOf(page)).filter((row) => row.startBlockId === blockId(index));
+  const saying = (index, text) => (rows) => rows.some((row) => row.startBlockId === blockId(index) && JSON.stringify(row.segments).includes(text));
+  const shows = async (index, text) => {
+    if (!(await under(index).innerText()).includes(text)) throw new Error(`block ${index + 1} does not show «${text}»`);
+  };
+  /** Two clicks in one task, before the screen can change: the second must send nothing. */
+  const askTwice = async (index) => {
+    await centre(page, under(index));
+    await under(index).getByRole('button', { name: 'Retranslate' }).evaluate((button) => { button.click(); button.click(); });
+  };
+  /** With P_SCREENSHOTS set: the paragraph and what is under it, at both tablet sizes. */
+  const photo = async (name) => {
+    const dir = process.env.P_SCREENSHOTS;
+    if (!dir) return;
+    mkdirSync(dir, { recursive: true });
+    for (const size of [VIEWPORT, { width: 600, height: 960 }]) {
+      await page.setViewportSize(size);
+      await sleep(600);
+      await centre(page, under(2));
+      await page.screenshot({ path: join(dir, `${name}-${size.width}x${size.height}.png`) });
+    }
+    await page.setViewportSize(VIEWPORT);
+    await sleep(600);
+  };
+  const reload = async () => {
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator(`[data-block-id="${blockId(0)}"]`).waitFor({ state: 'attached' }));
+    await sleep(500);
+  };
+
+  await scenario('retranslate-short', 'block 3 tapped, answered with its first words only: the notice that it is incomplete, with Retranslate in it; tapped twice at once: one request, the old translation still shown', async (p) => {
+    await tapParagraph(page, 2);
+    const first = await p.request('the quick translation');
+    const start = TEXTS[2].split(' ').slice(0, 4).join(' ');
+    await first.respond(answer([prose(start, 'The short one')], { prompt: 610, candidates: 20 }));
+    await untilQuick(page, 'the short row', saying(2, 'The short one'));
+    await under(2).getByText('This translation is incomplete.').waitFor();
+    await photo('retranslate-short');
+    await nextLoad();
+    await askTwice(2);
+    const held = await p.request('the retranslation');
+    await p.noRequest('a second tap at once');
+    await shows(2, 'The short one');
+    await shows(2, 'Retranslating…');
+    p.inline('while the request is held', await inlineOf(page));
+    await held.respond(geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT'));
+    await untilQuick(page, 'the failed row', (rows) => rows.some((row) => row.status === 'error'));
+    await shows(2, 'The short one');
+    await shows(2, 'Translating again failed');
+    await photo('retranslate-failed');
+  });
+
+  await scenario('retranslate-failed-reload', 'reloaded, block 3 tapped: the old translation and the failure, no request; Retry answered whole: one row, the new one', async (p) => {
+    await reload();
+    await tapParagraph(page, 2);
+    await p.noRequest('a stored translation');
+    await shows(2, 'The short one');
+    await under(2).getByRole('button', { name: 'Retry' }).click();
+    const held = await p.request('the retry');
+    await held.respond(reply(2, 'The whole one'));
+    await untilQuick(page, 'one row', (rows) => saying(2, 'The whole one')(rows) && rows.length === 1);
+    await shows(2, 'The whole one');
+    await photo('retranslate-whole');
+  });
+
+  await scenario('retranslate-stops', 'the whole one asked for again, answered with one part and then cut: the whole one stays, and says so; both rows stored', async (p) => {
+    await nextLoad();
+    await askTwice(2);
+    const held = await p.request('the retranslation');
+    const whole = JSON.stringify([piece(1, 1, 'Only a part')]);
+    await held.respond(endsWithout(`${whole.slice(0, -1)},{"type":"prose","from":2,"to":2,"english":"`));
+    await untilQuick(page, 'the part', saying(2, 'Only a part'));
+    await under(2).getByText('stopped part-way, so this one was kept').waitFor();
+    await shows(2, 'The whole one');
+    if ((await rowsOf(2)).length !== 2) throw new Error('a paid translation was dropped');
+  });
+
+  await scenario('retranslate-whole', 'asked for once more, answered whole: the new one alone, the part gone too', async (p) => {
+    await nextLoad();
+    await askTwice(2);
+    const held = await p.request('the retranslation');
+    await held.respond(reply(2, 'The newest one'));
+    await untilQuick(page, 'one row', (rows) => saying(2, 'The newest one')(rows) && rows.length === 1);
+    await shows(2, 'The newest one');
+  });
+
+  await scenario('retranslate-card', 'the row kept as a card and deleted, block 3 tapped: "Your card", no request; Retranslate fails, and after a reload the card is still what is shown; Retry answered: the new translation, the card untouched', async (p) => {
+    await page.locator('aside').getByRole('button', { name: 'Quick', exact: true }).click();
+    const listed = page.locator('[data-quick-row]').first();
+    await listed.getByRole('button', { name: 'Keep as card' }).click();
+    await untilCards(page, 'the kept card', (rows) => rows.length === 1);
+    await listed.getByRole('button', { name: 'Delete' }).click();
+    await untilQuick(page, 'the row deleted', (rows) => rows.length === 0);
+    await tapParagraph(page, 2);
+    await under(2).getByText('Your card').waitFor();
+    await p.noRequest('a card');
+    await nextLoad();
+    await askTwice(2);
+    const failing = await p.request('the retranslation');
+    await failing.respond(geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT'));
+    await under(2).getByText('Translating again failed').waitFor();
+    await shows(2, 'The newest one');
+    await reload();
+    await tapParagraph(page, 2);
+    await under(2).getByText('Your card').waitFor();
+    await under(2).getByText('Translating again failed').waitFor();
+    await under(2).getByRole('button', { name: 'Retry' }).click();
+    const held = await p.request('the retry');
+    await held.respond(reply(2, 'Newer than the card'));
+    await untilQuick(page, 'one row', (rows) => saying(2, 'Newer than the card')(rows) && rows.length === 1);
+    await shows(2, 'Newer than the card');
+    if (!JSON.stringify(await cardsOf(page)).includes('The newest one')) throw new Error('the card changed');
+  });
+}
+
+/**
  * Translate ahead (docs/plans/lecture-mode.md, step 6), with the setting at
  * 2. The book's blocks have no toc node and no heading, so the chapter is the
  * rest of the book; V pins the chapter's end. Each answer is a quick reply to
@@ -1366,6 +1492,16 @@ async function readingVowellingGroup(scenario, { page, nextLoad }) {
     await held.respond(vowelReply(pieces.map(fatha)));
     await untilQuick(page, 'the vowelling stored', vowelled(0));
     await page.locator('[data-machine-vowelling]').first().waitFor();
+  });
+
+  await scenario('vowel-retranslate', 'block 1\'s Retranslate, answered: one request, and the new row has the harakāt of the old one', async (p) => {
+    const under = page.locator(`[data-quick-translation="${blockId(0)}"]`);
+    await centre(page, under);
+    await under.getByRole('button', { name: 'Retranslate' }).click();
+    const held = await p.request('the retranslation');
+    await held.respond(quickReply(0, 'Reading mode: the first paragraph, again'));
+    await untilQuick(page, 'the new row, vowelled', (rows) => rows.length === 1 && vowelled(0)(rows) && JSON.stringify(rows).includes('the first paragraph, again'));
+    await p.noRequest('no second vowelling');
   });
 
   await scenario('vowel-reject', 'block 3 tapped: its quick translation; the vowelling answered with a letter changed: discarded with the reason, nothing stored, the paragraph as printed', async (p) => {
@@ -2817,6 +2953,7 @@ try {
   // in Reading mode. Check V covers the value written today.
   const LECTURE = [[`shamela-reader.reading-mode.${BOOK}`, 'lecture']];
   groups.push(await group(browser, base, 'Reading mode, quick translations', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingGroup));
+  groups.push(await group(browser, base, 'Reading mode, Retranslate', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingRetranslateGroup));
   groups.push(await group(browser, base, 'Reading mode, no Gemini key', { keys: [], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingNoKeyGroup));
   groups.push(await group(browser, base, 'Reading mode, translate ahead 2', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 2 } }, readingAheadGroup));
   groups.push(await group(browser, base, 'Reading mode, the Quick tab', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingQuickTabGroup));
