@@ -1,8 +1,8 @@
 # Madhhab colours in comparative fiqh books
 
 Status: **approved by the owner, 2026-12-25**, labels checked and frozen.
-PR 1: steps 2 and 3 built, and the rules are fixed for step 4, the one locked
-measurement, which is next. The 12 open paragraphs still wrong stay as they are.
+PR 1: steps 2 to 4 done. **Names passed; strips failed one mark** (see Result).
+What to do about strips is the owner's to decide.
 Base commit: aeff5fa   Branch: claude/madhhab-colours
 
 ## Goal
@@ -136,6 +136,29 @@ strip marks must pass both with and without the three paragraphs above.
 - A part that fails does not ship, and a new attempt needs 30 new locked pages.
 - Limit: with 163 locked paragraphs that have a school, passing at 2% could still
   mean about 5% wrong over the whole book.
+
+## Result (2026-12-25, commit e17fd7a)
+
+The owner decided all 23 disagreements for the label, so the score before and
+after is the same. "Without" leaves out the three paragraphs above.
+
+| Mark | With | Without | |
+|---|---|---|---|
+| Strips: wrong colour | 2 of 142 (1.4%) | the same | pass |
+| Strips: exactly right | 140 of 163 (85.9%) | 140 of 161 (87.0%) | pass |
+| Strips: worst volume | 66.7% (volumes 4, 5) | 66.7% (volume 4) | **fail** |
+| Names: found | 120 of 120 | | pass |
+| Names: wrong colour, other words | 0, 0 | | pass |
+
+- Right by volume: 31 of 31, 38 of 38, 49 of 61, 18 of 27, 4 of 6 (without: 4 of
+  4). Random pages 94 of 103, difficult 46 of 60.
+- 21 of the 23 are missing strips; 2 are one shared label printed over two
+  paragraphs, each half coloured alone. The 21 come from four stops, and every
+  paragraph after a stop is lost until the next label.
+- `measure:madhhab --locked-once` printed totals for all 60 pages, because the
+  frozen `locked/` files hold both halves. The numbers here are the 30 locked
+  pages alone, from the outcomes that run recorded. The script is not yet fixed.
+- These 30 pages are spent: a new attempt may learn from them, not be tested on them.
 
 ## What the book looks like (counts, not rules)
 
