@@ -34,6 +34,7 @@ import {
   cardFromQuick,
   failedCard,
   isEntryCard,
+  isKeptAsCard,
   loadingCard,
   passageFor,
   remainderAnchor,
@@ -930,9 +931,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   const keep = useCallback(
     async (row: QuickTranslation) => {
       if (row.status !== 'complete' || keepingRef.current.has(row.cacheKey)) return null;
-      // Already a card under the key (kept before, or made in Study): nothing
-      // to add.
-      if (cardsRef.current.some((card) => card.cacheKey === row.cacheKey && card.status === 'complete' && !card.partial)) return null;
+      if (isKeptAsCard(row, cardsRef.current)) return null;
       keepingRef.current.add(row.cacheKey);
       try {
         const card = cardFromQuick(row);

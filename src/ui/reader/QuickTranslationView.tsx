@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import type { Entity, EntityRange } from '../../types';
 import { BidiText } from '../../components/BidiText';
-import { IncompleteNotice } from './IncompleteNotice';
+import { IncompleteNotice, saysIncomplete } from './IncompleteNotice';
 import { isModelWritten } from '../../translation/glossaryPass';
 import { Spinner } from '../kit';
 import { useApp } from '../../app/AppContext';
@@ -20,7 +20,7 @@ import type { InlineQuick } from './useQuickTranslations';
 // the Arabic of a prose segment again (it is the paragraph just above; a
 // verse, a ḥadīth or a line of poetry keeps its words, so its verified English
 // or "unavailable" is seen against them), the streaming reply, the Retranslate
-// menu, the glossary candidates and Copy — this is read during a lesson.
+// menu's choice of model, the glossary candidates and Copy — this is read during a lesson.
 //
 // Rendered inside the block's row, after the paragraph and outside it, so its
 // text is never counted into a block offset; the virtualizer measures the row
@@ -70,7 +70,27 @@ export const QuickTranslationView = memo(function QuickTranslationView({
   entities: EntityRange[] | undefined;
   onOpenEntity: (entity: Entity, anchor: HTMLElement) => void;
 }) {
-  const { row, retrying, servedFromCard, vowelling } = quick;
+  const { row, retrying, servedFromCard, vowelling, again } = quick;
+  const asking = retrying || again?.status === 'loading';
+  const incomplete = saysIncomplete(row);
+  // Once, in one of two places: a quiet word at the end of the first line, or a
+  // button in the notice that says words are missing. Not beside a failure's
+  // Retry, which asks for the same thing. While the harakāt are being asked
+  // for it waits: their answer is stored on this row.
+  const retranslate = row.status === 'complete' && again?.status !== 'error' && (
+    <button
+      type="button"
+      onClick={() => onRetry(row)}
+      disabled={asking || vowelling?.kind === 'pending'}
+      className={
+        incomplete
+          ? 'mt-1.5 block rounded-md border border-current/30 bg-surface/70 px-3 py-1.5 text-xs font-medium hover:bg-surface disabled:opacity-40'
+          : '-my-1 ml-auto rounded px-2 py-1.5 text-muted hover:bg-rule disabled:opacity-40'
+      }
+    >
+      {asking ? 'Retranslating…' : 'Retranslate'}
+    </button>
+  );
   // One chip per entity, in the order the paragraph has them. An entity has
   // one range per block (markableByBlock), so the map only keeps the ids,
   // which are the chips' keys, unique if that ever changes.
@@ -96,6 +116,7 @@ export const QuickTranslationView = memo(function QuickTranslationView({
       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
         <span className="font-medium text-ink">{servedFromCard ? 'Your card' : 'Quick translation'}</span>
         <ProviderBadge card={row} />
+        {!incomplete && retranslate}
       </div>
 
       {/* "Translating…" only, never the stream: it is the model's raw reply,
@@ -134,12 +155,27 @@ export const QuickTranslationView = memo(function QuickTranslationView({
 
       {row.status === 'error' && <ErrorPanel card={row} onRetry={() => onRetry(row)} retrying={retrying} />}
 
-      {row.status === 'complete' && row.partial && (
-        <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
-          <strong>Only part of this paragraph was translated.</strong> {row.partial.message}
+      {again?.status === 'error' && (
+        <div className="mb-2">
+          <p className="mb-1 text-[11px] text-muted">Translating again failed. The translation you had is below.</p>
+          <ErrorPanel card={again} onRetry={() => onRetry(again)} retrying={asking} />
+        </div>
+      )}
+      {again?.status === 'complete' && (
+        <p className="mb-2 text-[11px] text-muted">
+          The new translation stopped part-way, so this one was kept. The new one is in the Quick tab.
         </p>
       )}
-      <IncompleteNotice card={row} unit="paragraph" />
+
+      {row.status === 'complete' && row.partial && (
+        <div className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
+          <strong>Only part of this paragraph was translated.</strong> {row.partial.message}
+          {retranslate}
+        </div>
+      )}
+      <IncompleteNotice card={row} unit="paragraph">
+        {retranslate}
+      </IncompleteNotice>
 
       {row.status === 'complete' && (
         <div className="space-y-2">

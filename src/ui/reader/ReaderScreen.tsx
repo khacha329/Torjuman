@@ -40,6 +40,7 @@ import {
   type CardMarker,
   type VisibleRange,
 } from './cardLayout';
+import { isKeptAsCard } from './translationSteps';
 import { SearchPanel, type SearchResult } from './SearchPanel';
 import type { SelectionAnchor } from './selection';
 import { useReadingMode, type ReadingMode } from './readingMode';
@@ -662,12 +663,7 @@ export function ReaderScreen({
     !readOnly && (inReadingMode || quick.rows.length > 0)
       ? {
           rows: quick.rows,
-          // A card under the row's key: kept, or the same translation made in
-          // Study on that model (D8) — either way already a card.
-          isKept: (row: TranslationCard) =>
-            // Not a partial card: the cache does not serve one, and Keep does
-            // not count one as kept (useTranslator.keep).
-            translator.cards.some((card) => card.cacheKey === row.cacheKey && card.status === 'complete' && !card.partial),
+          isKept: (row: TranslationCard) => isKeptAsCard(row, translator.cards),
           isStale: quick.isStale,
           onKeep: (row: TranslationCard) => void translator.keep(row),
           onDelete: (row: TranslationCard) => void quick.remove(row),
