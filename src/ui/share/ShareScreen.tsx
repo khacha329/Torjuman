@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StorageOverride, useApp } from '../../app/AppContext';
 import { ReadOnlyContext } from '../../app/readOnly';
+import type { Route } from '../../app/router';
+import { SharedPairContext, type SharedPair } from '../../app/sharedPair';
 import { fromBase64Url } from '../../share/crypto';
 import { loadShare, ShareLoadError } from '../../share/loadShare';
+import { isPair, readerOf, type PairBundle } from '../../share/pairBundle';
+import { PairStorageAdapter } from '../../share/PairStorageAdapter';
 import { ShareStorageAdapter } from '../../share/ShareStorageAdapter';
+import { visitKeyFor } from '../../share/visitKey';
 import type { ShareBundle } from '../../share/bundle';
 import { Button, Spinner } from '../kit';
 import { ReaderScreen } from '../reader/ReaderScreen';
 
-// A shared chapter, opened from a link.
+// A shared chapter, or a shared matn and its sharḥ, opened from a link.
 //
 // ---------------------------------------------------------------------------
 // The visitor arriving here has nothing
@@ -53,10 +58,16 @@ function useNoIndex(): void {
 
 type State =
   | { status: 'loading' }
-  | { status: 'ready'; bundle: ShareBundle }
+  | { status: 'ready'; shared: ShareBundle | PairBundle }
   | { status: 'error'; message: string; detail: string | null };
 
-export function ShareScreen({ id, keyText }: { id: string; keyText: string }) {
+export function ShareScreen({ id, keyText, bookId, blockId }: {
+  id: string;
+  keyText: string;
+  /** Which of a shared pair's two books, and where in it. A chapter has neither. */
+  bookId?: string;
+  blockId?: string;
+}) {
   const { storage } = useApp();
   const [state, setState] = useState<State>({ status: 'loading' });
 
@@ -89,8 +100,8 @@ export function ShareScreen({ id, keyText }: { id: string; keyText: string }) {
       }
 
       try {
-        const bundle = await loadShare({ id, key });
-        if (!cancelled) setState({ status: 'ready', bundle });
+        const shared = await loadShare({ id, key });
+        if (!cancelled) setState({ status: 'ready', shared });
       } catch (cause) {
         if (cancelled) return;
         setState({
@@ -109,10 +120,27 @@ export function ShareScreen({ id, keyText }: { id: string; keyText: string }) {
   // Rebuilt only when the bundle changes, never on every render: the adapter
   // indexes the bundle's narrators and blocks in its constructor, and handing
   // the reader a new adapter identity would re-run every load effect it has.
-  const shareStorage = useMemo(
-    () => (state.status === 'ready' ? new ShareStorageAdapter(state.bundle, storage) : null),
-    [state, storage],
+  const shared = state.status === 'ready' ? state.shared : null;
+  const shareStorage = useMemo(() => {
+    if (!shared) return null;
+    return isPair(shared) ? new PairStorageAdapter(shared, storage) : new ShareStorageAdapter(shared, storage);
+  }, [shared, storage]);
+
+  // Held in memory only: it carries the sealed key.
+  const routeTo = useCallback(
+    (book: string, block?: string): Route => ({ name: 'share', id, key: keyText, bookId: book, blockId: block }),
+    [id, keyText],
   );
+  const pair = useMemo<SharedPair | null>(() => {
+    if (!shared || !isPair(shared)) return null;
+    return {
+      matnId: shared.matn.sourceBook.bookId,
+      sharhId: shared.sharh.sourceBook.bookId,
+      reader: readerOf(shared),
+      routeTo,
+      keyFor: (block) => visitKeyFor(shared.id, block),
+    };
+  }, [shared, routeTo]);
 
   if (state.status === 'loading') {
     return (
@@ -140,14 +168,20 @@ export function ShareScreen({ id, keyText }: { id: string; keyText: string }) {
   // it is accepted here rather than overlooked, because the work itself is
   // still named and a visitor is being handed one chapter by someone who will
   // be teaching it to them, not an anonymous extract.
+  // A pair opens on its matn, and at the sharḥ only where the address says so.
+  const open = isPair(state.shared)
+    ? [state.shared.sharh, state.shared.matn].find((book) => book.sourceBook.bookId === bookId) ?? state.shared.matn
+    : state.shared;
+  const openId = open.sourceBook.bookId;
   return (
     <ReadOnlyContext.Provider value={true}>
-      <StorageOverride storage={shareStorage!}>
-        {/* Keyed by book for the reason App gives its reader a key. Not
-            load-bearing today: a new link passes through 'loading', which
-            unmounts the reader anyway; the key keeps that true if it stops. */}
-        <ReaderScreen key={state.bundle.sourceBook.bookId} bookId={state.bundle.sourceBook.bookId} />
-      </StorageOverride>
+      <SharedPairContext.Provider value={pair}>
+        <StorageOverride storage={shareStorage!}>
+          {/* Keyed by book for the reason App gives its reader a key: the two
+              books of a pair follow each other in place. */}
+          <ReaderScreen key={openId} bookId={openId} startBlockId={pair ? blockId : undefined} />
+        </StorageOverride>
+      </SharedPairContext.Provider>
     </ReadOnlyContext.Provider>
   );
 }

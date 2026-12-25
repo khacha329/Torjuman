@@ -53,7 +53,7 @@
           choice = localStorage.getItem('shamela-reader.theme') || fallback;
         } catch (e) {}
         if (choice !== 'light' && choice !== 'dark' && choice !== 'system') choice = fallback;
-        if (/^#\/share\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(location.hash)) choice = fallback;
+        if (/^#\/share\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)(\/.*)?$/.test(location.hash)) choice = fallback;
         var dark =
           choice === 'dark' ||
           (choice !== 'light' &&

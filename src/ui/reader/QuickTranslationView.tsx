@@ -5,6 +5,7 @@ import { IncompleteNotice, saysIncomplete } from './IncompleteNotice';
 import { isModelWritten } from '../../translation/glossaryPass';
 import { Spinner } from '../kit';
 import { useApp } from '../../app/AppContext';
+import { useSharedPair } from '../../app/sharedPair';
 import { geminiModelName } from '../../translation/gemini';
 import { ErrorPanel, ProviderBadge, SegmentView, useWholeHadithOpen } from './TranslationCardView';
 import type { InlineQuick } from './useQuickTranslations';
@@ -102,6 +103,7 @@ export const QuickTranslationView = memo(function QuickTranslationView({
     return [...byId.values()];
   }, [entities]);
   const { settings } = useApp();
+  const shared = useSharedPair() !== null;
   const wholeOpen = useWholeHadithOpen();
   // A pick among a part's candidate ḥadīth is shown for the moment and stored
   // nowhere here: the card panel is where a pick is kept (FOUND_ISSUES 125).
@@ -163,7 +165,7 @@ export const QuickTranslationView = memo(function QuickTranslationView({
       )}
       {again?.status === 'complete' && (
         <p className="mb-2 text-[11px] text-muted">
-          The new translation stopped part-way, so this one was kept. The new one is in the Quick tab.
+          The new translation stopped part-way, so this one was kept.{!shared && ' The new one is in the Quick tab.'}
         </p>
       )}
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { useBookRoute, useSharedPair } from '../../app/sharedPair';
 import { answerNote, readBook, refreshLink, restoreChoice } from '../../retrieval/matnLinking';
 import { headingIds } from '../../retrieval/matnMatches';
 import { notePreviews, notesByParagraph, type NotePreview, type ParagraphNotes } from '../../retrieval/matnNotes';
@@ -15,6 +16,10 @@ import { openNote } from './returnPlace';
 // The stored matches are checked against both books once per open, before any
 // is shown (`refreshLink`), in a worker. Until then, and when they cannot be
 // shown, an open paragraph says so. A matn with no linked sharḥ shows nothing.
+//
+// In a shared matn and sharḥ the matches are used as the owner sealed them,
+// with no check and no matcher: the students see what the owner saw. Nor are
+// they asked anything: a note that is not sure only says so.
 
 export type SharhLine = { kind: 'checking' } | { kind: 'problem'; message: string } | ParagraphNotes;
 
@@ -23,6 +28,8 @@ export interface MatnSharhActions {
   preview: (noteBlockId: string) => NotePreview | null;
   /** Opens the sharḥ at a note; Back returns to paragraph `from`. */
   open: (from: string, noteBlockId: string) => void;
+  /** Whether a note's place can be asked about and answered: not in a shared view. */
+  asks: boolean;
   /** What to ask about a note that is not sure, or was settled by the owner. */
   question: (noteBlockId: string) => NoteQuestion | null;
   /** Stores the owner's answer, given under paragraph `from`, and shows the note where it now belongs. */
@@ -59,11 +66,13 @@ export function useMatnSharh({
 }: {
   book: Book | null;
   blocks: Block[];
-  /** Reading mode, and not a shared chapter. */
+  /** Reading mode. */
   wanted: boolean;
   returned: string | undefined;
 }) {
   const { storage } = useApp();
+  const shared = useSharedPair() !== null;
+  const routeTo = useBookRoute();
   const [state, setState] = useState<State | null>(null);
   // Looked for, and there is none; `state` is null both then and before.
   const [unlinked, setUnlinked] = useState(false);
@@ -82,7 +91,7 @@ export function useMatnSharh({
       if (book.importStatus !== 'complete' || sharh.importStatus !== 'complete') {
         return problem('both books must be fully imported.');
       }
-      const fresh = await refreshLink(storage, link, book, sharh, abort.signal);
+      const fresh = shared ? link : await refreshLink(storage, link, book, sharh, abort.signal);
       if (!fresh.active) return null;
       if (fresh.result.kind !== 'matched') return problem('it can no longer be matched. See Sharh in the book’s Library menu.');
       const [matnBook, sharhBook] = await Promise.all([readBook(storage, book), readBook(storage, sharh)]);
@@ -108,7 +117,7 @@ export function useMatnSharh({
       },
     );
     return () => abort.abort();
-  }, [storage, book, blocks, wanted, settled]);
+  }, [storage, book, blocks, wanted, settled, shared]);
 
   const linked = state !== null;
   const link = state?.kind === 'ready' ? state.link : null;
@@ -134,10 +143,11 @@ export function useMatnSharh({
 
   const actions = useMemo<MatnSharhActions | undefined>(() => {
     if (!state) return undefined;
-    if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, question: () => null, answer: () => Promise.reject(new Error('the sharh is not ready')), returned };
+    if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, asks: false, question: () => null, answer: () => Promise.reject(new Error('the sharh is not ready')), returned };
     return {
       preview: state.preview,
-      open: (from, noteBlockId) => openNote(from, state.sharhId, noteBlockId),
+      open: (from, noteBlockId) => openNote(from, state.sharhId, routeTo(state.sharhId, noteBlockId)),
+      asks: !shared,
       question: (noteBlockId) => state.ask(state.link, noteBlockId),
       answer: async (from, noteBlockId, answer) => {
         // Not over another link's: the book may have been left meanwhile.
@@ -159,7 +169,7 @@ export function useMatnSharh({
       },
       returned,
     };
-  }, [state, returned, storage, blocks]);
+  }, [state, returned, storage, blocks, shared, routeTo]);
 
   return { shows, linesFor, actions, linked, unlinked };
 }

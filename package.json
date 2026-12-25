@@ -32,7 +32,7 @@
     "verify:library": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-library.mjs",
     "verify:sharh": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-sharh.mjs",
     "verify:catalog-batch": "node scripts/verify-catalog-batch.mjs",
-    "verify:share": "vite build --ssr scripts/verify-share-core.ts --outDir .verify/share-core --logLevel warn && node .verify/share-core/verify-share-core.js && node scripts/verify-share.mjs",
+    "verify:share": "vite build --ssr scripts/verify-share-core.ts --outDir .verify/share-core --logLevel warn && node .verify/share-core/verify-share-core.js && node scripts/verify-share.mjs && node scripts/verify-share-pair.mjs",
     "verify:storage": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-storage.mjs",
     "verify:translate": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-translate.mjs",
     "verify:requests": "vite build --ssr scripts/verify-requests.ts --outDir .verify/requests --logLevel warn && node .verify/requests/verify-requests.js",

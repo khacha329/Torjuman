@@ -12,7 +12,8 @@ import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 //
 // Inside the block's row and outside its paragraph, as the quick translation
 // is, so none of its Arabic is counted into a block offset. A note the matcher
-// was unsure of says so, and asks for its place when tapped to (PR 7).
+// was unsure of says so, and asks for its place when tapped to (PR 7); in a
+// shared matn and sharḥ it only says so.
 
 const count = (notes: number) => `${notes} ${notes === 1 ? 'note' : 'notes'}`;
 
@@ -106,7 +107,7 @@ function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBl
   const title = (
     <>
       <span className="font-medium text-ink">Sharh</span> · {count(notes.length)}
-      {!single && unsure > 0 && ` · ${unsure} not sure`}
+      {!single && unsure > 0 && ` · ${unsure} not ${actions.asks ? 'sure' : 'certain'}`}
     </>
   );
   return (
@@ -158,7 +159,7 @@ function Note({
   return (
     <>
       {!question && <Preview note={note} actions={actions} onOpen={onOpen} />}
-      {(note.unsure || note.chosen) && (
+      {actions.asks && (note.unsure || note.chosen) && (
         <button
           type="button"
           aria-expanded={asking}
@@ -192,7 +193,7 @@ function Preview({ note, actions, onOpen }: { note: ParagraphNote; actions: Matn
         <span className="flex items-center gap-2 text-left text-xs text-muted">
           {note.unsure && (
             <span className="rounded border border-notice-edge bg-notice px-1.5 text-notice-ink">
-              {note.words === null ? 'Not sure it is about this paragraph' : 'Not sure'}
+              {!actions.asks ? 'Place not certain' : note.words === null ? 'Not sure it is about this paragraph' : 'Not sure'}
             </span>
           )}
           {preview && preview.pages > 1 && <span>{preview.pages} pages</span>}

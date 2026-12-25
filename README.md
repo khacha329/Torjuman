@@ -1117,8 +1117,8 @@ risk on 2026-12-14, and rotating the token is the fix.
 
 The same section holds the "Gemini key for shared chapters", a key of its own
 for the readers of a share to translate with
-(`docs/plans/share-matn-sharh.md`). Nothing uses it yet, and this app never
-translates with it: `translateOnCloud` is given its providers' keys by the
+(`docs/plans/share-matn-sharh.md`). Nothing seals it into a link yet, and this
+app never translates with it for its owner: `translateOnCloud` is given its providers' keys by the
 caller, so a reader's taps can run on the sealed key and on no provider key of
 their own. (A sunnah.com key saved on the device is still read there.)
 
@@ -1135,12 +1135,31 @@ Gemini key, profile and glossary the students' taps will use.
 - `PairStorageAdapter` serves both books read-only, each under its own id. It
   never holds the sealed key.
 
-A student's device is to remember their place in both books and their
+A student's device remembers their place in both books and their
 translations, in a store of its own, `shareVisits` (version 16), under the
 share's id: the reader's own stores would mix a visit with the owner's work.
 It is in no work backup and stays out of the whole-tablet transfer.
 
-Nothing makes or opens such a link in the app yet, and the store stays empty.
+**What a student sees.** The reader in Reading mode, and nothing else of the app:
+"Matn | Sharh" where the Library button is, Contents and Search. A tap on a
+paragraph shows its translation with the harakāt, and its notes in the sharḥ;
+a note opens there, with "Back to matn". What differs from the owner's Reading
+mode is asked of one place, `useSharedPair` (`app/sharedPair.ts`), which is null
+everywhere else:
+
+- **Whose key.** The sealed one, or none: never the student's own, even when their
+  app has one. The same for the prompt and glossary. Gemini only, nothing translated
+  ahead. A refused key or a spent quota is said without naming Settings.
+- **The matches are read, never run.** A place the matcher was not sure of says
+  "Place not certain" and asks nothing.
+- **A translation is found by its paragraph's words** (`share/visitKey.ts`), so an
+  update asks again only for paragraphs whose words changed, even when they moved.
+  Words printed twice are not guessed at.
+- **The switch replaces the address** and a note adds to it, so the browser's Back
+  goes from a note to the matn and never through every switch.
+- Names are not marked: their records are not in the file.
+
+Nothing in the app makes such a link yet; `verify:share` makes its own.
 
 ## Structured output
 

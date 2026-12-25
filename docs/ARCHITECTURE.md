@@ -263,7 +263,7 @@ flowchart LR
   subgraph idb["IndexedDB, DB_VERSION 16 (platform/storage/idbSchema.ts, STORES)"]
     book["books, and per book (BOOK_STORES): tocNodes, pages, blocks,<br/>entities, marks, cards, quickTranslations, …"]
     work["Work (WORK_STORES): cards, explanationCards, sharhCards,<br/>marks, glossary, profiles, positions, matnSharhLinks, …"]
-    visits["shareVisits: a visitor's places and translations in a shared<br/>matn and sharḥ; in no backup or transfer (nothing writes it yet)"]
+    visits["shareVisits: a visitor's places and translations in a shared<br/>matn and sharḥ; in no backup or transfer"]
     ref["Caches: quranVerses, hadiths, qulEntries, …"]
   end
   adapter["StorageAdapter, IdbStorageAdapter<br/>platform/storage/"]
@@ -272,7 +272,7 @@ flowchart LR
   device["Whole-tablet transfer: exportDevice, restoreDevice<br/>(same schema version on both)<br/>library/deviceTransfer.ts, idbTransfer.ts"]
   relay["Send through the proxy: sendViaRelay, receiveViaRelay<br/>library/relayTransfer.ts → /transfer/"]
   file["File: lib/saveFile.ts, share target<br/>library/incomingTransfer.ts"]
-  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>the range by chapter, or by āyāt (rubʿ, ḥizb, sūrah,<br/>within one ḥizb: quran/ayahUnits.ts, ui/reader/ShareByAyat.tsx)<br/>and narrowed by paragraph;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>published from the tablet by share/proxyShares.ts → /shares/;<br/>opened read-only by loadShare (the proxy first, then git),<br/>ShareStorageAdapter;<br/>a matn and its sharḥ in one file (nothing makes one yet):<br/>buildPair, sealPair, openShared, PairStorageAdapter"]
+  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>the range by chapter, or by āyāt (rubʿ, ḥizb, sūrah,<br/>within one ḥizb: quran/ayahUnits.ts, ui/reader/ShareByAyat.tsx)<br/>and narrowed by paragraph;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>published from the tablet by share/proxyShares.ts → /shares/;<br/>opened read-only by loadShare (the proxy first, then git),<br/>ShareStorageAdapter;<br/>a matn and its sharḥ in one file (nothing makes one yet):<br/>buildPair, sealPair, openShared, PairStorageAdapter;<br/>read in Reading mode on the sealed key (app/sharedPair.ts),<br/>the visit kept in shareVisits"]
   idb --- adapter
   adapter --> backup
   adapter --> bookx

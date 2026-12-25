@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { navigate } from '../../app/router';
+import { navigate, type Route } from '../../app/router';
 
 // The paragraph a note of the sharḥ was opened from, so that Back returns to
 // it with its translation open (docs/plans/matn-sharh.md, PR 6).
@@ -21,10 +21,10 @@ function stored(key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** From paragraph `from` of the matn to a note of its sharḥ, with the way back kept on both entries. */
-export function openNote(from: string, sharhId: string, noteBlockId: string): void {
+/** From paragraph `from` of the matn to `note`, a place in its sharḥ, with the way back kept on both entries. */
+export function openNote(from: string, sharhId: string, note: Route): void {
   window.history.replaceState({ ...window.history.state, [KEY]: from }, '');
-  navigate({ name: 'reader', bookId: sharhId, blockId: noteBlockId });
+  navigate(note);
   // The new entry is already the current one: a change of the hash is made at once.
   window.history.replaceState({ [VISIT]: sharhId }, '');
 }

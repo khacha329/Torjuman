@@ -51,6 +51,10 @@ export interface PairBundle {
   reader?: ShareReader;
 }
 
+export function isPair(shared: ShareBundle | PairBundle): shared is PairBundle {
+  return shared.version === PAIR_VERSION;
+}
+
 /** What a chapter's file has that a pair has not, empty. */
 const NO_CHAPTER = {
   blocks: [],

@@ -90,7 +90,7 @@ const ignored = async (): Promise<void> => {};
 export class ShareStorageAdapter implements StorageAdapter {
   private readonly bundle: ShareBundle;
   /** The visitor's real storage, for their own device data. */
-  private readonly own: StorageAdapter;
+  protected readonly own: StorageAdapter;
 
   private readonly blocksById: Map<string, Block>;
   private readonly narratorsByNaming: Map<string, StoredNarratorProfile[]>;
@@ -515,7 +515,11 @@ export class ShareStorageAdapter implements StorageAdapter {
 
   // ------------------------------------------- visits to a shared matn and sharḥ
 
-  /** None, and none kept: a chapter remembers no visit. The adapter of a matn and its sharḥ is to override all three. */
+  /**
+   * None, and none kept: a chapter remembers no visit. `PairStorageAdapter`
+   * does, through the reader's own calls for a place and a quick translation
+   * below; nothing asks a shared view for these three.
+   */
   async listShareVisit(): Promise<ShareVisitRow[]> {
     return [];
   }
@@ -555,21 +559,21 @@ export class ShareStorageAdapter implements StorageAdapter {
    * None, for the shared book and every other: a bundle carries the owner's
    * cards and no quick translation, and the visitor's own rows (for a book of
    * the same id on their tablet) must not be laid over somebody else's
-   * chapter. Reading mode is forced to Study in share mode, so nothing should
-   * ask; if something does, an empty list and a cache miss are the safe
-   * answers, for the reason `getCardByCacheKey` gives. The writes are ignored,
-   * as `putCard`'s are.
+   * chapter. A shared chapter is read in Study only, so nothing should ask; if
+   * something does, an empty list and a cache miss are the safe answers, for
+   * the reason `getCardByCacheKey` gives. The writes are ignored, as
+   * `putCard`'s are. `PairStorageAdapter` keeps a student's own.
    */
-  async listQuickTranslations(): Promise<QuickTranslation[]> {
+  async listQuickTranslations(_bookId: string): Promise<QuickTranslation[]> {
     return [];
   }
 
-  async getQuickTranslationByCacheKey(): Promise<QuickTranslation | undefined> {
+  async getQuickTranslationByCacheKey(_cacheKey: string): Promise<QuickTranslation | undefined> {
     return undefined;
   }
 
-  putQuickTranslation = ignored;
-  deleteQuickTranslation = ignored;
+  putQuickTranslation: StorageAdapter['putQuickTranslation'] = ignored;
+  deleteQuickTranslation: StorageAdapter['deleteQuickTranslation'] = ignored;
 
   // ------------------------------------------------------ crawl, position
 
@@ -581,9 +585,9 @@ export class ShareStorageAdapter implements StorageAdapter {
    * they do not have — a shared chapter leaking into their library by the one
    * route nobody thinks to check.
    */
-  putReadingPosition = ignored;
+  putReadingPosition: StorageAdapter['putReadingPosition'] = ignored;
 
-  async getReadingPosition(): Promise<ReadingPosition | undefined> {
+  async getReadingPosition(_bookId: string): Promise<ReadingPosition | undefined> {
     return undefined;
   }
 

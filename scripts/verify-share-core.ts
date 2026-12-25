@@ -27,7 +27,7 @@
 // the bundled public/quran/uthmani.json, the same table the reader resolves
 // verses with (quran/quranIndex.ts).
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rubStarts } from '../src/quran/divisions';
 import worker from '../proxy/worker.js';
@@ -59,15 +59,19 @@ import {
   withinCap,
 } from '../src/share/buildBundle';
 import { buildPair } from '../src/share/buildPair';
-import { isShareBundle, SHARE_MAX_BYTES, type ShareBundle } from '../src/share/bundle';
-import { generateShareKey, openBundle, openShared, readShareId, sealBundle, sealPair } from '../src/share/crypto';
+import { isShareBundle, SHARE_MAX_BYTES, SHARE_VERSION, type ShareBundle } from '../src/share/bundle';
+import { generateShareKey, openBundle, openShared, readShareId, sealBundle, sealPair, toBase64Url } from '../src/share/crypto';
 import { loadShare } from '../src/share/loadShare';
 import { PairStorageAdapter } from '../src/share/PairStorageAdapter';
-import { pairFile, pairFromFile, readerOf, type PairBundle } from '../src/share/pairBundle';
-import { textIdentity } from '../src/retrieval/matnMatches';
+import { isPair, pairFile, pairFromFile, readerOf, type PairBundle } from '../src/share/pairBundle';
+import { visitKeyFor } from '../src/share/visitKey';
+import { readBook } from '../src/retrieval/matnLinking';
+import { rebuildMatches, textIdentity } from '../src/retrieval/matnMatches';
 import { MATCHER_VERSION } from '../src/retrieval/matnSharh';
 import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
-import type { Block, Book, Entity, MatnSharhLink, ShareReader, TocNode } from '../src/types';
+import { createDefaultProfile } from '../src/translation/profiles';
+import type { Block, Book, Entity, MatnSharhLink, QuickTranslation, ShareReader, ShareVisitKey, ShareVisitRow, TocNode } from '../src/types';
+import { ONE, paragraphOf, READ_BOOKS, READ_SHARH, READ_MATN, rowsOf } from './matnSharhFixture.mjs';
 import {
   genericRows,
   HIZB_IN_RUN,
@@ -1077,10 +1081,14 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
   changed[changed.length - 1] ^= 1;
   check('nor does a file with one byte changed', await refusal(() => openShared(changed, key)), 'This link could not be opened — it may be incomplete or out of date.');
 
-  // What an app from before pairs does, which is what loadShare still does.
-  const loaded = await refusal(() => loadShare({ id: pair.id, key }, { proxyBase: 'https://proxy.test', fetch: (async () => new Response(file as BodyInit)) as typeof fetch }));
-  check('an app that knows only chapters says a newer one made the link', loaded, 'This link was made by a newer version of the app.');
+  const serving = (bytes: Uint8Array) => ({ proxyBase: 'https://proxy.test', fetch: (async () => new Response(bytes as BodyInit)) as typeof fetch });
+  const loaded = await loadShare({ id: pair.id, key }, serving(file));
+  check('a link to it opens it', isPair(loaded) && loaded.sharh.sourceBook.shamelaId, 990102);
+  const later = await refusal(async () => loadShare({ id: pair.id, key }, serving(await sealPair({ ...pair, version: 3 } as unknown as PairBundle, key))));
+  check('a newer file still says so', later, 'This link was made by a newer version of the app.');
+  // An app from before pairs opens every file as a chapter, then looks at its version.
   const seenAsChapter = await openBundle(file, key);
+  check('an app that knows only chapters sees that a newer one made the link', seenAsChapter.version > SHARE_VERSION, true);
   check('and finds an empty chapter in it, not half a book', [seenAsChapter.blocks.length, seenAsChapter.sharh.length, seenAsChapter.sourceBook.title], [0, 0, 'متن تجريبي']);
 
   // Damaged after sealing cannot happen (AES-GCM); a bug that seals a bad one can.
@@ -1152,11 +1160,119 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
   check('none of this asked the visitor’s own storage', visitorWrites, []);
   await adapter.putBlocks(other.blocks);
   await adapter.putMatnSharhLink(link);
-  await adapter.putReadingPosition({} as never);
-  await adapter.putQuickTranslation({} as never);
+  await adapter.putCard({} as never);
   check('writes of the shared books reach no storage', visitorWrites, []);
   check('the visitor’s own settings are theirs', [await adapter.getSettings(), visitorWrites], [{ font: 'theirs' }, ['getSettings']]);
   check('the sealed key is nowhere in the adapter', JSON.stringify(adapter).includes(FAKE_KEY), false);
+
+  // The visit: what a student did, kept in `shareVisits` and in no other store.
+  let kept: ShareVisitRow[] = [];
+  const others: string[] = [];
+  const same = (a: ShareVisitKey) => (b: ShareVisitKey) => a.shareId === b.shareId && a.kind === b.kind && a.id === b.id;
+  let full = false;
+  const device = new Proxy({
+    listShareVisit: async (shareId: string) => structuredClone(kept.filter((row) => row.shareId === shareId)),
+    putShareVisit: async (row: ShareVisitRow) => {
+      if (full) throw new Error('no room');
+      kept = [...kept.filter((old) => !same(row)(old)), structuredClone(row)];
+    },
+    deleteShareVisit: async (row: ShareVisitKey) => { kept = kept.filter((old) => !same(row)(old)); },
+  } as Record<string, unknown>, {
+    get: (methods, name: string) => methods[name] ?? (async () => { others.push(name); return []; }),
+  }) as unknown as StorageAdapter;
+  const translated = (id: string, block: Block, more: Partial<QuickTranslation> = {}) => ({
+    id, bookId: block.bookId, startBlockId: block.id, startOffset: 0, endBlockId: block.id, endOffset: block.text.length,
+    sourceText: block.text, cacheKey: visitKeyFor(pair.id, block), status: 'complete', createdAt: 1, segments: [], ...more,
+  }) as unknown as QuickTranslation;
+  const first = new PairStorageAdapter(pair, device);
+  check('a first visit: no place and no translation', [await first.getReadingPosition(matnId), await first.listQuickTranslations(matnId)], [undefined, []]);
+  await first.putReadingPosition({ bookId: matnId, blockOrder: 1, updatedAt: 5 });
+  await first.putReadingPosition({ bookId: sharhId, blockOrder: 2, updatedAt: 6 });
+  await first.putQuickTranslation(translated('a', matn.blocks[0]));
+  await first.putQuickTranslation(translated('b', matn.blocks[1]));
+  await first.putQuickTranslation(translated('c', sharh.blocks[1]));
+  await first.putQuickTranslation(translated('failed', sharh.blocks[2], { status: 'error', createdAt: 2 }));
+  await first.putQuickTranslation(translated('gone', sharh.blocks[2]));
+  await first.deleteQuickTranslation('gone');
+  const again = new PairStorageAdapter(pair, device);
+  check('opened again: a place in each book', [(await again.getReadingPosition(matnId))?.blockOrder, (await again.getReadingPosition(sharhId))?.blockOrder], [1, 2]);
+  check('  each book’s translations, but the one deleted', [(await again.listQuickTranslations(matnId)).map((row) => row.id), (await again.listQuickTranslations(sharhId)).map((row) => row.id)], [['a', 'b'], ['c', 'failed']]);
+  check('  a finished one is found by its paragraph, a failed one is not', [
+    (await again.getQuickTranslationByCacheKey(visitKeyFor(pair.id, matn.blocks[0])))?.id,
+    await again.getQuickTranslationByCacheKey(visitKeyFor(pair.id, sharh.blocks[2])),
+  ], ['a', undefined]);
+  check('  nothing of it is another link’s', await new PairStorageAdapter({ ...pair, id: 'another-link' }, device).listQuickTranslations(matnId), []);
+  check('all of it in the visits’ own store', [new Set(kept.map((row) => row.shareId)).size, kept.length, others], [1, 6, []]);
+
+  // Updated by the owner: the matn's first paragraph has other words, its second
+  // is further down, and two paragraphs of the sharḥ now have the same words.
+  const [one, two] = pair.matn.blocks;
+  const [p1, p2, p3] = pair.sharh.blocks;
+  const moved = { ...two, id: `${matnId}:p2:1`, order: 5 };
+  const updated: PairBundle = {
+    ...pair,
+    matn: { ...pair.matn, blocks: [{ ...one, text: 'كلام أول مصحح' }, { ...two, text: 'زيادة' }, moved] },
+    sharh: { ...pair.sharh, blocks: [p1, { ...p2, text: 'شيء آخر' }, p3, { ...p2, id: `${sharhId}:p3:1` }, { ...p2, id: `${sharhId}:p3:2` }] },
+  };
+  const after = new PairStorageAdapter(updated, device);
+  check('after an update: only the paragraph with the same words keeps its translation, where it is now', (await after.listQuickTranslations(matnId)).map((row) => [row.id, row.startBlockId, row.endBlockId, row.cacheKey === visitKeyFor(pair.id, moved)]), [['b', moved.id, moved.id, true]]);
+  check('  and words printed twice are not guessed at', (await after.listQuickTranslations(sharhId)).map((row) => row.id), ['failed']);
+  check('  nothing is deleted by it', kept.length, 6);
+
+  full = true;
+  await after.putQuickTranslation(translated('unsaved', moved, { createdAt: 9 }));
+  check('a device with no room still shows what arrived', [(await after.getQuickTranslationByCacheKey(visitKeyFor(pair.id, moved)))?.id, kept.length], ['unsaved', 6]);
+}
+
+// ------------------------------------------- the link verify-share-pair.mjs opens
+{
+  const [matn, sharh] = READ_BOOKS.map((book, n) => rowsOf(book, n));
+  const contents: Record<string, TocNode[]> = {};
+  for (const { books: [book], blocks } of [matn, sharh]) {
+    book.nameIndexSize = 0;
+    const node = (order: number, title: string, pageIndex: number): TocNode => ({ id: `${book.id}:t${order}`, bookId: book.id, parentId: null, title, pageIndex, order, depth: 0 });
+    contents[book.id] = book.shamelaId === READ_SHARH ? [node(0, 'أول الشرح', 1), node(1, 'آخر الشرح', 24)] : [node(0, 'أعمال الواحة', 1)];
+    for (const block of blocks) block.tocNodeId = `${book.id}:t0`;
+  }
+  // Said to be a verse and a name, so that their marks can be looked for.
+  const entity = (type: Entity['type'], n: number, reference: string, from = matn) => {
+    const { id, text } = from.blocks[n];
+    return { id: `${from.books[0].id}:${type}`, bookId: from.books[0].id, type, reference, label: reference, startBlockId: id, startOffset: 0, endBlockId: id, endOffset: text.indexOf(' ') } as unknown as Entity;
+  };
+  const entities = [entity('quran', ONE, '1:1'), entity('person', ONE + 1, 'فلان')];
+  const of = (id: string) => (id === matn.books[0].id ? matn : sharh);
+  const owner = {
+    listBooks: async () => [matn.books[0], sharh.books[0]],
+    listBlocks: async (id: string) => of(id).blocks,
+    listPageMeta: async (id: string) => of(id).pages.map(({ pageIndex, volume, printPage }) => ({ pageIndex, volume, printPage })),
+    listTocNodes: async (id: string) => contents[id],
+    // One in the sharḥ too: a book with none is detected again, from files not here.
+    listEntities: async (id: string) => (id === matn.books[0].id ? entities : [entity('quran', 3, '1:2', sharh)]),
+    countBlocks: async (id: string) => of(id).blocks.length,
+    listBiographyEntries: async () => [],
+    listQulResources: async () => [],
+  } as unknown as StorageAdapter;
+  const linked = async (): Promise<MatnSharhLink> => {
+    const [matnBook, sharhBook] = await Promise.all([matn, sharh].map(({ books: [book] }) => readBook(owner, book)));
+    const matches = rebuildMatches(matnBook, sharhBook, null);
+    if (!matches) throw new Error('nothing to match');
+    return { matnShamelaId: READ_MATN, sharhShamelaId: READ_SHARH, active: true, linkedAt: 1, updatedAt: 1, ...matches };
+  };
+  const reader: ShareReader = {
+    geminiKey: 'not-a-real-shared-key-4711',
+    profile: { ...createDefaultProfile(), id: 'sealed-profile', systemPrompt: 'The sealed prompt of the owner.' },
+    glossary: [{ id: 'g1', arabic: 'النخل', english: 'the sealed palms', note: null, addedAt: 1 }],
+  };
+  const key = generateShareKey();
+  const made = await buildPair(owner, { link: await linked(), reader });
+  const files: Record<string, string> = {};
+  const seal = async (name: string, pair: PairBundle) => { files[name] = Buffer.from(await sealPair(pair, key)).toString('base64'); };
+  await seal('first', made);
+  await seal('unkeyed', { ...made, reader: undefined });
+  matn.blocks[ONE].text = `${paragraphOf(ONE)} بلا ريب`;
+  await seal('updated', await buildPair(owner, { link: await linked(), reader, previous: { id: made.id, createdAt: made.createdAt, revision: 1 } }));
+  writeFileSync('.verify/share-core/pair.json', JSON.stringify({ id: made.id, key: toBase64Url(key), reader, files }));
+  check('the link for the browser’s check is written', Object.keys(files), ['first', 'unkeyed', 'updated']);
 }
 
 console.log(

@@ -607,13 +607,12 @@ if (!fallback) failures.push('src/app/theme.ts: DEFAULT_THEME not found');
 else if (!html.includes(`var fallback = '${fallback}';`)) failures.push(`index.html: the pre-paint script's fallback is not '${fallback}' (DEFAULT_THEME)`);
 // A share takes the default, the visitor's system (D6): the script
 // tests the hash with the pattern parseHash gives a share, written there
-// without the '#' and with its two groups, so read it from router.ts and
-// compare.
+// without the '#', so read it from router.ts and compare.
 const routerSource = readFileSync(join(ROOT, 'src/app/router.ts'), 'utf8');
 const sharePattern = /const share = (\/\^\\\/share.*\$\/)\.exec\(path\)/.exec(routerSource)?.[1];
 if (!sharePattern) failures.push("src/app/router.ts: parseHash's share pattern not found");
 else {
-  const expected = sharePattern.replace(/[()]/g, '').replace('/^', '/^#');
+  const expected = sharePattern.replace('/^', '/^#');
   if (!html.includes(`${expected}.test(location.hash)`)) failures.push(`index.html: the pre-paint script does not test the hash with ${expected}, parseHash's share pattern`);
 }
 const metas = [...html.matchAll(/<meta name="theme-color" media="\(prefers-color-scheme: (light|dark)\)" content="([^"]+)"/g)];
