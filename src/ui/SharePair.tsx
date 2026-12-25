@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { useKeyChanges } from '../app/useKeyChanges';
 import { useOnline } from '../app/useOnline';
@@ -8,12 +8,9 @@ import { SHARE_MAX_BYTES } from '../share/bundle';
 import {
   PROXY_LIVE_TEXT,
   PROXY_SHARES_AVAILABLE,
-  ProxyShareError,
   proxyPublishBlocker,
-  publishThroughProxy,
-  ShareNotRecordedError,
 } from '../share/proxyShares';
-import { recordOfPair, sealBooks, type PairIds, type SealedPair } from '../share/publishPair';
+import { publishPair, recordOfPair, sealBooks, type PairIds, type SealedPair } from '../share/publishPair';
 import { shareLinkFromKeyText } from '../share/shareLink';
 import type { ShareRecord } from '../types';
 import { Button, Spinner } from './kit';
@@ -26,12 +23,14 @@ import { Button, Spinner } from './kit';
 // The file is sealed as soon as the panel opens, so the size is its own, and
 // again whenever something in it changes while the panel is open: a note
 // settled on the Sharh page, the key. Nothing leaves the device before Publish.
+// What changes while a file is being sent is sealed once that is over, as an
+// update of it (publishPair.ts keeps the two from crossing).
 
 type State =
   | { status: 'sealing' }
   | { status: 'refused'; message: string }
-  | { status: 'ready'; sealed: SealedPair; before: ShareRecord | null; sending: boolean; failure: string | null; link: string | null }
-  | { status: 'live'; before: ShareRecord | null; link: string };
+  | { status: 'ready'; sealed: SealedPair }
+  | { status: 'live'; updated: boolean; link: string };
 
 const linkOf = (record: ShareRecord) => shareLinkFromKeyText(record.id, record.key);
 
@@ -66,46 +65,50 @@ export function SharePair({
   const { matnShamelaId, sharhShamelaId } = pair;
   const key = secrets.getShareReaderKey();
   const problem = keyProblem(key);
-  /** Published, but not recorded: a second try must keep its id and key. */
-  const unrecorded = useRef<ShareRecord | null>(null);
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  /** All a sealed file depends on: a new object whenever any of it changes. */
+  const inputs = useMemo(
+    () => ({ storage, matnShamelaId, sharhShamelaId, stamp, key, profile: activeProfile, glossary, attempt }),
+    [storage, matnShamelaId, sharhShamelaId, stamp, key, activeProfile, glossary, attempt],
+  );
+  const published = useRef<typeof inputs | null>(null);
 
   useEffect(() => {
-    if (problem) return;
+    if (problem || sending || published.current === inputs) return;
     const abort = new AbortController();
     setState({ status: 'sealing' });
     const seal = async () => {
-      const ids = { matnShamelaId, sharhShamelaId };
-      const before = unrecorded.current ?? (await recordOfPair(storage, ids));
-      const sealed = await sealBooks(storage, ids, { geminiKey: key, profile: activeProfile, glossary }, before, abort.signal);
-      if (!abort.signal.aborted) setState({ status: 'ready', sealed, before, sending: false, failure: null, link: null });
+      const before = await recordOfPair(inputs.storage, inputs);
+      const reader = { geminiKey: inputs.key, profile: inputs.profile, glossary: inputs.glossary };
+      const sealed = await sealBooks(inputs.storage, inputs, reader, before, abort.signal);
+      if (!abort.signal.aborted) setState({ status: 'ready', sealed });
     };
     seal().catch((cause: unknown) => {
       if (abort.signal.aborted) return;
       // No message here is known to hold the key; this is so that none ever can.
-      const message = (cause instanceof Error ? cause.message : String(cause)).split(key).join('…');
+      const message = (cause instanceof Error ? cause.message : String(cause)).split(inputs.key).join('…');
       setState({ status: 'refused', message });
     });
     return () => abort.abort();
-  }, [storage, matnShamelaId, sharhShamelaId, stamp, key, problem, activeProfile, glossary]);
+  }, [inputs, problem, sending]);
 
-  const publish = async (ready: Extract<State, { status: 'ready' }>) => {
-    const { sealed, before } = ready;
-    setState({ ...ready, sending: true, failure: null, link: null });
+  const publish = async (sealed: SealedPair) => {
+    setSending(true);
+    setFailure(null);
     try {
-      const stored = await publishThroughProxy(storage, sealed, before !== null, { token: secrets.getPublishToken() });
-      unrecorded.current = null;
-      setState({ status: 'live', before, link: linkOf(stored) });
-      await onStored?.();
+      const stored = await publishPair(storage, sealed, { token: secrets.getPublishToken() });
+      published.current = inputs;
+      setState({ status: 'live', updated: sealed.before !== null, link: linkOf(stored) });
     } catch (cause) {
-      const live = cause instanceof ShareNotRecordedError;
-      if (live) unrecorded.current = { ...sealed.record, host: 'proxy' };
-      setState({
-        ...ready,
-        sending: false,
-        failure: live || cause instanceof ProxyShareError ? cause.message : 'Nothing was published.',
-        link: live ? linkOf(sealed.record) : null,
-      });
+      // Fixed sentences or a storage error's: neither holds a key. Sealed again
+      // then, from whatever record there is now.
+      setFailure(cause instanceof Error ? cause.message : 'Nothing was published.');
+      setAttempt((count) => count + 1);
     }
+    setSending(false);
+    await onStored?.();
   };
 
   const copy = (link: string) => {
@@ -127,14 +130,15 @@ export function SharePair({
       return (
         <>
           <p>
-            {state.before ? 'Updated. The link is the same as before. ' : 'Published. Send this link to your students. '}
+            {state.updated ? 'Updated. The link is the same as before. ' : 'Published. Send this link to your students. '}
             {PROXY_LIVE_TEXT}
           </p>
           <LinkText link={state.link} />
         </>
       );
     }
-    const { sealed, before, sending, failure, link } = state;
+    const { sealed } = state;
+    const { before } = sealed;
     const size = sealed.bytes.length;
     const blocker =
       size > SHARE_MAX_BYTES
@@ -163,14 +167,8 @@ export function SharePair({
           </p>
         )}
         {blocker && <p className="text-muted">{blocker}</p>}
-        {failure && (
-          <div role="alert" className="rounded-md border border-danger-edge bg-danger px-3 py-2 text-danger-text">
-            <p>{failure}</p>
-            {link && <LinkText link={link} />}
-          </div>
-        )}
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" onClick={() => void publish(state)} disabled={sending || blocker !== null}>
+          <Button variant="primary" onClick={() => void publish(sealed)} disabled={sending || blocker !== null}>
             {before ? 'Publish the update' : 'Publish'}
           </Button>
           {before && <Button onClick={() => copy(linkOf(before))}>{copied ? 'Copied' : 'Copy link'}</Button>}
@@ -180,9 +178,13 @@ export function SharePair({
     );
   };
 
-  const sending = state.status === 'ready' && state.sending;
   return (
     <section aria-label="Share with students" className="mt-3 space-y-3 rounded-md border border-rule bg-parchment px-3 py-3 text-sm">
+      {failure && (
+        <p role="alert" className="rounded-md border border-danger-edge bg-danger px-3 py-2 text-danger-text">
+          {failure}
+        </p>
+      )}
       {body()}
       <div className="flex gap-2">
         {state.status === 'live' && <Button onClick={() => copy(state.link)}>{copied ? 'Copied' : 'Copy link'}</Button>}

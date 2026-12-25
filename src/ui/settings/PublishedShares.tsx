@@ -15,6 +15,7 @@ import {
   recordAfterDownload,
   ShareNotRecordedError,
 } from '../../share/proxyShares';
+import { withdrawPair } from '../../share/publishPair';
 import { shareFileName, shareLinkFromKeyText } from '../../share/shareLink';
 import { blockerText, messageWithoutKey, rebuild, updateBlocker, type SealedShare, type UpdateBlocker } from '../../share/updateShare';
 import { Button, SettingsSection, Spinner } from '../kit';
@@ -212,10 +213,13 @@ export function PublishedShares() {
                     onForget={async () => {
                       // A proxy-hosted share is deleted there first; a failure
                       // throws before the record is touched (P3-D4).
-                      if (record.host === 'proxy') {
-                        await deleteShare(record.id, { token: secrets.getPublishToken() });
+                      const token = secrets.getPublishToken();
+                      if (record.pair) {
+                        await withdrawPair(storage, record, { token });
+                      } else {
+                        if (record.host === 'proxy') await deleteShare(record.id, { token });
+                        await storage.deleteShareRecord(record.id);
                       }
-                      await storage.deleteShareRecord(record.id);
                       setWithdrawing(null);
                       await refresh();
                     }}

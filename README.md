@@ -1169,7 +1169,8 @@ the owner's own Gemini key.
 There is one link per pair. Publishing again, there or with Update in Settings →
 Published chapters, replaces the file under the same link. Withdraw deletes it
 from the proxy; the key inside is stopped only by deleting it at Google, and the
-page says so. The record holds `pair` and `readerKey: true`, never the key, and is
+page says so. A first publish is recorded before it is sent, so a file whose answer
+was lost can still be withdrawn. The record holds `pair` and `readerKey: true`, never the key, and is
 not offered under "Publish as" in the reader, where a chapter could replace both books.
 
 ## Structured output

@@ -369,6 +369,9 @@ async function owner(browser, base, { name, viewport, colorScheme }) {
   const proxy = makeProxy(base);
   const sent = [];
   let down = false;
+  /** Stored by the proxy, and its answer lost on the way back. */
+  let lost = false;
+  let held = null;
   const connect = async (page) => {
     page.setDefaultTimeout(20_000);
     page.on('pageerror', (error) => is('no error on the page', error.message, null));
@@ -380,6 +383,11 @@ async function owner(browser, base, { name, viewport, colorScheme }) {
       if (down && route.request().method() === 'PUT') return route.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
       const body = route.request().postDataBuffer();
       if (body) sent.push(body);
+      if (body && held) await held;
+      if (body && lost) {
+        await proxy.answer({ request: () => route.request(), fulfill: async () => {} });
+        return route.abort('failed');
+      }
       return proxy.answer(route);
     });
   };
@@ -451,6 +459,43 @@ async function owner(browser, base, { name, viewport, colorScheme }) {
   await panel.getByRole('alert').getByText('The proxy refused the publishing token.').waitFor();
   is('refused by the proxy: nothing recorded', (await records()).length, 0);
   down = false;
+  lost = true;
+  await publish.tap();
+  await panel.getByRole('alert').getByText('may be online all the same').waitFor();
+  const kept = await records();
+  is('stored, but the answer lost: its link is kept, so it can be withdrawn', [kept.length, [...proxy.kept.keys()]], [1, [kept[0].id]]);
+  lost = false;
+  await page.goto(`${base}#/settings/data`);
+  await page.getByText('matn and sharh ·').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Withdraw', exact: true }).tap();
+  await page.getByRole('button', { name: 'Delete it from the proxy', exact: true }).tap();
+  await page.getByText('Nothing published yet').waitFor();
+  is('  and it is', proxy.kept.size, 0);
+
+  // The panel closed and opened again while the first file is still going out.
+  await sharhPage();
+  await share.tap();
+  let release;
+  held = new Promise((done) => { release = done; });
+  await publish.tap();
+  await panel.getByText('Publishing…').waitFor();
+  await share.tap();
+  await share.tap();
+  const update = panel.getByRole('button', { name: 'Publish the update' });
+  await update.waitFor();
+  await update.tap();
+  held = null;
+  release();
+  await panel.getByText('Updated. The link is the same').waitFor();
+  is('opened again while sending: still one link and one file', [(await records()).map((one) => one.revision), proxy.kept.size], [[2], 1]);
+  await page.goto(`${base}#/settings/data`);
+  await page.getByText('matn and sharh ·').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Withdraw', exact: true }).tap();
+  await page.getByRole('button', { name: 'Delete it from the proxy', exact: true }).tap();
+  await page.getByText('Nothing published yet').waitFor();
+
+  await sharhPage();
+  await share.tap();
   await publish.tap();
   await panel.getByText('Published. Send this link').waitFor();
   const link = await panel.getByLabel('The link').innerText();
