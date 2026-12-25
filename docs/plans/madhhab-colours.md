@@ -1,7 +1,8 @@
 # Madhhab colours in comparative fiqh books
 
 Status: **approved by the owner, 2026-12-25**, labels checked and frozen.
-PR 1: steps 2 and 3 built. Next: step 4, the one locked measurement.
+PR 1: steps 2 and 3 built, and the rules are fixed for step 4, the one locked
+measurement, which is next. The 12 open paragraphs still wrong stay as they are.
 Base commit: aeff5fa   Branch: claude/madhhab-colours
 
 ## Goal
@@ -27,6 +28,9 @@ early. Two parts, each tested and shipped on its own: **strips** and **names**.
   «اه» that is a misprint of «أنه» does not count.
 - «واختلف في … فقيل» names no jurists: a disagreement inside the school, so it
   carries on. (Added while building, from four places outside the locked pages.)
+- A paragraph that names one other school only after its eighth word also
+  carries on: that is taken for a passing mention. (The owner kept both
+  exceptions, 2026-12-25, before the locked measurement.)
 - A paragraph that opens with «قالوا» and names no school carries on like any
   other; it never restarts a strip that a heading or general agreement stopped
   ("they" is then often all the imams).
