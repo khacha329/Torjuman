@@ -7,6 +7,8 @@ import type {
   HadithConfirmation,
   LibraryFolder,
   MatnSharhLink,
+  ShareVisitKey,
+  ShareVisitRow,
   Mark,
   QuickTranslation,
   ReadingPosition,
@@ -568,4 +570,29 @@ export async function deleteQuickTranslation(
   id: string,
 ): Promise<void> {
   await handle().delete('quickTranslations', id);
+}
+
+// A visitor's places and translations in a shared matn and sharḥ (version 16;
+// see ShareVisitRow).
+
+export async function listShareVisit(
+  handle: () => IDBPDatabase<Schema>,
+  shareId: string,
+): Promise<ShareVisitRow[]> {
+  // An array sorts after every string, so this is every kind and id of the share.
+  return handle().getAll('shareVisits', IDBKeyRange.bound([shareId], [shareId, []]));
+}
+
+export async function putShareVisit(
+  handle: () => IDBPDatabase<Schema>,
+  row: ShareVisitRow,
+): Promise<void> {
+  await handle().put('shareVisits', row);
+}
+
+export async function deleteShareVisit(
+  handle: () => IDBPDatabase<Schema>,
+  { shareId, kind, id }: ShareVisitKey,
+): Promise<void> {
+  await handle().delete('shareVisits', [shareId, kind, id]);
 }

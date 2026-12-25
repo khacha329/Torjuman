@@ -169,6 +169,13 @@ function quick(id: string, bookId: string, cacheKey: string, createdAt = T0, ext
   };
 }
 
+/** A row of a visitor's reading of a shared matn and sharḥ (version 16). */
+function visit(shareId: string, kind: 'place' | 'translation', id: string, extra: Row = {}): Row {
+  return kind === 'place'
+    ? { shareId, kind, id, place: { bookId: id, blockOrder: 3, updatedAt: T0 }, ...extra }
+    : { shareId, kind, id, translation: quick(id, A, `${id}-cache`), ...extra };
+}
+
 function mark(id: string, bookId: string, startBlockId = `${bookId}:p1:0`): Row {
   return {
     id, bookId, startBlockId, startOffset: 0, endBlockId: startBlockId, endOffset: 4,
@@ -361,6 +368,12 @@ export function syntheticRows(): Rows {
     matnSharhLinks: [
       link(990001, 990007, { updatedAt: T0 + 5 }),
       link(990001, 990006, { active: false }),
+    ],
+    // Version 16. A place and a translation in one share, and a place in another.
+    shareVisits: [
+      visit('visit-a', 'place', B),
+      visit('visit-a', 'translation', 'visit-quick-1'),
+      visit('visit-ab', 'place', A),
     ],
   };
 }
@@ -633,6 +646,9 @@ const phases: Record<string, Phase> = {
       ['listMatnSharhLinks', 'listMatnSharhLinks', () => s.listMatnSharhLinks(990001)],
       ['listMatnSharhLinksOfSharh', 'listMatnSharhLinksOfSharh', () => s.listMatnSharhLinksOfSharh(990007)],
       ['putMatnSharhLink', 'putMatnSharhLink', () => s.putMatnSharhLink(r('matnSharhLinks'))],
+      ['listShareVisit', 'listShareVisit', () => s.listShareVisit('visit-a')],
+      ['putShareVisit', 'putShareVisit', () => s.putShareVisit(r('shareVisits'))],
+      ['deleteShareVisit', 'deleteShareVisit', () => s.deleteShareVisit(r('shareVisits'))],
       ['getHadithConfirmations', 'getHadithConfirmations', () => s.getHadithConfirmations(A)],
       ['putHadithConfirmation', 'putHadithConfirmation', () => s.putHadithConfirmation(r('hadithConfirmations', 1))],
       ['deleteHadithConfirmation', 'deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
@@ -1111,6 +1127,35 @@ const phases: Record<string, Phase> = {
   },
 
   /**
+   * A visitor's places and translations in a shared matn and sharḥ (version
+   * 16): one share's rows and not those of a share whose id begins the same; a
+   * place written again replaces itself; one row deleted; and none of the
+   * tablet's own reading touched, nor these by a book of the same id deleted.
+   */
+  async 'family-share-visits'() {
+    const record = new Recorder();
+    const s = await opened(record);
+    const put = (row: Row) => s.putShareVisit(row as never);
+    await record.step('listShareVisit (empty)', () => s.listShareVisit('visit-a'));
+    await record.step('putShareVisit a place in A', () => put(visit('visit-a', 'place', A)));
+    await record.step('putShareVisit a place in B', () => put(visit('visit-a', 'place', B)));
+    await record.step('putShareVisit a translation', () => put(visit('visit-a', 'translation', 'visit-quick-1')));
+    await record.step('putShareVisit another share', () => put(visit('visit-ab', 'place', A)));
+    await record.step('putShareVisit the place in A again', () => put(visit('visit-a', 'place', A, { place: { bookId: A, blockOrder: 9, updatedAt: T0 + 1 } })));
+    await record.step('listShareVisit visit-a', () => s.listShareVisit('visit-a'));
+    await record.step('listShareVisit visit-ab', () => s.listShareVisit('visit-ab'));
+    await record.step('listShareVisit visit (no such share)', () => s.listShareVisit('visit'));
+    await record.step('deleteShareVisit the translation', () => s.deleteShareVisit({ shareId: 'visit-a', kind: 'translation', id: 'visit-quick-1' }));
+    await record.step('deleteShareVisit one not there', () => s.deleteShareVisit({ shareId: 'visit-a', kind: 'translation', id: 'nope' }));
+    await record.step('getReadingPosition A (the visit is not the tablet’s own place)', () => s.getReadingPosition(A));
+    await record.step('listQuickTranslations A (nor its own translations)', () => s.listQuickTranslations(A));
+    await pageHelpers().put({ books: [book(A, 990001, 'كتاب المثال')] });
+    await record.step('deleteBook A', () => s.deleteBook(A));
+    await record.step('listShareVisit visit-a after deleteBook A', () => s.listShareVisit('visit-a'));
+    return record.result();
+  },
+
+  /**
    * The owner's confirmed ḥadīth per quoted passage (version 13): rows read by
    * book through the index, a passage confirmed again (a different candidate,
    * the same key) replacing its row, a confirmation withdrawn and a missing
@@ -1233,6 +1278,8 @@ const phases: Record<string, Phase> = {
     await record.step('listStoreNames', () => s.listStoreNames());
     await record.step('countStoreRows glossary', () => s.countStoreRows('glossary'));
     await record.step('countStoreRows (no such store)', () => s.countStoreRows('nope'));
+    await record.step('countStoreRows shareVisits (stays on the device)', () => s.countStoreRows('shareVisits'));
+    await record.step('putStoreRows shareVisits (stays on the device)', () => s.putStoreRows('shareVisits', [visit('visit-file', 'place', A)]));
     const first = (await record.step('readStoreRows blocks, first 3', () => s.readStoreRows('blocks', undefined, 3))) as { lastKey: unknown };
     await record.step('readStoreRows blocks, after', () => s.readStoreRows('blocks', first.lastKey, 3));
     await record.step('readStoreRows blocks, past the end', () => s.readStoreRows('blocks', `${B}:p1:0`, 3));
@@ -1531,6 +1578,7 @@ const phases: Record<string, Phase> = {
     await pageHelpers().put({
       books: [book('shamela-990009', 990009, 'كتاب على الجهاز الآخر')],
       cards: [card('card-target', 'shamela-990009', 'cache-target')],
+      shareVisits: [visit('visit-target', 'place', A)],
       glossary: [{ id: 'gloss-target', arabic: 'كلمة', english: 'word', note: null, addedAt: T0 }],
     });
     const file = fileFrom(input.base64 as string, 'hashiya-tablet.hashiya-device.gz');
@@ -1557,6 +1605,7 @@ const phases: Record<string, Phase> = {
     const variants: [string, string][] = [
       ['schemaVersion 10', withHeader({ schemaVersion: 10 })],
       ['an unknown store', withHeader({ counts: { ...(header.counts as object), bogusStore: 0 } })],
+      ['the store that stays on its device', withHeader({ counts: { ...(header.counts as object), shareVisits: 0 } })],
       // The last rows line, the local line and the end marker gone (the text
       // ends in a newline, so the last element is empty).
       ['cut short', lines.slice(0, -4).join('\n') + '\n'],
@@ -1716,6 +1765,8 @@ const phases: Record<string, Phase> = {
       ['putLibraryFolder', () => s.putLibraryFolder({ id: 'folder-share', name: 'x', collapsed: false, createdAt: 1 } as never)],
       ['deleteLibraryFolder', () => s.deleteLibraryFolder('folder-d1')],
       ['putMatnSharhLink', () => s.putMatnSharhLink(link(990005, 990007) as never)],
+      ['putShareVisit', () => s.putShareVisit(visit('visit-share', 'place', A) as never)],
+      ['deleteShareVisit', () => s.deleteShareVisit(r('shareVisits'))],
       ['putHadithConfirmation', () => s.putHadithConfirmation(confirmation('shamela-990005', 'shamela-990005:p1:0', 'نص مشارك', 'Riyāḍ aṣ-Ṣāliḥīn 2') as never)],
       ['deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
       ['rewriteHadithConfirmations', () => s.rewriteHadithConfirmations([{ key: `${A}|${A}:p1:1|الطهاره شرط الصلاه`, expected: r('hadithConfirmations'), next: null }] as never)],
@@ -1767,6 +1818,7 @@ const phases: Record<string, Phase> = {
       ['bundle: listLibraryFolders (none; the visitor has one)', () => s.listLibraryFolders()],
       ['bundle: listMatnSharhLinks (none; the visitor has two)', () => s.listMatnSharhLinks(990001)],
       ['bundle: listMatnSharhLinksOfSharh (none; the visitor has one)', () => s.listMatnSharhLinksOfSharh(990007)],
+      ['bundle: listShareVisit (none; the visitor has two rows)', () => s.listShareVisit('visit-a')],
       ['bundle: getHadithConfirmations shared book (none)', () => s.getHadithConfirmations('shamela-990005')],
       ['bundle: getHadithConfirmations A (none; the visitor has one)', () => s.getHadithConfirmations(A)],
       ['bundle: listHadithConfirmations (none; the visitor has one)', () => s.listHadithConfirmations()],

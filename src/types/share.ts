@@ -1,6 +1,8 @@
 // Shared chapters.
 // Re-exported by index.ts: outside types/, import them from `types`.
 
+import type { QuickTranslation } from './cards';
+import type { ReadingPosition } from './persistence';
 import type { GlossaryEntry, TranslationProfile } from './translation';
 
 /**
@@ -116,3 +118,23 @@ export interface ShareReader {
   profile: TranslationProfile;
   glossary: GlossaryEntry[];
 }
+
+/**
+ * What a visitor's own device remembers of a shared matn and sharḥ
+ * (docs/plans/share-matn-sharh.md): where they were in each book, and the
+ * paragraphs they had translated, tashkeel included. A place is keyed by its
+ * book, a translation by its own id.
+ *
+ * In a store of its own (`shareVisits`, version 16), under the share's id. In
+ * the reader's own stores a visit would appear among their books' work, and
+ * the owner opening their own link would mix it with theirs. It stays on the
+ * device: in no backup, and neither sent nor erased by a whole-tablet
+ * transfer. Never here: the key the translations were made with (`ShareReader`).
+ */
+export type ShareVisitRow = { shareId: string; id: string } & (
+  | { kind: 'place'; place: ReadingPosition }
+  | { kind: 'translation'; translation: QuickTranslation }
+);
+
+/** What names one row. */
+export type ShareVisitKey = Pick<ShareVisitRow, 'shareId' | 'kind' | 'id'>;

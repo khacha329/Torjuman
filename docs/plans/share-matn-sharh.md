@@ -92,6 +92,11 @@ owner opening the link must not mix it with their own work. Translations are key
 by the paragraph's words, so after an update only changed paragraphs are asked for
 again. Database version 15 → 16; whichever branch bumps first takes 16.
 
+**PR 3 as built (2026-12-25).** One row for each place and each translation, keyed
+by share, kind and id. The whole-tablet transfer copies every store, so this one is
+flagged to be passed over both ways: not sent, and not erased on a tablet that
+receives. PR 4 decides how a translation is found again by its words.
+
 **What a student sees.** Header: "Matn | Sharḥ" (or "Back to matn"), title,
 Contents, Search. No text selection rail. Retranslate stays: a short translation
 needs it, and each tap is one request.

@@ -49,5 +49,6 @@ tablet does not (FOUND_ISSUES 20).
 
 ## Afterwards
 
-The whole-tablet transfer copies every store raw and refuses a different schema
+The whole-tablet transfer copies every store raw, but for one flagged
+`staysOnDevice: true` in the table, and refuses a different schema
 version, so both tablets must run the same app version. Say so in the PR.

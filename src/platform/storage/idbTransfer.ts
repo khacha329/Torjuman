@@ -1,5 +1,5 @@
-import type { IDBPDatabase } from 'idb';
-import type { Schema } from './idbSchema';
+import type { IDBPDatabase, StoreNames } from 'idb';
+import { STORES, type Schema } from './idbSchema';
 import type { SearchEntry } from './idbLibrary';
 
 // Raw store I/O for the whole-tablet transfer (library/deviceTransfer.ts,
@@ -21,12 +21,19 @@ import type { SearchEntry } from './idbLibrary';
 // no safety. The store name is checked against the live database instead.
 
 export function listStoreNames(handle: () => IDBPDatabase<Schema>): string[] {
-  return Array.from(handle().objectStoreNames);
+  return Array.from(handle().objectStoreNames).filter(moves);
 }
+
+/**
+ * Whether a transfer carries this store. A visitor's own reading of a shared
+ * matn and sharḥ stays on its device (`shareVisits`): it is not sent, a file
+ * that claims to hold it is refused, and receiving one leaves it as it is.
+ */
+const moves = (store: string): boolean => !STORES[store as StoreNames<Schema>]?.staysOnDevice;
 
 function untyped(handle: () => IDBPDatabase<Schema>, store: string): IDBPDatabase {
   const db = handle() as unknown as IDBPDatabase;
-  if (!db.objectStoreNames.contains(store)) {
+  if (!db.objectStoreNames.contains(store) || !moves(store)) {
     throw new Error(`This database has no "${store}" store.`);
   }
   return db;
@@ -78,7 +85,7 @@ export async function clearAllStores(
   searchIndex: Map<string, SearchEntry[]>,
 ): Promise<void> {
   const db = handle() as unknown as IDBPDatabase;
-  const names = Array.from(db.objectStoreNames);
+  const names = Array.from(db.objectStoreNames).filter(moves);
   const tx = db.transaction(names, 'readwrite');
   await Promise.all(names.map((name) => tx.objectStore(name).clear()));
   await tx.done;

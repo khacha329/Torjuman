@@ -29,7 +29,7 @@
 //      stub page served by page.route at /__dcheck/ builds the old database
 //      with raw IndexedDB if the scenario has one, then the page goes to the
 //      app, which opens it with the real minified `init`; the script polls
-//      (from Node) until the database reports version 15 and the first boot
+//      (from Node) until the database reports version 16 and the first boot
 //      has seeded the bundled matching-ayah resource, then dumps the schema.
 //      Rows are not recorded here: the app seeds profiles, settings and QUL
 //      rows itself. Its uncaught page errors and console errors are, sorted
@@ -67,7 +67,9 @@
 //     keys, the proxy publishing token and the key for shared chapters) are in no work backup, no
 //     per-book file and no whole-tablet file written without keys, and all
 //     five are in the one written with them;
-//   - after a whole-tablet restore every row equals the sending tablet's;
+//   - after a whole-tablet restore every row equals the sending tablet's, but
+//     for shareVisits (version 16): not in the file, and the receiving tablet's
+//     own left as they were. Nor are they in a work backup;
 //   - a work backup restored on a fresh tablet brings back its quick
 //     translations (version 14) equal to the rows it was made from, and one
 //     without the field restores none;
@@ -107,8 +109,10 @@
 //     added (Reading mode's quick translations, 2026-12-01): every tablet
 //     before it;
 //   - v14 is today's schema without matnSharhLinks, the store version 15 added
-//     (a matn linked to its sharḥ, 2026-12-24): every tablet before it. v15 is
-//     today's schema, for the reopen;
+//     (a matn linked to its sharḥ, 2026-12-24): every tablet before it;
+//   - v15 is today's schema without shareVisits, the store version 16 added (a
+//     visitor's places and translations in a shared matn and sharḥ, 2026-12-25):
+//     every tablet before it. v16 is today's schema, for the reopen;
 //   - v1base is not a historical schema: the twelve stores the existing-DB
 //     branch never creates, with today's indexes, at version 1 — the one
 //     database that exercises every guard;
@@ -189,6 +193,7 @@ const TODAY = [
   ['bookPlacements', 'shamelaId'],
   ['libraryFolders', 'id'],
   ['matnSharhLinks', ['matnShamelaId', 'sharhShamelaId'], [['bySharh', 'sharhShamelaId']]],
+  ['shareVisits', ['shareId', 'kind', 'id']],
   ['wordGlosses', 'word'],
   ['qulResources', 'id'],
   ['qulEntries', 'id', [['byResource', 'resourceId'], ['byResourceKey', ['resourceId', 'key']]]],
@@ -218,21 +223,24 @@ const V13 = ['hadithConfirmations'];
 const V14 = ['quickTranslations'];
 /** The store version 15 added (a matn linked to its sharḥ), absent from every older database. */
 const V15 = ['matnSharhLinks'];
+/** The store version 16 added (a visit to a shared matn and sharḥ), absent from every older database. */
+const V16 = ['shareVisits'];
 
 const OLD_DATABASES = {
   v1base: { version: 1, stores: TODAY.filter(([name]) => BASE_TWELVE.includes(name)) },
-  v7: { version: 7, stores: without('biographyEntries', 'sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15) },
-  v8: { version: 8, stores: without('sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15) },
-  v9: { version: 9, stores: without('narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15) },
-  v10: { version: 10, stores: without('shareRecords', ...V12, ...V13, ...V14, ...V15) },
-  v11: { version: 11, stores: without(...V12, ...V13, ...V14, ...V15) },
-  v12: { version: 12, stores: without(...V13, ...V14, ...V15) },
-  v13: { version: 13, stores: without(...V14, ...V15) },
-  v14: { version: 14, stores: without(...V15) },
-  v15: { version: 15, stores: TODAY },
-  'v10-without-qulResources': { version: 10, stores: without('shareRecords', 'qulResources', ...V12, ...V13, ...V14, ...V15) },
-  'v10-without-qulEntries': { version: 10, stores: without('shareRecords', 'qulEntries', ...V12, ...V13, ...V14, ...V15) },
-  'v10-without-qulCompilations': { version: 10, stores: without('shareRecords', 'qulCompilations', ...V12, ...V13, ...V14, ...V15) },
+  v7: { version: 7, stores: without('biographyEntries', 'sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16) },
+  v8: { version: 8, stores: without('sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16) },
+  v9: { version: 9, stores: without('narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16) },
+  v10: { version: 10, stores: without('shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16) },
+  v11: { version: 11, stores: without(...V12, ...V13, ...V14, ...V15, ...V16) },
+  v12: { version: 12, stores: without(...V13, ...V14, ...V15, ...V16) },
+  v13: { version: 13, stores: without(...V14, ...V15, ...V16) },
+  v14: { version: 14, stores: without(...V15, ...V16) },
+  v15: { version: 15, stores: without(...V16) },
+  v16: { version: 16, stores: TODAY },
+  'v10-without-qulResources': { version: 10, stores: without('shareRecords', 'qulResources', ...V12, ...V13, ...V14, ...V15, ...V16) },
+  'v10-without-qulEntries': { version: 10, stores: without('shareRecords', 'qulEntries', ...V12, ...V13, ...V14, ...V15, ...V16) },
+  'v10-without-qulCompilations': { version: 10, stores: without('shareRecords', 'qulCompilations', ...V12, ...V13, ...V14, ...V15, ...V16) },
 };
 
 // ------------------------------------------------------------------ in-page helpers
@@ -332,7 +340,7 @@ function installPageHelpers(dbName) {
     },
     async ready(seedId) {
       const known = await indexedDB.databases();
-      if (!known.some((db) => db.name === dbName && db.version === 15)) return false;
+      if (!known.some((db) => db.name === dbName && db.version === 16)) return false;
       const db = await open();
       try {
         if (!db.objectStoreNames.contains('qulResources')) return false;
@@ -365,7 +373,8 @@ const BUNDLE_SCENARIOS = [
   ['upgrade-v12', 'v12'],
   ['upgrade-v13', 'v13'],
   ['upgrade-v14', 'v14'],
-  ['reopen-v15', 'v15'],
+  ['upgrade-v15', 'v15'],
+  ['reopen-v16', 'v16'],
 ];
 
 const storesOf = (old) => OLD_DATABASES[old].stores.map(([name]) => name);
@@ -377,11 +386,11 @@ const storesOf = (old) => OLD_DATABASES[old].stores.map(([name]) => name);
  */
 const HARNESS_SCENARIOS = [
   { id: 'harness/fresh', phases: [{ run: 'open' }] },
-  ...['v1base', 'v7', 'v8', 'v9', 'v10', 'v11', 'v12', 'v13', 'v14'].map((old) => ({
+  ...['v1base', 'v7', 'v8', 'v9', 'v10', 'v11', 'v12', 'v13', 'v14', 'v15'].map((old) => ({
     id: `harness/upgrade-${old}`,
     phases: [{ run: 'seed-then-open', old, input: { stores: storesOf(old) } }],
   })),
-  { id: 'harness/reopen-v15', phases: [{ run: 'seed-then-open', old: 'v15', input: { stores: storesOf('v15') } }] },
+  { id: 'harness/reopen-v16', phases: [{ run: 'seed-then-open', old: 'v16', input: { stores: storesOf('v16') } }] },
   ...['v10-without-qulResources', 'v10-without-qulEntries', 'v10-without-qulCompilations'].map((old) => ({
     id: `harness/odd-${old}`,
     phases: [{ run: 'seed-then-open', old, input: { stores: storesOf(old) } }],
@@ -389,7 +398,7 @@ const HARNESS_SCENARIOS = [
   { id: 'family/before-init', phases: [{ run: 'before-init' }] },
   ...['books', 'toc', 'toc-replace', 'pages', 'blocks', 'entities-dictionary', 'marks', 'cards', 'profiles', 'glossary',
     'retrieval-cache', 'qul', 'biography', 'crawl-position-settings', 'explanation-sharh', 'narrators',
-    'share-records', 'word-glosses', 'library-arrangement', 'matn-sharh-links', 'hadith-confirmations', 'quick-translations', 'raw-store-io'].map((family) => ({
+    'share-records', 'word-glosses', 'library-arrangement', 'matn-sharh-links', 'share-visits', 'hadith-confirmations', 'quick-translations', 'raw-store-io'].map((family) => ({
     id: `family/${family}`,
     phases: [{ run: `family-${family}` }],
   })),
@@ -548,7 +557,7 @@ async function buildOld(page, old) {
 async function todaySchema(browser, origin) {
   const { context, page } = await newPage(browser, origin);
   try {
-    await buildOld(page, 'v15');
+    await buildOld(page, 'v16');
     return schemaRecord(await page.evaluate(() => window.__dcheckPage.schema()));
   } finally {
     await context.close();
@@ -568,7 +577,7 @@ async function bundleScenario(browser, origin, base, name, old) {
     await page.goto(base);
     const deadline = Date.now() + BOOT_LIMIT_MS;
     while (!(await page.evaluate(() => window.__dcheckPage.ready('qul-seed-matching-ayah')))) {
-      if (Date.now() > deadline) throw new Error(`bundle/${name}: the app did not open version 15 and seed within ${BOOT_LIMIT_MS / 1000} s (${errors.join('; ')})`);
+      if (Date.now() > deadline) throw new Error(`bundle/${name}: the app did not open version 16 and seed within ${BOOT_LIMIT_MS / 1000} s (${errors.join('; ')})`);
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     const schema = schemaRecord(await page.evaluate(() => window.__dcheckPage.schema()));
@@ -764,6 +773,7 @@ try {
     if (seeded) checkUpgrade(scenario.id, seeded, opened);
     if (scenario.id === 'work-backup') {
       checkKeys('work backup', outputs.export.result.file, keys, false);
+      assert('work backup: a visit to a shared matn and sharḥ is not in it', !outputs.export.result.file.includes('visit-a'));
       const sent = outputs.export.rows.quickTranslations ?? [];
       assert(
         'work backup: the quick translations restored on a fresh tablet equal the rows they were made from',
@@ -808,8 +818,13 @@ try {
       checkKeys('whole-tablet file without keys', outputs.export.result.files['without-keys'].text, keys, false);
       checkKeys('whole-tablet file with keys', outputs.export.result.files['with-keys'].text, keys, true);
       for (const restore of ['restore-without-keys', 'restore-with-keys']) {
-        assert(`${restore}: every row equals the sending tablet's`, JSON.stringify(outputs[restore].rows) === JSON.stringify(outputs.export.rows));
+        const { shareVisits: kept, ...restored } = outputs[restore].rows;
+        const { shareVisits: _stayed, ...sent } = outputs.export.rows;
+        assert(`${restore}: every row a transfer carries equals the sending tablet's`, JSON.stringify(restored) === JSON.stringify(sent));
+        assert(`${restore}: the tablet's own visit to a shared matn and sharḥ is left as it was`, JSON.stringify(kept.map((row) => row.shareId)) === '["visit-target"]');
       }
+      assert('whole-tablet files: the sending tablet had visits, and no file holds them', outputs.export.rows.shareVisits.length > 0 &&
+        Object.values(outputs.export.result.files).every((file) => !file.text.includes('shareVisits') && !file.text.includes('visit-a')));
       for (const [label, untouched] of Object.entries(outputs.refusals.result.untouched)) {
         assert(`refusals: rows and localStorage untouched ${label}`, untouched === true);
       }

@@ -19,6 +19,10 @@ import { canGunzip, canGzip, gunzipStream, gzipStream } from '../lib/gzip';
 // one could. Nothing is recomputed on arrival, so nothing can come out
 // different.
 //
+// But for one store: `shareVisits`, this device's own reading of a matn and
+// sharḥ shared with it. It is not sent, and receiving leaves it as it was
+// (`staysOnDevice`, platform/storage/idbSchema.ts).
+//
 // The receiving tablet is REPLACED, not merged. Restoring reads the whole file
 // twice: once to prove it is complete and readable, writing nothing, and only
 // then — after the user confirms — to clear the database and write. A file cut
@@ -135,7 +139,7 @@ export interface DeviceTransferSummary {
 // ------------------------------------------------------------------ export
 
 /**
- * Write every store to one compressed file.
+ * Write every store that moves to one compressed file.
  *
  * Streamed, store by store and batch by batch, rather than assembled in memory:
  * a library of several books is hundreds of megabytes of text, and a tablet
