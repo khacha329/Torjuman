@@ -1397,7 +1397,7 @@ name are listed one by one (`madhhab/schools.ts`), not matched by likeness,
 because «المالية» is one letter from «المالكية». `npm run verify:madhhab` checks
 every rule on invented text; `npm run measure:madhhab` scores them on the pages
 labelled by hand (owner's PC). Its open run takes the locked pages out of the
-book before a rule sees it, and its `--locked-once` run refuses to run twice.
+book before a rule sees it, and its `--locked-once` run takes its one turn before it prints a score.
 
 **The biography sheet and the sharḥ card draw their Arabic as the reader
 does.** Since step 5 the sheet's header, its candidate names and the

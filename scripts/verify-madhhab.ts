@@ -71,7 +71,8 @@ one('a shared label', ['الحنفية، والشافعية، والحنابلة
 one('a shared label with a joined first word', ['والمالكية، والحنابلة، - قالوا: يغسل.'], [`${M}+${B}`]);
 one('other jurists get no colour', ['المالكية، وأبو يوسف من الحنفية - قالوا: يغسل.', 'الإمام أبو حنيفة، والشافعية - قالوا: يكره.'], [M, S]);
 one('jurists of no school end a strip', ['الحنفية - قالوا: يغسل.', 'الجمهور - قالوا: لا يغسل.', MORE], [H, '-', '-']);
-one('a second school in a sentence is not in the label', ['الحنابلة وافقوا المالكية: في غسل الكوب.'], [B]);
+one('a second school in a sentence is not in the label', ['الحنابلة قاسوا على المالكية: في غسل الكوب.'], [B]);
+one('schools compared, not quoted', ['المالكية والشافعية اتفقوا على غسل الكوب.', MORE, 'الحنفية خالفوا المالكية في الكوب.', MORE], ['-', '-', '-', '-']);
 one('the three imams, unnamed', ['الأئمة الثلاثة - قالوا: يغسل الكوب.', MORE], ['-', '-']);
 one('the three imams, named', ['الأئمة الثلاثة - قالوا: يغسل، وهم المالكية والشافعية والحنابلة.'], [`${M}+${S}+${B}`]);
 
@@ -109,6 +110,18 @@ one('the end of a quotation, «اهـ»', ['الحنابلة - قالوا: يغ�
 one('the same written «اه»', ['الحنابلة - قالوا: يغسل. اه', MORE], [B, '-']);
 one('a misprint of «أنه» ends nothing', ['الحنابلة - قالوا: ذكروا أه يغسل مرتين.', MORE], [B, B]);
 
+one('the same with «اهـ» further back', ['الحنابلة - قالوا: يغسل اهـ. وهذا حسن.', MORE], [B, '-']);
+one('a number after «اهـ»', ['الحنابلة - قالوا: يغسل اهـ (١)', MORE], [B, '-']);
+stops('a footnote number printed with spaces', '( ٢ ) الكوب إناء من زجاج.');
+stops('a heading that begins with a «و» of its own', 'وقت غسل الأكواب');
+stops('a heading that asks', 'هل يغسل الكوب المكسور؟');
+stops('a heading with a note number', 'غسل الكوب المكسور (١)');
+stops('no disagreement between the jurists', 'لا خلاف بين الأئمة في غسل الكوب.');
+stops('agreed between the schools', 'وهذا الحكم متفق عليه بين المذاهب.');
+stops('missing text inside ordinary brackets', 'فإذا انكسر (الكوب؟؟ عليه) غسله.');
+check('a page with no notes ends a note', strips([['المالكية - قالوا: يغسل.'], [['body', 'الكوب إناء.']], [DOTS, MORE]]), [M, '-', '-', '-']);
+one('a chapter title that opens with a school', [['chapter_title', 'الحنفية وغسل الأكواب'], ['body', MORE]], ['-', '-']);
+
 // --- A school that changes midway -----------------------------------------------
 one('a real change', ['الحنفية - قالوا: يغسل الكوب مرة. المالكية - قالوا: يغسل مرتين.', MORE], ['-', M]);
 one('the same school named again', ['الحنفية - قالوا: يغسل الكوب مرة. الحنفية - قالوا: ويجفف.', MORE], [H, H]);
@@ -116,6 +129,9 @@ one('a label dropped into a sentence', ['الحنفية - قالوا: يشترط
 one('another school quoted in passing', ['الحنفية - قالوا: يغسل، إلا أن المالكية قالوا: يغسل مرتين.', MORE], [H, H]);
 one('a school that a sentence is about', ['الحنفية - قالوا: يغسل. خلافًا للمالكية الذين قالوا: لا يغسل.', MORE], [H, H]);
 one('neither for certain', ['الحنفية - قالوا: يغسل الكوب مرة، المالكية قالوا: مرتين.', MORE, 'الشافعية - قالوا: يكره.'], ['-', '-', S]);
+one('a real change with no colon, or no «قالوا»', ['الحنفية - قالوا: يغسل. المالكية - قالوا لا يغسل.', MORE, 'الحنفية - قالوا: يغسل. الشافعية: لا يغسل.', MORE], ['-', M, '-', S]);
+one('a change in a paragraph with no label', ['الحنفية - قالوا: يغسل.', 'ويجفف الكوب. المالكية - يقولون: لا يغسل.', MORE], [H, '-', M]);
+one('another school answering, joined to the talk', ['الحنفية - قالوا: يغسل. والمالكية قالوا: لا يغسل.', MORE, 'الحنفية - قالوا: يغسل. وقال الشافعية: لا يغسل.', MORE], ['-', '-', '-', '-']);
 one('general talk that comes to a school', ['غسل الكوب أمر حسن. المالكية - قالوا: يغسل مرتين.', MORE], ['-', '-']);
 
 // --- Names ----------------------------------------------------------------------
@@ -127,7 +143,7 @@ check('vowels are part of the word', names('عِنْدَ الْحَنَفِيَ�
 check('a dash drawn as a tatweel is not', names('الشافعيةـ قالوا'), [`الشافعية ${S}`]);
 check('people, single forms and the bare word', names('مالك وأبو حنيفة والشافعي وأحمد، والحنبلي والمالكي، حنفية ومذهب شافعي'), []);
 check('words one letter away', names('المالية والملكية والأصناف والكافية'), []);
-check('a man called Ibn al-Ḥanafiyya, and the religion of Abraham', names('محمد بن الحنفية على الملة الحنيفية'), []);
+check('a man called Ibn al-Ḥanafiyya, and the religion of Abraham', names('محمد بن الحنفية وابن الحنفية على الملة الحنيفية وبالملة الحنيفية للملة الحنيفية والشريعة الحنيفية، الحنيفية السمحة'), []);
 const verse = 'قرأ (كلام فيه الحنفية) ثم سأل الحنفية';
 check('a name inside a verse', names(verse, [{ start: 4, end: 22, kind: 'quran' }]), [`الحنفية ${H}`]);
 check('and the one outside it is the one kept', madhhabNames(verse, [{ start: 4, end: 22, kind: 'quran' }]).map(({ start }) => start), [verse.lastIndexOf('الحنفية')]);

@@ -16,8 +16,9 @@
 //
 // In the open run the locked pages are taken out of the book before a rule
 // sees it, so nothing about them can be learnt here by accident. The locked
-// run needs its flag, checks the frozen labels against SHA256SUMS first, and
-// refuses to run a second time.
+// run needs its flag, checks the frozen labels against SHA256SUMS and the keys
+// against the book first, and then takes its one turn before it prints a
+// score: a run that breaks off after that is spent, and the owner decides.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -60,12 +61,15 @@ const lockedPages = new Set(read('open/locked-page-numbers.txt').trim().split(/\
 const record = join(results, 'locked.json');
 if (locked) {
   if (existsSync(record)) throw new Error(`The locked half was already measured: ${record}`);
+  let checked = 0;
   for (const line of read('SHA256SUMS').trim().split(/\r?\n/)) {
     const [sum, path] = line.split(/\s+\*?/);
     if (!/^locked\//.test(path)) continue;
     const found = createHash('sha256').update(readFileSync(join(folder, path))).digest('hex');
     if (found !== sum) throw new Error(`${path} is not the frozen file.`);
+    checked++;
   }
+  if (checked !== 3) throw new Error(`SHA256SUMS names ${checked} locked files, not 3.`);
 }
 
 const file = decodeTurathBook(JSON.parse(readFileSync(join(folder, '..', 'turath', '9849.json'), 'utf8')));
@@ -83,6 +87,8 @@ file.pages.forEach((source, offset) => {
   pages.push({ pageIndex: offset + 1, at, blocks: converted });
 });
 
+if (!locked && file.pages.length - pages.length !== lockedPages.size) throw new Error('Not every locked page was left out.');
+
 const labels = JSON.parse(read(`${half}/labels.json`)) as Label[];
 const names = JSON.parse(read(`${half}/names.json`)) as Name[];
 const place = (entry: { vol: number; page: number; block: number }) => `${entry.vol}/${entry.page} ¶${entry.block + 1}`;
@@ -99,7 +105,14 @@ if (locked) {
   if (labels.filter((label) => FROM_LOCKED.has(place(label))).length !== 3) throw new Error('The three paragraphs were not found.');
 }
 
+// Every label and name must meet its paragraph before anything is scored, or a
+// row would drop out of the count without a word.
+const labelled = new Set(labels.map(place));
+for (const entry of labels) if (!blocks.has(entry.id)) throw new Error(`${place(entry)} is not in the book.`);
+for (const name of names) if (!labelled.has(place(name))) throw new Error(`${place(name)} has a name and no label.`);
 const strips = madhhabStrips(pages);
+mkdirSync(results, { recursive: true });
+if (locked) writeFileSync(record, '"started: no result was written"', { flag: 'wx' });
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((school) => b.includes(school));
 const percent = (part: number, whole: number) => (whole === 0 ? '–' : `${((100 * part) / whole).toFixed(1)}%`);
 const say = (label: Label['label'] | undefined) => (Array.isArray(label) ? label.join('+') : (label ?? 'none'));
@@ -204,5 +217,4 @@ console.log(`\nThe book${locked ? '' : ', its locked pages left out'}: ${blocks.
 const spelled = [...spellings].sort((a, b) => b[1] - a[1]);
 console.log(`Every spelling the names rule colours: ${spelled.map(([written, times]) => `${written} ${times}`).join('; ')}`);
 
-mkdirSync(results, { recursive: true });
 writeFileSync(join(results, `${half}.json`), JSON.stringify({ scores, wrongStrips, names: { ...count, wrong: wrongNames }, spellings: spelled }, null, 1));

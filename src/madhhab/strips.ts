@@ -27,7 +27,7 @@ const HEAD_END = new RegExp(word(`${SAID}|قال|قالا`));
 /** What may be printed before a paragraph's first word: brackets, a number, «=» for a note carried over. */
 const LEAD = new RegExp(`^(?:(?!${LETTER}).)*`, 's');
 /** «(١)», the number of a new footnote. A list prints its numbers bare: «٢ -». */
-const NOTE_NUMBER = /^[\s=\-–([]*\([\d٠-٩]+\)/;
+const NOTE_NUMBER = /^[\s=\-–([]*\(\s*[\d٠-٩]+\s*\)/;
 
 /** The first word of a head that lists jurists before, or in place of, the schools. */
 const JURIST = new RegExp(`^و?(?:الإمام|الإمامان|أبو|ابن|الصاحبان|صاحبا|محمد|زفر|الأئمة|الجمهور|جمهور|الظاهرية|بعضهم)(?!${LETTER})`);
@@ -39,14 +39,24 @@ const THREE_IMAMS = new RegExp(word('و?الأئمة الثلاثة'));
 
 /** The book speaking of all the jurists at once: their agreement, or that they differ. */
 const GENERAL = new RegExp(
-  `^(?:[وف]?(?:قد|لقد)\\s+)?(?:[وف]?(?:اتفق|اتفقت|اتفقوا|أجمع|أجمعت|أجمعوا|اختلف|اختلفت|اختلفوا)` +
+  `^(?:[وف]?(?:قد|لقد)\\s+)?(?:[وف]?(?:اتفق|اتفقت|اتفقوا|يتفق|أجمع|أجمعت|أجمعوا|اختلف|اختلفت|اختلفوا)` +
     `|[وف]?(?:الأئمة|العلماء|الفقهاء|الجمهور|جمهور)` +
     `|[وف]?(?:قال|يقول|ذهب|يرى|ذكر)\\s+(?:الأئمة|العلماء|الفقهاء|الجمهور|جمهور))(?!${LETTER})`,
 );
 
+/** Several schools at once, wherever a paragraph names them so. */
+const ALL_SCHOOLS = new RegExp(word('المذاهب الأربعة|الأئمة (?:الثلاثة|الأربعة)'));
+/**
+ * The jurists or the schools set side by side. Only in a paragraph's opening:
+ * further on it is one school's evidence. «عند الفقهاء» is not here, because it
+ * explains a term.
+ */
+const BETWEEN_ALL = new RegExp(word('(?:بين|باتفاق|بإجماع)\\s+(?:جميع\\s+)?(?:الأئمة|الفقهاء|العلماء|المذاهب)'));
+
 /**
  * «واختلف في كذا فقيل …»: nobody is named, and the views that follow are
  * anonymous, which is how the book reports a disagreement inside one school.
+ * One that does name a school or its jurists is stopped by `comparesSchools`.
  */
 const WITHIN_ONE_SCHOOL = new RegExp(`^[وف]?اختلف\\s+(?:في|فيما|فيه)(?!${LETTER})[^.]*(?<!${LETTER})(?:[وف]?قيل|[وف]?قال بعضهم|[وف]?بعضهم|قولين)(?!${LETTER})`);
 
@@ -55,15 +65,19 @@ const OPENING_WORDS = 8;
 
 const TITLE_WORD = new RegExp(`^(?:مبحث|باب|فصل|كتاب|تنبيه|حكم|تعريف|كيفية|حكمة)(?!${LETTER})`);
 /** A paragraph that opens with one of these goes on from the one before, however short it is. */
-const GOES_ON = new RegExp(`^(?:[وف]${LETTER}+|أما|لأن|ثم|لكن|بل|أو|أي)(?!${LETTER})`);
+const GOES_ON = new RegExp(`^(?:(?!(?:وقت|وجوب|وطء|ولد|ولاية|وصية|وديعة|وكالة|وقف|وليمة|وضوء|فرائض|فروض|فرض|فضل|فسخ|فدية|فطر)(?!${LETTER}))[وف]${LETTER}+|أما|لأن|ثم|لكن|بل|أو|أي)(?!${LETTER})`);
 const TITLE_LENGTH = 60;
 
 /** «اهـ» at the end of a paragraph, or anywhere when it is printed with its tatweel. */
-const QUOTATION_ENDS = /(?<![\u0621-\u064A])[اأ]\s?هـ?[\s.)\]،؛:"»]*$|(?<![\u0621-\u064A])[اأ]\s?هـ(?![\u0621-\u064A])/;
+const QUOTATION_ENDS = /(?<![\u0621-\u064A])[اأ]\s?هـ?(?:[\s.)\]،؛:"»]|\([\d٠-٩]+\))*$|(?<![\u0621-\u064A])[اأ]\s?هـ(?![\u0621-\u064A])/;
 /** «؟؟», where the file itself has lost some text. */
 const MISSING = /؟\s?؟/;
-/** An editor's note that offers another spelling, «[ورود؟؟]»: nothing is missing there. */
-const SPELLING_NOTE = new RegExp(`[[(][^\\])([]{0,40}${LETTER}[^\\])([]{0,40}[\\])]`, 'g');
+/**
+ * An editor's note that offers another spelling, «[ورود؟؟]»: nothing is missing
+ * there. Square brackets are the editor's; round ones are anybody's, so in them
+ * the marks must close a note of three words at most.
+ */
+const SPELLING_NOTE = new RegExp(`\\[[^\\][]{0,40}${LETTER}[^\\][]{0,40}\\]|\\(\\s*${LETTER}+(?:\\s+${LETTER}+){0,2}\\s*؟\\s?؟\\s*\\)`, 'g');
 
 /** Words after which a sentence cannot stop, so a school named next is only mentioned in it. */
 const UNFINISHED = new RegExp(
@@ -74,6 +88,9 @@ const sameSchools = (a: readonly School[] | null, b: readonly School[] | null) =
   a !== null && b !== null && a.length === b.length && a.every((school) => b.includes(school));
 
 const unique = (schools: School[]) => [...new Set(schools)];
+
+/** What a school does in a comparison: «الحنفية خالفوا المالكية», which is no opinion's label. */
+const COMPARED = new RegExp(`^\\s*(?:[وي]?تفقون|اتفقوا|متفقون|يوافقون|وافقوا|موافقون|يخالفون|خالفوا|مخالفون|اختلفوا مع|مختلفون)(?!${LETTER})`);
 
 /** Words that make a head a sentence about a school and not a list: «خلافًا للمالكية الذين قالوا». */
 const SENTENCE = new RegExp(word('الذين|[وف]?[إأ]نهم|إلا|على|كما|يقول|[وف]?لكنهم|حيث'));
@@ -153,13 +170,19 @@ function openingLabel(text: string, goesOn: boolean): Label | null {
   // name the rest of a sentence: «عند الشافعية | والمالكية، وقال …».
   const marked = /^\s*[-–:]/.test(text.slice(first.end));
   if (/^و/.test(text) || (goesOn && !marked)) return null;
-  return namesInARow(text);
+  const label = namesInARow(text);
+  return COMPARED.test(text.slice(label.end)) ? null : label;
 }
 
 type Change = { kind: 'change'; schools: School[] } | { kind: 'unclear' } | null;
 
+/** How a school's own words are brought in: «- قالوا», with its colon or without, or a colon alone. */
+const SPEAKS = new RegExp(`(?<!${LETTER})(?:${SAID})(?!${LETTER})|:`);
+/** «وقال الحنفية:», a report inside somebody else's words. */
+const REPORTED = new RegExp(`(?:^|[.؟!]\\s*)[وف]?(?:قال|يقول|يرى|ذهب)\\s+$`);
+
 /**
- * Another school's «قالوا:» further on in a paragraph. After a finished
+ * Another school speaking further on in a paragraph. After a finished
  * sentence it is a new opinion, printed without its own paragraph. In the
  * middle of a phrase it is either a passing mention («إلا أن المالكية قالوا»)
  * or a label the file has dropped into a sentence that goes on after it, and
@@ -172,20 +195,25 @@ function changeInside(text: string, after: number, running: readonly School[] | 
   for (const { start, end } of schoolWords(text)) {
     if (start < from) continue;
     const rest = text.slice(start);
-    const said = new RegExp(`(?<!${LETTER})قالوا\\s*[-–]*\\s*:`).exec(rest);
+    const said = SPEAKS.exec(rest);
     if (!said || said.index > 120) continue;
+    const before = text.slice(0, start);
+    const finished = /[.؟!:][\s)\]»"]*$/.test(before);
+    const reported = REPORTED.test(before);
+    // Without «قالوا:» a name in mid-sentence is only a name.
+    if (!finished && !reported && !new RegExp(`^(?:قالوا)\\s*[-–]*\\s*:`).test(rest.slice(said.index))) continue;
     const head = rest.slice(0, said.index);
     if (/[.:؟؛]/.test(head)) continue;
     const schools = holders(head);
     if (!schools || schools.length === 0) continue;
     from = end + said.index;
-    if (/^[وفبكل]/.test(rest)) continue;
-    const before = text.slice(0, start).trimEnd();
+    if (/^[بكل]/.test(rest) || (/^[وف]/.test(rest) && !finished)) continue;
     if (sameSchools(schools, now)) continue;
-    if (/[.؟!:](?:[\s)\]»"]*)$/.test(before)) {
+    if (finished && !/^[وف]/.test(rest)) {
       change = { kind: 'change', schools };
       now = schools;
-    } else if (!UNFINISHED.test(before) && !before.endsWith('(')) {
+    } else if (finished || reported || (!/\($|^$/.test(before.trimEnd()) && !UNFINISHED.test(before.trimEnd()))) {
+      // «والحنفية قالوا», after a full stop: their opinion, or this one's answer to it.
       change = { kind: 'unclear' };
       now = null;
     }
@@ -198,14 +226,15 @@ function isHeading(paragraph: string, goesOn: boolean): boolean {
   if (text === '' || text.length > TITLE_LENGTH) return false;
   if (TITLE_WORD.test(text)) return true;
   if (goesOn || GOES_ON.test(text)) return false;
-  return new RegExp(`${LETTER}$`).test(text) && !/[.:،؛]/.test(text);
+  const title = text.replace(/\s*(?:\([\d٠-٩]+\)|؟)\s*$/, '');
+  return new RegExp(`${LETTER}$`).test(title) && !/[.:،؛]/.test(title);
 }
 
 /** Whether an unlabelled paragraph turns to other schools than the running one. */
 function comparesSchools(text: string, running: readonly School[]): boolean {
   const opening = text.split(/\s+/).slice(0, OPENING_WORDS).join(' ');
   if (/^[وف]?أما(?![\u0621-\u064A])/.test(text) && schoolWords(opening)[0]?.start < 12) return true;
-  if (/الأئمة (?:الثلاثة|الأربعة)/.test(text)) return true;
+  if (ALL_SCHOOLS.test(text) || BETWEEN_ALL.test(opening)) return true;
   const others = (part: string) => unique(schoolWords(part).map(({ school }) => school)).filter((school) => !running.includes(school));
   return others(opening).length > 0 || others(text).length > 1;
 }
@@ -248,6 +277,8 @@ export function madhhabStrips(pages: readonly StripPage[]): Map<string, School[]
       streams.notes = { running: null, brokeOff: false };
     }
     previous = page.pageIndex;
+    // A note runs on from the foot of one page to the foot of the next.
+    if (!page.blocks.some((block) => block.type === 'footnote')) streams.notes = { running: null, brokeOff: false };
     const first = { main: true, notes: true };
     for (const block of page.blocks) {
       const name = block.type === 'footnote' ? 'notes' : 'main';
@@ -272,6 +303,7 @@ function readParagraph(block: StripPage['blocks'][number], bare: string, stream:
   const numbered = NOTE_NUMBER.test(bare);
   const label = block.type === 'chapter_title' ? null : openingLabel(text, goesOn && !numbered);
   let own: School[] | null;
+  let compares = false;
   if (label) {
     own = label.schools.length > 0 ? label.schools : null;
   } else {
@@ -281,12 +313,14 @@ function readParagraph(block: StripPage['blocks'][number], bare: string, stream:
       missing ||
       numbered ||
       (GENERAL.test(text) && !WITHIN_ONE_SCHOOL.test(text)) ||
-      isHeading(text, goesOn) ||
-      (stream.running !== null && comparesSchools(text, stream.running));
+      isHeading(text, goesOn);
     own = stops ? null : stream.running;
+    compares = own !== null && comparesSchools(text, own);
   }
-  stream.running = own;
+  stream.running = compares ? null : own;
 
+  // The new school's own label can be what makes a short paragraph look like a
+  // comparison, so a change is looked for before the comparison ends the strip.
   const change = changeInside(text, label?.end ?? 0, own);
   if (change) {
     // Only an opinion can change into another: general talk in which a school
@@ -294,6 +328,7 @@ function readParagraph(block: StripPage['blocks'][number], bare: string, stream:
     stream.running = own !== null && change.kind === 'change' ? change.schools : null;
     own = null;
   }
+  if (compares) own = null;
   if (missing || closesNote(bare) || QUOTATION_ENDS.test(block.text)) stream.running = null;
   return own;
 }

@@ -25,6 +25,8 @@ early. Two parts, each tested and shipped on its own: **strips** and **names**.
 - «اهـ» ("end of quotation") stops it too: its own paragraph keeps the strip, the
   next one without a label has none. Also written «اه»; a mid-sentence «أه» or
   «اه» that is a misprint of «أنه» does not count.
+- «واختلف في … فقيل» names no jurists: a disagreement inside the school, so it
+  carries on. (Added while building, from four places outside the locked pages.)
 - A paragraph that opens with «قالوا» and names no school carries on like any
   other; it never restarts a strip that a heading or general agreement stopped
   ("they" is then often all the imams).

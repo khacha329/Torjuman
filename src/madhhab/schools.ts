@@ -73,14 +73,16 @@ const NAME = new RegExp(
   'g',
 );
 
-/** «محمد بن الحنفية» is a man, and «الملة الحنيفية» is the religion of Abraham. */
-const NOT_A_SCHOOL = new RegExp(`(?<!${LETTER})(?:ا?بن|الملة|ملة)\\s+$`);
+/** «محمد بن الحنفية» is a man, and «الملة الحنيفية السمحة» is the religion of Abraham. */
+const NOT_A_SCHOOL = new RegExp(`(?<!${LETTER})(?:[وفبكل]{0,2}ا?بن|[وف]?[بكل]?(?:ال|ل)?(?:ملة|شريعة|ديانة))\\s+$`);
+const THE_RELIGION = /^\s+(?:السمحة|السمحاء|البيضاء)/;
 
 /** Every school name in a bare text, in order. */
 export function schoolWords(bare: string): SchoolWord[] {
   const words: SchoolWord[] = [];
   for (const match of bare.matchAll(NAME)) {
-    if (NOT_A_SCHOOL.test(bare.slice(Math.max(0, match.index - 12), match.index))) continue;
+    if (NOT_A_SCHOOL.test(bare.slice(Math.max(0, match.index - 14), match.index))) continue;
+    if (THE_RELIGION.test(bare.slice(match.index + match[0].length))) continue;
     const school = match[1] ? STEMS[match[1]] : BROKEN[match[2]];
     words.push({ start: match.index, end: match.index + match[0].length, school });
   }
