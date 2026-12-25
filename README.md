@@ -1699,7 +1699,8 @@ store until the new one is stored. A new one that fails is shown above it with
 Retry; one that stops part-way where the old did not stays in the Quick tab
 and does not take its place. The harakāt already there are kept, so one tap is
 one translation request. Asked on "Your card", it makes a quick translation
-that is shown instead; the card itself is not changed, in Study or in the panel.
+that is shown instead; the card itself is not changed, and the new one can be
+kept as a card beside it (`isKeptAsCard`).
 
 **Where they are kept.** In their own store, `quickTranslations` (DB version
 **14**), rows shaped like a card, keyed by `quickCacheKeyFor` — `cacheKeyFor`

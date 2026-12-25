@@ -1291,6 +1291,11 @@ async function readingRetranslateGroup(scenario, { page, nextLoad }) {
     await untilQuick(page, 'one row', (rows) => saying(2, 'Newer than the card')(rows) && rows.length === 1);
     await shows(2, 'Newer than the card');
     if (!JSON.stringify(await cardsOf(page)).includes('The newest one')) throw new Error('the card changed');
+    // Newer than the card under its key, so it is not "kept" already.
+    await page.locator('aside').getByRole('button', { name: 'Quick', exact: true }).click();
+    await page.locator('[data-quick-row]').first().getByRole('button', { name: 'Keep as card' }).click();
+    await untilCards(page, 'both cards', (rows) => rows.length === 2);
+    await page.locator('[data-quick-row]').first().getByText('Kept as card').waitFor();
   });
 }
 

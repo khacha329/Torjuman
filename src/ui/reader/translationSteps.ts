@@ -145,6 +145,18 @@ export function samePassage(
 }
 
 /**
+ * Whether the quick row is a card already: kept, or the same translation made
+ * in Study on that model (docs/plans/lecture-mode.md, D8). Not a partial card,
+ * which the cache does not serve; nor one older than the row, which was then
+ * translated again: a kept card has its row's own time.
+ */
+export function isKeptAsCard(row: TranslationCard, cards: readonly TranslationCard[]): boolean {
+  return cards.some(
+    (card) => card.cacheKey === row.cacheKey && card.status === 'complete' && !card.partial && card.createdAt >= row.createdAt,
+  );
+}
+
+/**
  * Whether `next` stopped part-way and so says less than `other`: a whole
  * translation, or a longer part. Then it does not take the other's place.
  */

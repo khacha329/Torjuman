@@ -275,6 +275,28 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   );
 
   /**
+   * Show a request sent before this open, and take its answer. What the answer
+   * replaced has left the store, not this open's rows: they are read again.
+   */
+  const joinRequest = useCallback(
+    async ({ loading, done }: { loading: QuickTranslation; done: Promise<QuickTranslation> }) => {
+      upsert(loading);
+      const answer = await done;
+      upsert(answer);
+      try {
+        const stored = new Set((await storage.listQuickTranslations(bookId)).map((row) => row.id));
+        setRows((here) =>
+          here.filter((row) => row.cacheKey !== answer.cacheKey || row.id === answer.id || row.status === 'loading' || stored.has(row.id)),
+        );
+      } catch {
+        // A row too many in the Quick tab until the book is opened again.
+      }
+      return answer;
+    },
+    [bookId, storage, upsert],
+  );
+
+  /**
    * Translate one paragraph quickly. Resolves to what is now shown for it
    * (a stored row, a served card, a failed row), or null when nothing was
    * asked: no Gemini key (`toggle` checks first, so only a Retry or a run
@@ -303,21 +325,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         const cached = await storage.getQuickTranslationByCacheKey(cacheKey);
         if (cached) {
           upsert(cached);
-          // Being translated again by a request from before this open: its
-          // answer, and what it replaced, are read from the store.
-          if (before) {
-            upsert(before.loading);
-            void before.done
-              .then(async (answer) => {
-                const stored = await storage.listQuickTranslations(bookId);
-                setRows((here) => [
-                  ...stored.filter((row) => row.id !== answer.id),
-                  ...here.filter((row) => row.status === 'loading' && row.id !== answer.id),
-                  answer,
-                ]);
-              })
-              .catch(() => undefined);
-          }
+          if (before) void joinRequest(before);
           return cached;
         }
         // A card of the same paragraph on the same model and profile is the
@@ -326,6 +334,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         const card = await storage.getCardByCacheKey(cacheKey);
         if (card && !isEntryCard(card, blocks)) {
           setServed((previous) => new Map(previous).set(cacheKey, card));
+          if (before) void joinRequest(before);
           return card;
         }
       }
@@ -334,12 +343,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // reaching the same paragraph send one request.
       if (inFlightRef.current.has(cacheKey)) return null;
       const out = requestsOut.get(cacheKey) ?? before;
-      if (out) {
-        upsert(out.loading);
-        const answer = await out.done;
-        upsert(answer);
-        return answer;
-      }
+      if (out) return joinRequest(out);
       if (storedOnly || !apiKey) return null;
 
       // The harakāt are the paragraph's, not the translation's: one asked for
@@ -456,6 +460,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       glossary,
       glossaryHash,
       http,
+      joinRequest,
       keyFor,
       settings.crossProviderFallback,
       settings.quranTranslationId,
