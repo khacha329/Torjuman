@@ -112,6 +112,10 @@ collections when it publishes, and the file carries the answers with their text;
 the student's app looks them up and searches nothing. PR 6 is kept only if, on both
 pairs, no student sees a different ḥadīth than the owner does.
 
+PR 1's field is in Settings → Publishing chapters, beside the publishing token, not
+under API keys as step 19 of part 4 says: the token moved there on 2026-12-14. From
+PR 4, `verify:share` also looks for the sealed key in the page, the console and IndexedDB.
+
 PRs 4 and 5 carry screenshots at 960×600, 600×960 and a phone's width: students
 may not have a tablet. The owner checks 4 and 5 on the tablet with a real link.
 
