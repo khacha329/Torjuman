@@ -47,6 +47,8 @@ export function SharhScreen({ bookId }: { bookId: string }) {
   const [link, setLink] = useState<MatnSharhLink | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState<'checking' | 'matching' | 'unlinking' | null>(null);
+  /** The check failed: the matches shown may be another text's, and must not be answered on. */
+  const [unchecked, setUnchecked] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -81,6 +83,7 @@ export function SharhScreen({ bookId }: { bookId: string }) {
     load().catch((cause: unknown) => {
       if (abort.signal.aborted) return;
       setNotice(`Could not check the matches: ${messageOf(cause)}`);
+      setUnchecked(true);
       setBusy(null);
     });
     // Leaving the page ends the matcher, whichever of the two started it.
@@ -128,6 +131,7 @@ export function SharhScreen({ bookId }: { bookId: string }) {
         setNotice(`${FAILED[outcome.kind]} Nothing was changed.`);
       } else {
         setLink(outcome);
+        setUnchecked(false);
         setLoaded({ ...loaded, earlier: [...earlier, book.shamelaId] });
         setChoosing(false);
         setRows(ROWS);
@@ -235,7 +239,7 @@ export function SharhScreen({ bookId }: { bookId: string }) {
         sharh &&
         summary && (
           <>
-          <NotesToSettle key={link.sharhShamelaId} link={link} matn={matn} sharh={sharh} onLink={setLink} />
+          {!unchecked && isWhole(matn) && isWhole(sharh) && <NotesToSettle key={link.sharhShamelaId} link={link} matn={matn} sharh={sharh} onLink={setLink} />}
           <section aria-label="Paragraphs not found">
             <h2 className="mb-1 text-sm font-semibold">
               {summary.notFound.length > 0

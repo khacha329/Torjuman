@@ -39,6 +39,7 @@ export interface MatnClauses {
   clauses: Clause[];
   /** Where each paragraph starts, in words of the whole matn. */
   starts: Map<string, number>;
+  headings: Set<string>;
 }
 
 /** The matn cut where its punctuation or a paragraph ends. A heading has no clause: the reader shows no note under one. */
@@ -64,7 +65,7 @@ export function clausesOf(matn: readonly SourceBlock[]): MatnClauses {
     }
     close();
   }
-  return { words, clauses, starts };
+  return { words, clauses, starts, headings };
 }
 
 /**
@@ -76,7 +77,7 @@ export function suggestPlaces(
   noteBlockId: string,
   noteText: string,
   { result, choices }: Pick<MatnSharhLink, 'result' | 'choices'>,
-  { words, clauses, starts }: MatnClauses,
+  { words, clauses, starts, headings }: MatnClauses,
 ): MatnPlace[] {
   if (result.kind !== 'matched') return [];
   const index = result.notes.findIndex((note) => note.blockId === noteBlockId);
@@ -114,13 +115,15 @@ export function suggestPlaces(
   // Equal ones by how near they are to the guess, or to the note before.
   ranked.sort((a, b) => b.shared - a.shared || Math.abs(a.clause.to - from) - Math.abs(b.clause.to - from));
 
-  const offered: { word: number; place: MatnPlace }[] = note.place ? [{ word: own!, place: note.place }] : [];
+  const offered: { word: number; place: MatnPlace }[] = [];
+  // The matcher may have placed it in a heading, where the reader would show it nowhere.
+  if (note.place && !headings.has(note.place.blockId)) offered.push({ word: own!, place: note.place });
   for (const { clause } of ranked) {
     if (offered.length === OFFERED) break;
     // Two places a word apart are one place to a reader.
     if (offered.every(({ word }) => Math.abs(word - clause.to) > 1)) offered.push({ word: clause.to, place: clause.place });
   }
-  if (offered.length === 0 && note.range) return [note.range.to];
+  if (offered.length === 0 && note.range && !headings.has(note.range.to.blockId)) return [note.range.to];
   return offered.map(({ place }) => place);
 }
 
@@ -199,10 +202,4 @@ export function noteQuestions(matn: MatnSharhBook, sharh: MatnSharhBook) {
       none: { kind: 'none', offered: note.range ? [...places, note.range.from, note.range.to] : places },
     };
   };
-}
-
-/** The answer that `question` shows as given, for Undo to give again. */
-export function givenAnswer({ chosen, places, none }: NoteQuestion): MatnSharhAnswer {
-  if (chosen === null) return { kind: 'open' };
-  return chosen === 'none' ? none : { kind: 'place', place: places[chosen]!.place };
 }

@@ -563,6 +563,22 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   ], ['true', 1]);
 
   // The same on the Library's Sharh page.
+  // Undo over a choice that had lapsed puts it back whole, so that it can stand again.
+  const [placedRow] = await idb(page, 'all', 'matnSharhLinks');
+  const lapsed = { ...placedRow.choices[0], stands: false };
+  await idb(page, 'put', 'matnSharhLinks', [{ ...placedRow, choices: [lapsed] }]);
+  await page.reload();
+  await block(matnBlock(UNSURE)).waitFor();
+  await page.waitForTimeout(700);
+  await tap(UNSURE);
+  await line(UNSURE).getByRole('button', { name: 'Choose its place' }).tap();
+  await offered.nth(3).tap();
+  await gone.getByRole('button', { name: 'Undo' }).tap();
+  await line(UNSURE).getByText('Not sure', { exact: true }).waitFor();
+  const [undone] = (await idb(page, 'all', 'matnSharhLinks'))[0].choices;
+  is('Undo over a lapsed choice: it is back, still lapsed', { ...undone, chosenAt: 0 }, { ...lapsed, chosenAt: 0 });
+  await idb(page, 'put', 'matnSharhLinks', [placedRow]);
+
   await page.goto(`${base}#/sharh/shamela-${READ_MATN}`);
   await page.getByText('24 of 24 notes matched').waitFor();
   const settled = page.getByRole('button', { name: '1 note settled by you' });

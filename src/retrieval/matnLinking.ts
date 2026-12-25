@@ -1,5 +1,5 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { Block, Book, MatnSharhAnswer, MatnSharhLink, MatnSharhResult } from '../types';
+import type { Block, Book, MatnSharhAnswer, MatnSharhChoice, MatnSharhLink, MatnSharhResult } from '../types';
 import { makeChoice } from './matnChoices';
 import type { Matches } from './matnMatches';
 import type { MatnSharhBook } from './matnSharh';
@@ -127,14 +127,25 @@ export async function answerNote(
   noteBlockId: string,
   answer: MatnSharhAnswer,
 ): Promise<MatnSharhLink> {
+  return putChoice(storage, link, makeChoice(noteBlockId, answer, { ...books, result: link.result }, Date.now()));
+}
+
+/**
+ * Puts back the choice an answer replaced, whole: one that had lapsed must
+ * still be able to stand again when its words come back. As a new choice in
+ * its time, or a backup made in between would bring the undone answer in.
+ */
+export async function restoreChoice(storage: StorageAdapter, link: MatnSharhLink, choice: MatnSharhChoice): Promise<MatnSharhLink> {
+  return putChoice(storage, link, { ...choice, chosenAt: Date.now() });
+}
+
+async function putChoice(storage: StorageAdapter, link: MatnSharhLink, choice: MatnSharhChoice | null): Promise<MatnSharhLink> {
   const now = await findLink(storage, link.matnShamelaId, link.sharhShamelaId);
-  const chosenAt = Date.now();
-  const choice = makeChoice(noteBlockId, answer, { ...books, result: link.result }, chosenAt);
   if (!now || !choice || JSON.stringify(now.matchedFrom) !== JSON.stringify(link.matchedFrom)) {
     throw new Error('the matches have changed. Open the book again.');
   }
-  const choices = [...now.choices.filter((other) => other.noteBlockId !== noteBlockId), choice];
-  const answered: MatnSharhLink = { ...now, choices, updatedAt: chosenAt };
+  const choices = [...now.choices.filter((other) => other.noteBlockId !== choice.noteBlockId), choice];
+  const answered: MatnSharhLink = { ...now, choices, updatedAt: choice.chosenAt };
   await storage.putMatnSharhLink(answered);
   return answered;
 }

@@ -11368,7 +11368,7 @@ console.log('\n=== What the reader shows of a sharḥ under a paragraph (docs/pl
 
 console.log('\n=== The places offered for a note the matcher was not sure of (docs/plans/matn-sharh.md, PR 7) ===');
 {
-  const { givenAnswer, noteQuestions } = await import('../src/retrieval/matnPlaces');
+  const { noteQuestions } = await import('../src/retrieval/matnPlaces');
   const { makeChoice } = await import('../src/retrieval/matnChoices');
   type Books = Parameters<typeof makeChoice>[2];
   type Link = Parameters<ReturnType<typeof noteQuestions>>[0];
@@ -11406,10 +11406,12 @@ console.log('\n=== The places offered for a note the matcher was not sure of (do
   const books = { matn, sharh, result };
   const choose = (id: string, answer: Parameters<typeof makeChoice>[1]): Link => ({ result, choices: [makeChoice(id, answer, books, 1)!] });
   const placed = choose('s1', { kind: 'place', place: at(3, 3) });
-  check('the owner’s place is among them, and marked', [offered(placed, 's1').includes('m3:3'), givenAnswer(ask(placed, 's1')!)], [true, { kind: 'place', place: at(3, 3) }]);
+  check('the owner’s place is among them, and marked', [offered(placed, 's1').includes('m3:3'), ask(placed, 's1')!.places[ask(placed, 's1')!.chosen as number]!.place], [true, at(3, 3)]);
   check('  and the note after it is looked for past it', offered(choose('s1', { kind: 'place', place: at(2, 10) }), 's2'), ['m3:3']);
   const none = choose('s1', ask(open, 's1')!.none);
-  check('«none of these» given: marked, and what Undo gives', [ask(none, 's1')!.chosen, givenAnswer(ask(none, 's1')!), givenAnswer(ask(open, 's1')!)], ['none', ask(open, 's1')!.none, { kind: 'open' }]);
+  check('«none of these» given: marked', ask(none, 's1')!.chosen, 'none');
+  const inHeading: Link = { result: { ...result, notes: [sure('s0', 0, 2), { ...sure('s1', 1, 1), certainty: 'unsure' }, range('s2'), sure('s3', 4, 4)] }, choices: [] };
+  check('the matcher’s guess in a heading is not offered: the reader would show the note nowhere', offered(inHeading, 's1').some((place) => place.startsWith('m1')), false);
   check('a note that is not there: nothing to ask', ask(open, 's9'), null);
 }
 

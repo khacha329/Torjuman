@@ -1,7 +1,6 @@
 import { memo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import type { ParagraphNote } from '../../retrieval/matnNotes';
-import { givenAnswer } from '../../retrieval/matnPlaces';
 import type { MatnSharhAnswer } from '../../types';
 import { NotePlaces } from '../NotePlaces';
 import type { MatnSharhActions, SharhLine } from './useMatnSharh';
@@ -24,10 +23,9 @@ interface Props {
   actions: MatnSharhActions;
 }
 
-/** A note that left this paragraph by the owner's answer, and the answer it had before. */
+/** A note that left this paragraph by the owner's answer, and the way to have it back. */
 interface Gone {
-  noteBlockId: string;
-  before: MatnSharhAnswer;
+  undo: () => Promise<void>;
   said: string;
 }
 
@@ -38,25 +36,18 @@ export const MatnSharhView = memo(function MatnSharhView(props: Props) {
   const box = useRef<HTMLDivElement>(null);
 
   const answer = async (noteBlockId: string, given: MatnSharhAnswer) => {
-    const question = actions.question(noteBlockId);
-    await actions.answer(noteBlockId, given);
+    const { stays, undo } = await actions.answer(blockId, noteBlockId, given);
     setFailed(false);
-    const left = given.kind === 'none' || (given.kind === 'place' && given.place.blockId !== blockId);
-    setGone(
-      left && question
-        ? {
-            noteBlockId,
-            before: givenAnswer(question),
-            said: given.kind === 'none' ? 'Note set aside' : 'Note moved to another paragraph',
-          }
-        : null,
-    );
+    setGone(stays ? null : { undo, said: given.kind === 'none' ? 'Note set aside' : 'Note moved to another paragraph' });
     // The question was tall, and it has closed: what is said of the answer, or
     // the note where it stands, would be above the screen.
-    requestAnimationFrame(() => {
+    const show = () => {
       const top = box.current?.getBoundingClientRect().top;
       if (top !== undefined && (top < 120 || top > window.innerHeight - 120)) box.current?.scrollIntoView({ block: 'center' });
-    });
+    };
+    requestAnimationFrame(show);
+    // Again once the list has measured the shorter row, which can move the page.
+    setTimeout(show, 200);
   };
   return (
     <div ref={box}>
@@ -68,7 +59,7 @@ export const MatnSharhView = memo(function MatnSharhView(props: Props) {
           <button
             type="button"
             onClick={() => {
-              actions.answer(gone.noteBlockId, gone.before).then(() => setGone(null), () => setFailed(true));
+              gone.undo().then(() => setGone(null), () => setFailed(true));
             }}
             className="min-h-11 px-4 text-accent hover:bg-parchment"
           >

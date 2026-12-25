@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { answerNote, readBook, refreshLink } from '../../retrieval/matnLinking';
+import { answerNote, readBook, refreshLink, restoreChoice } from '../../retrieval/matnLinking';
 import { headingIds } from '../../retrieval/matnMatches';
 import { notePreviews, notesByParagraph, type NotePreview, type ParagraphNotes } from '../../retrieval/matnNotes';
 import { noteQuestions, type NoteQuestion } from '../../retrieval/matnPlaces';
@@ -25,10 +25,16 @@ export interface MatnSharhActions {
   open: (from: string, noteBlockId: string) => void;
   /** What to ask about a note that is not sure, or was settled by the owner. */
   question: (noteBlockId: string) => NoteQuestion | null;
-  /** Stores the owner's answer, and shows the note where it now belongs. */
-  answer: (noteBlockId: string, answer: MatnSharhAnswer) => Promise<void>;
+  /** Stores the owner's answer, given under paragraph `from`, and shows the note where it now belongs. */
+  answer: (from: string, noteBlockId: string, answer: MatnSharhAnswer) => Promise<Answered>;
   /** The paragraph Back returned to: its list is open, as it was left. */
   returned: string | undefined;
+}
+
+export interface Answered {
+  /** The note is still under the paragraph it was answered from. */
+  stays: boolean;
+  undo: () => Promise<void>;
 }
 
 type State =
@@ -124,19 +130,32 @@ export function useMatnSharh({
 
   const actions = useMemo<MatnSharhActions | undefined>(() => {
     if (!state) return undefined;
-    if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, question: () => null, answer: () => Promise.resolve(), returned };
+    if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, question: () => null, answer: () => Promise.reject(new Error('the sharh is not ready')), returned };
     return {
       preview: state.preview,
       open: (from, noteBlockId) => openNote(from, state.sharhId, noteBlockId),
       question: (noteBlockId) => state.ask(state.link, noteBlockId),
-      answer: async (noteBlockId, answer) => {
-        const link = await answerNote(storage, state.link, state.books, noteBlockId, answer);
+      answer: async (from, noteBlockId, answer) => {
         // Not over another link's: the book may have been left meanwhile.
-        setState((now) => (now?.kind === 'ready' && now.books === state.books ? { ...now, link } : now));
+        const show = (link: MatnSharhLink) =>
+          setState((now) => (now?.kind === 'ready' && now.books === state.books ? { ...now, link } : now));
+        const before = state.link.choices.find((choice) => choice.noteBlockId === noteBlockId);
+        const link = await answerNote(storage, state.link, state.books, noteBlockId, answer);
+        show(link);
+        const here = notesByParagraph(link, blocks).get(from);
+        return {
+          stays: here?.kind === 'notes' && here.notes.some((note) => note.blockId === noteBlockId),
+          undo: async () =>
+            show(
+              before
+                ? await restoreChoice(storage, link, before)
+                : await answerNote(storage, link, state.books, noteBlockId, { kind: 'open' }),
+            ),
+        };
       },
       returned,
     };
-  }, [state, returned, storage]);
+  }, [state, returned, storage, blocks]);
 
   return { shows, linesFor, actions };
 }
