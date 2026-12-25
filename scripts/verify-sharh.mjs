@@ -502,6 +502,37 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await page.mouse.wheel(0, 500);
   is('  scrolled after that: no block is left in the address', await page.waitForFunction(() => !location.hash.includes('%3A')).then(() => true, () => false), true);
 
+  // Translated again, a note opened and Back while the new one is still out:
+  // first a quick translation, then a card shown in its place.
+  const again = (n) => translation(n).getByRole('button', { name: 'Retranslate' });
+  for (const kind of ['a translation', 'a card']) {
+    if (kind === 'a card') {
+      const row = (await idb(page, 'all', 'quickTranslations')).find((entry) => entry.startBlockId === matnBlock(TWO));
+      await idb(page, 'put', 'cards', [{ ...row, id: 'card_kept_for_this_check' }]);
+      await idb(page, 'delete', 'quickTranslations', row.id);
+      await page.goto(`${base}#/`);
+      await page.reload();
+    }
+    await openAt(TWO);
+    await tap(TWO);
+    await translation(TWO).getByText(kind === 'a card' ? 'Your card' : 'English number').first().waitFor();
+    await line(TWO).getByRole('button').first().tap();
+    await page.waitForTimeout(700);
+    const sent = asked.length;
+    const answer = hold();
+    await again(TWO).tap();
+    await translation(TWO).getByText('Retranslating…').waitFor();
+    await line(TWO).locator('[data-sharh-note]').nth(1).tap();
+    await block(note).waitFor();
+    await backToMatn.tap();
+    await translation(TWO).getByText('Retranslating…').waitFor();
+    is(`${kind} asked for again, then a note and Back: the old one is shown`, await translation(TWO).getByText('English number').count(), 1);
+    answer();
+    await translation(TWO).getByText(`English number ${sent + 1}`).waitFor();
+    is('  then the new one, for one request', asked.length, sent + 1);
+    is('  and one row is stored', (await idb(page, 'all', 'quickTranslations')).filter((entry) => entry.startBlockId === matnBlock(TWO)).length, 1);
+  }
+
   await page.goto(`${base}#/`);
   await page.goto(`${base}#/read/shamela-${READ_SHARH}`);
   await block(id(READ_SHARH, 3, 2)).waitFor();

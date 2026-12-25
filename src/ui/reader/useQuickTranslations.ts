@@ -29,6 +29,7 @@ import {
   passageFor,
   quickCacheKeyFor,
   samePassage,
+  stoppedShorterThan,
 } from './translationSteps';
 
 // Reading mode's quick translations: a tapped paragraph translated whole,
@@ -46,6 +47,11 @@ import {
 // Like a card, a paid reply is never thrown away: a failure is stored as a
 // failed row with whatever came back and the reason, shown under the
 // paragraph with Retry, and a Retry that succeeds replaces it.
+//
+// A finished translation can be asked for again (Retranslate): a reply can be
+// well-formed and still leave words out. The one there stays on screen and in
+// the store until its replacement is stored, and a new one that failed, or
+// stopped part-way where the old did not, never takes its place.
 //
 // The key is `quickCacheKeyFor` (translationSteps.ts): `cacheKeyFor`
 // unchanged, with the quick provider and model in place of the profile's. So
@@ -126,6 +132,13 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   const [notice, setNotice] = useState<string | null>(null);
   /** The rows a Retry is running for, so a second tap waits for the first. */
   const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set());
+  /**
+   * A vowelling asked for and not stored, by quick row id: in flight, or
+   * discarded with its reason (failed, or not the paragraph's letters). In
+   * memory only: a discarded vowelling is asked again after a reload, never
+   * stored as text that might later be shown (D12).
+   */
+  const [vowelNotes, setVowelNotes] = useState<ReadonlyMap<string, VowelNote>>(new Map());
   const rowsRef = useRef(rows);
   useEffect(() => {
     rowsRef.current = rows;
@@ -190,23 +203,31 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   }, []);
 
   /**
-   * What is shown under a paragraph: a row in flight for it first, then its
-   * newest row under today's key, then a card served under today's key. A row
-   * or card under an older key (the glossary or profile changed since) is not
-   * shown here — a tap translates the paragraph afresh — and the row stays
-   * listed in the Quick tab.
+   * What is shown under a paragraph, of its rows under today's key and a card
+   * served under it: the newest translation (one that stopped part-way only
+   * where there is no fuller one), then a row in flight, then the newest
+   * failure. So a translation asked for again stays until the new one is
+   * there, and stays if that fails. A row or card under an older key (the
+   * glossary or profile changed since) is not shown here — a tap translates
+   * the paragraph afresh — and the row stays listed in the Quick tab.
    */
-  const shownFor = useCallback(
-    (block: Block): TranslationCard | undefined => {
+  const rowsFor = useCallback(
+    (block: Block): { shown: TranslationCard | undefined; mine: QuickTranslation[] } => {
       const key = keyFor(block);
-      const mine = rows.filter((row) => row.startBlockId === block.id && row.cacheKey === key);
-      const loading = mine.find((row) => row.status === 'loading');
-      if (loading) return loading;
-      const newest = [...mine].sort((a, b) => b.createdAt - a.createdAt)[0];
-      return newest ?? served.get(key);
+      const mine = rows
+        .filter((row) => row.startBlockId === block.id && row.cacheKey === key)
+        .sort((a, b) => b.createdAt - a.createdAt);
+      const card = served.get(key);
+      const finished: TranslationCard[] = mine.filter((row) => row.status === 'complete');
+      // After the rows: a card is what a paragraph with no row of its own shows.
+      if (card) finished.push(card);
+      let shown = finished[0];
+      for (const other of finished) if (stoppedShorterThan(shown, other)) shown = other;
+      return { shown: shown ?? mine.find((row) => row.status === 'loading') ?? mine[0], mine };
     },
     [keyFor, rows, served],
   );
+  const shownFor = useCallback((block: Block) => rowsFor(block).shown, [rowsFor]);
 
   /**
    * After a success, what it supersedes — the rule `dropSuperseded` keeps for
@@ -214,8 +235,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * meant to replace (`replacesCardIds`, FOUND_ISSUES 57.2: a Retry that fails
    * and a later one that succeeds leave one row); and earlier failed rows of
    * the paragraph with nothing paid on them. Any other failed row holding a
-   * raw reply or billed usage stays until it is deleted by hand. Never throws:
-   * the new row is already stored.
+   * raw reply or billed usage stays until it is deleted by hand. So does a
+   * translation that the new one, stopped part-way, says less than. Never
+   * throws: the new row is already stored.
    */
   const dropSuperseded = useCallback(
     async (finished: QuickTranslation, replaced: QuickTranslation | undefined) => {
@@ -235,6 +257,12 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         }
       }
       doomed.delete(finished.id);
+      for (const row of rowsRef.current) {
+        if (row.status !== 'complete') continue;
+        if (stoppedShorterThan(finished, row)) doomed.delete(row.id);
+        // A part kept beside a whole translation: the new one is whole too.
+        else if (row.partial && !finished.partial && row.cacheKey === finished.cacheKey) doomed.add(row.id);
+      }
       if (doomed.size === 0) return;
       try {
         for (const id of doomed) await storage.deleteQuickTranslation(id);
@@ -244,6 +272,28 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       }
     },
     [storage],
+  );
+
+  /**
+   * Show a request sent before this open, and take its answer. What the answer
+   * replaced has left the store, not this open's rows: they are read again.
+   */
+  const joinRequest = useCallback(
+    async ({ loading, done }: { loading: QuickTranslation; done: Promise<QuickTranslation> }) => {
+      upsert(loading);
+      const answer = await done;
+      upsert(answer);
+      try {
+        const stored = new Set((await storage.listQuickTranslations(bookId)).map((row) => row.id));
+        setRows((here) =>
+          here.filter((row) => row.cacheKey !== answer.cacheKey || row.id === answer.id || row.status === 'loading' || stored.has(row.id)),
+        );
+      } catch {
+        // A row too many in the Quick tab until the book is opened again.
+      }
+      return answer;
+    },
+    [bookId, storage, upsert],
   );
 
   /**
@@ -275,6 +325,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         const cached = await storage.getQuickTranslationByCacheKey(cacheKey);
         if (cached) {
           upsert(cached);
+          if (before) void joinRequest(before);
           return cached;
         }
         // A card of the same paragraph on the same model and profile is the
@@ -283,6 +334,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         const card = await storage.getCardByCacheKey(cacheKey);
         if (card && !isEntryCard(card, blocks)) {
           setServed((previous) => new Map(previous).set(cacheKey, card));
+          if (before) void joinRequest(before);
           return card;
         }
       }
@@ -291,13 +343,13 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // reaching the same paragraph send one request.
       if (inFlightRef.current.has(cacheKey)) return null;
       const out = requestsOut.get(cacheKey) ?? before;
-      if (out) {
-        upsert(out.loading);
-        const answer = await out.done;
-        upsert(answer);
-        return answer;
-      }
+      if (out) return joinRequest(out);
       if (storedOnly || !apiKey) return null;
+
+      // The harakāt are the paragraph's, not the translation's: one asked for
+      // again keeps them, or their discard, and sends no second request.
+      const replacedRows = replaces && rowsRef.current.filter((row) => row.id === replaces.id || replaces.replacesCardIds?.includes(row.id));
+      const vowelling = replacedRows?.find((row) => row.vowelling)?.vowelling;
 
       const passage = passageFor(blocks, entities, anchor);
       const loading: QuickTranslation = loadingCard({
@@ -353,14 +405,21 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
             answered = provided;
           },
         });
-        await storage.putQuickTranslation(finished);
-        upsert(finished);
-        answer(finished);
-        await dropSuperseded(finished, replaces);
+        const row: QuickTranslation = vowelling ? { ...finished, vowelling } : finished;
+        await storage.putQuickTranslation(row);
+        setVowelNotes((was) => {
+          const note = replacedRows?.map((old) => was.get(old.id)).find((found) => found?.kind === 'discarded');
+          return note ? new Map(was).set(row.id, note) : was;
+        });
+        upsert(row);
+        // Never throws. Before the answer, so a reader waiting for it reads
+        // the store without what was replaced.
+        await dropSuperseded(row, replaces);
+        answer(row);
         countRequest(outcome.providerId, outcome.result, 0);
         for (const request of excerptRequests) countRequest(request.providerId, request);
         failingRef.current = false;
-        return finished;
+        return row;
       } catch (caught) {
         // The online signal learns from the outcome, as `translate`'s does.
         if (caught instanceof TranslationError) {
@@ -401,6 +460,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       glossary,
       glossaryHash,
       http,
+      joinRequest,
       keyFor,
       settings.crossProviderFallback,
       settings.quranTranslationId,
@@ -499,6 +559,17 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       const runId = ++aheadRunRef.current;
       const shown = shownFor(block);
       if (shown) {
+        // A card asked for again whose replacement failed or stopped part-way:
+        // after a reload only that row is known, and the card is looked up.
+        if (shown.partial || (shown.status === 'error' && shown.replacesCardIds)) {
+          const key = keyFor(block);
+          void storage
+            .getCardByCacheKey(key)
+            .then((card) => {
+              if (card && !isEntryCard(card, blocks)) setServed((was) => new Map(was).set(key, card));
+            })
+            .catch(() => undefined);
+        }
         if (shown.status === 'complete') void translateAheadOf(block, runId);
         return;
       }
@@ -506,14 +577,18 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         if (result?.status === 'complete') void translateAheadOf(block, runId);
       });
     },
-    [open, run, shownFor, showsWithout, translateAheadOf],
+    [blocks, keyFor, open, run, shownFor, showsWithout, storage, translateAheadOf],
   );
 
-  /** Retry a failed row: asked again, and on success it replaces the row. */
+  /**
+   * Retry a failed row, or Retranslate a finished one: asked again, and on
+   * success the new row replaces it. One request a paragraph: a second tap
+   * before the screen has changed finds the first one's key in flight.
+   */
   const retry = useCallback(
     async (row: TranslationCard) => {
       const block = blocks.find((candidate) => candidate.id === row.startBlockId);
-      if (!block || retrying.has(row.id)) return;
+      if (!block || retrying.has(row.id) || inFlightRef.current.has(keyFor(block))) return;
       setRetrying((was) => new Set(was).add(row.id));
       try {
         await run(block, { force: true, replaces: row });
@@ -525,7 +600,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         });
       }
     },
-    [blocks, retrying, run],
+    [blocks, keyFor, retrying, run],
   );
 
   // ---------------------------------------------------------- machine vowelling
@@ -535,13 +610,6 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   // shown whenever Show vowelling is (docs/plans/reading-vowels.md D8).
   const vowellingOn = mayRequestVowels(settings);
   const vowellingShown = settings.showVowelling;
-  /**
-   * A vowelling asked for and not stored, by quick row id: in flight, or
-   * discarded with its reason (failed, or not the paragraph's letters). In
-   * memory only: a discarded vowelling is asked again after a reload, never
-   * stored as text that might later be shown (D12).
-   */
-  const [vowelNotes, setVowelNotes] = useState<ReadonlyMap<string, VowelNote>>(new Map());
   const vowelingRef = useRef(new Set<string>());
 
   /**
@@ -656,8 +724,15 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
     const shown = new Map<string, InlineQuick>();
     for (const id of open) {
       const block = byId.get(id);
-      const row = block ? shownFor(block) : undefined;
-      if (!row || !block) continue;
+      if (!block) continue;
+      const { shown: row, mine } = rowsFor(block);
+      if (!row) continue;
+      const again =
+        row.status !== 'complete'
+          ? undefined
+          : (mine.find((other) => other.status === 'loading') ??
+            mine.find((other) => other.status === 'error' && other.replacesCardIds?.includes(row.id)) ??
+            mine.find((other) => other.createdAt > row.createdAt && stoppedShorterThan(other, row)));
       // What the paragraph shows of its vowelling: a stored one only if it
       // still checks against the paragraph's text as it is now.
       const quickRow = rows.find((existing) => existing.id === row.id);
@@ -675,10 +750,11 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         retrying: retrying.has(row.id),
         servedFromCard: [...served.values()].some((card) => card.id === row.id),
         ...(vowelling ? { vowelling } : {}),
+        ...(again ? { again } : {}),
       });
     }
     return shown;
-  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingShown, vowellingShows]);
+  }, [blocks, open, retrying, rows, rowsFor, served, vowelNotes, vowellingShown, vowellingShows]);
 
   /** A quick row is stale when today's key for its paragraph is another. */
   const isStale = useCallback(
@@ -736,6 +812,11 @@ export interface InlineQuick {
   retrying: boolean;
   /** A card of the same paragraph and model, shown in place (D8). */
   servedFromCard: boolean;
+  /**
+   * The finished translation shown was asked for again, and this is the newer
+   * request: still out, failed, or stopped part-way and so not in its place.
+   */
+  again?: QuickTranslation;
   /**
    * Machine vowelling, while Show vowelling is on and the paragraph is not
    * scripture: the vowelled paragraph, or that it is being asked for, or why
