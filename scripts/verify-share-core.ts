@@ -68,7 +68,7 @@ import { sealHadith } from '../src/share/sealHadith';
 import { visitKeyFor } from '../src/share/visitKey';
 import { enrichSegments, HADITH_NOT_SEALED, identifyHadith } from '../src/retrieval/enrich';
 import { writeHadithIndex } from '../src/retrieval/hadithTextIndex';
-import { sealedAnswer, sealedHadithLookup } from '../src/retrieval/sealedHadith';
+import { sealedAnswer, sealedHadithLookup, sealedWords } from '../src/retrieval/sealedHadith';
 import { hadithIndexStamp } from '../src/quran/entityService';
 import { readBook } from '../src/retrieval/matnLinking';
 import { rebuildMatches, textIdentity } from '../src/retrieval/matnMatches';
@@ -1163,6 +1163,7 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
     (await adapter.listMatnSharhLinksOfSharh(990102)).length, (await adapter.listMatnSharhLinksOfSharh(990101)).length,
   ], [1, 0, 1, 0]);
   check('none of this asked the visitor’s own storage', visitorWrites, []);
+  check('nor for the ḥadīth it has kept', [await adapter.getHadith('nawawi40:1'), visitorWrites], [undefined, []]);
   await adapter.putBlocks(other.blocks);
   await adapter.putMatnSharhLink(link);
   await adapter.putCard({} as never);
@@ -1293,6 +1294,19 @@ console.log('\n=== the ḥadīth the two books quote (src/share/sealHadith.ts) =
   );
   check('on a card: the published English, a part with none of its own, and never the model’s', shown.map((one) => [one.english, one.wholeHadith?.english ?? null]), [['The plain one.', null], ['', 'The long one.'], ['', null]]);
   check('  and where the link has none, it says so', shown[2].note, HADITH_NOT_SEALED);
+  // Words of one known ḥadīth, beside it on the card: the link does not know them, so no guess.
+  const beside = await enrichSegments(
+    [plain, words(plain, 2, 7)].map((arabic) => ({ type: 'hadith' as const, arabic, english: '' })),
+    { http: nothing as never, storage: nothing as never, quran: nothing as never, sunnahApiKey: '', sealedHadith: lookup },
+  );
+  check('  a few words of a ḥadīth beside it are not named from it', [beside[1].partOf, beside[1].wholeHadith, beside[1].note], [undefined, undefined, HADITH_NOT_SEALED]);
+  const eight = sealedWords(words(plain, 0, 9));
+  const shared = { ...sealed, quotations: [{ words: `${eight} س`, match: sealed.quotations[0].match }] };
+  check('words cut from an identified quotation are, unless an unknown one has them too', [
+    sealedHadithLookup({ ...shared, unsure: [] })(eight, [])?.entry.number, sealedHadithLookup({ ...shared, unsure: [`${eight} ص`] })(eight, []),
+  ], [1, null]);
+  const broken = { ...storage, listQulResources: async () => [...(await store.listQulResources()), { id: 'gone', kind: 'hadith-json', collection: 'tirmidhi', entryCount: 5, importedAt: 1 }] } as unknown as StorageAdapter;
+  check('with one collection unreadable nothing is sealed', await sealHadith(broken, book, blocks, []).then(() => 'sealed', (cause: Error) => cause.message.includes('tirmidhi')), true);
   check('a damaged part is none', [hadithIn({}), hadithIn({ hadith: { ...sealed, entries: [{}] } }), hadithIn({ hadith: { ...sealed, marks: null } }), hadithIn({ hadith: sealed }) !== undefined], [undefined, undefined, undefined, true]);
   const none = await sealHadith({ ...storage, listQulResources: async () => [] } as StorageAdapter, book, blocks, [mark]);
   check('with nothing imported, nothing is sealed', [none.entries.length, none.quotations.length], [0, 0]);

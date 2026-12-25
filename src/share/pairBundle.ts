@@ -151,7 +151,7 @@ export function hadithIn({ hadith }: { hadith?: unknown }): SealedHadith | undef
   const { entries, quotations, unsure, marks } = (hadith ?? {}) as Partial<SealedHadith>;
   const whole =
     Array.isArray(entries) &&
-    entries.every((one: Partial<SealedHadith['entries'][number]> | null) => typeof one?.collection === 'string' && typeof one.entry?.arabic === 'string') &&
+    entries.every((one: Partial<SealedHadith['entries'][number]> | null) => typeof one?.collection === 'string' && [one.entry?.arabic, one.entry?.text, one.entry?.narrator].every((part) => typeof part === 'string')) &&
     Array.isArray(quotations) &&
     quotations.every((one: Partial<SealedHadith['quotations'][number]> | null) => typeof one?.words === 'string' && typeof one.match?.collection === 'string') &&
     Array.isArray(unsure) &&

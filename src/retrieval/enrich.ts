@@ -661,7 +661,9 @@ export async function enrichSegments(
 
   // A quotation nothing identified, or identified without confidence, in the
   // ḥadīth its card or its passage is about (FOUND_ISSUES 136).
-  await identifyFromContext(enriched, hadithAt, deps);
+  // Not in a shared matn and sharḥ: what the link has no answer for, it may
+  // know to be uncertain, or to be another ḥadīth with the same words.
+  if (!deps.sealedHadith) await identifyFromContext(enriched, hadithAt, deps);
 
   // The model's own English for scripture left in its prose, marked as the
   // model's (FOUND_ISSUES 133): the verses woven above, and the ḥadīth the

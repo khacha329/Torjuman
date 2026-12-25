@@ -100,6 +100,8 @@ export function sealedHadithLookup(sealed: SealedHadith): SealedHadithLookup {
     const exact = byWords.get(words);
     if (exact) return matchOf(exact, cited);
     if (unsure.has(words)) return null;
+    // The words may as well be cut from one that nothing is known of.
+    if (sealed.unsure.some((other) => fits(other, words))) return null;
     return near(sealed.quotations, words, (quotation) => {
       const found = matchOf(quotation, cited);
       const uncited = matchOf(quotation, []);
@@ -112,6 +114,11 @@ export function sealedHadithLookup(sealed: SealedHadith): SealedHadithLookup {
 
 /** Fewest words two quotations must share for one to be taken for the other's. */
 const NEAR_WORDS = 5;
+
+function fits(a: string, b: string): boolean {
+  const [longer, shorter] = count(a) > count(b) ? [a, b] : [b, a];
+  return count(shorter) >= NEAR_WORDS && count(shorter) * 4 > count(longer) * 3 && ` ${longer} `.includes(` ${shorter} `);
+}
 
 /**
  * A quotation cut a little longer or shorter than the book's marks cut it: a
@@ -127,12 +134,7 @@ function near(
   matchOf: (quotation: SealedQuotation) => FoundHadith | null,
 ): FoundHadith | null {
   const length = count(words);
-  const fits = quotations.filter((quotation) => {
-    const own = count(quotation.words);
-    const [longer, shorter] = own > length ? [quotation.words, words] : [words, quotation.words];
-    return Math.min(own, length) >= NEAR_WORDS && Math.min(own, length) * 4 > Math.max(own, length) * 3 && ` ${longer} `.includes(` ${shorter} `);
-  });
-  const found = fits.map((quotation) => {
+  const found = quotations.filter((quotation) => fits(quotation.words, words)).map((quotation) => {
     const match = matchOf(quotation);
     // Fewer words than a part, or than the whole, are a part.
     return match && { ...match, part: match.part || count(quotation.words) > length };

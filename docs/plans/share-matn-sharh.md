@@ -139,7 +139,10 @@ pairs, no student sees a different ḥadīth than the owner does.
 quotation tried 17 ways (cut longer, shorter, with a citation), never a different ḥadīth.
 74 quotations are answered: 4 and 39 in the first pair, 1 and 30 in the second. The
 owner sees some a student does not: a quotation cut very differently shows no English.
-How Gemini really cuts them was not measured.
+How Gemini really cuts them was not measured. One difference stays: where the
+translation cites another ḥadīth of the Riyāḍ or the Forty that holds the same words,
+the owner is offered the two to pick from and a student is shown the one the words
+alone name.
 
 PR 1's field is in Settings → Publishing chapters, beside the publishing token, not
 under API keys as step 19 of part 4 says: the token moved there on 2026-12-14. From

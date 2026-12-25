@@ -3,7 +3,8 @@ import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import { entityText } from '../quran/entityService';
 import { hadithQueryFor, hadithScopeFor } from '../quran/hadithScope';
 import { identifyHadith, type EnrichDeps } from '../retrieval/enrich';
-import { localHadith } from '../retrieval/HadithSource';
+import { loadHadithIndexes } from '../retrieval/hadithTextIndex';
+import { localHadith, type LocalHadithAnswer } from '../retrieval/HadithSource';
 import { sealedWords, type FoundHadith, type SealedHadith, type SealedMatch, type SealedQuotation } from '../retrieval/sealedHadith';
 
 // Asking the owner's own collections about every quotation in a book, for the
@@ -36,6 +37,14 @@ export async function sealHadith(storage: StorageAdapter, book: Book, blocks: Bl
   const collections = [
     ...new Set((await storage.listQulResources()).flatMap((row) => (row.kind === 'hadith-json' && row.collection ? [row.collection] : []))),
   ];
+  // A search leaves out a collection whose index does not load, and without it
+  // an uncertain ḥadīth can look certain.
+  const failed: string[] = [];
+  await loadHadithIndexes(storage, collections, undefined, (collection) => void failed.push(collection));
+  if (failed.length > 0) {
+    throw new Error(`The imported ḥadīth could not all be read (${failed.join(', ')}). Import them again in Settings, then try again.`);
+  }
+
   const sealed: SealedHadith = { entries: [], quotations: [], unsure: [], marks: {} };
   const kept = new Set<string>();
   const keep = (collection: string, entry: HadithJsonEntry) => {
@@ -69,10 +78,11 @@ export async function sealHadith(storage: StorageAdapter, book: Book, blocks: Bl
 
   for (const entity of entities) {
     if (entity.type !== 'hadith') continue;
-    const { local, text } = await localHadith(storage, hadithQueryFor(entity, book, entityText(entity, blocks)));
+    const answer = await localHadith(storage, hadithQueryFor(entity, book, entityText(entity, blocks)));
+    // With candidates to choose from, it was not identified with confidence.
+    const uncertain = answer.text?.status === 'matched' && answer.text.choices !== undefined;
+    const { local, text }: LocalHadithAnswer = uncertain ? { local: null } : answer;
     if (local) keep(local.collection, local.entry);
-    // The candidates of an uncertain match are for the owner to pick from.
-    if (text?.status === 'matched') delete text.choices;
     sealed.marks[entity.id] = {
       ...(local ? { match: { collection: local.collection, number: local.entry.number } } : {}),
       ...(text ? { text } : {}),

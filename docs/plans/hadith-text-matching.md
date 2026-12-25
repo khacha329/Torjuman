@@ -404,7 +404,7 @@ covered).
 The scope a caller uses comes from one helper in a new
 `quran/hadithScope.ts`:
 `hadithScopeFor(book) = book.hadithCollection ?? hadithCollectionFor(book.title) ?? sharhCollectionFor(book)`.
-It lives in `ui/reader` because it needs both `quran/` (for
+It lives in `quran/` (until 2026-12-25 in `ui/reader`) because it needs both `quran/` (for
 `hadithCollectionFor`) and `retrieval/`. `retrieval` importing `quran` would
 close a cycle (`quran → retrieval` exists, `npm run layers`). Nothing is
 stored: no new `Book` field, nothing to go stale, and no re-detect is needed
