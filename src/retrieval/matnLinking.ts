@@ -1,4 +1,4 @@
-import type { StorageAdapter } from '../platform/storage/StorageAdapter';
+import type { PageMeta, StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, Book, MatnSharhAnswer, MatnSharhChoice, MatnSharhLink, MatnSharhResult } from '../types';
 import { makeChoice } from './matnChoices';
 import type { Matches } from './matnMatches';
@@ -14,10 +14,15 @@ import type { MatnSharhBook } from './matnSharh';
 /** A book as the matcher reads it. */
 export async function readBook(storage: StorageAdapter, { id }: Book): Promise<MatnSharhBook> {
   const [blocks, pages] = await Promise.all([storage.listBlocks(id), storage.listPageMeta(id)]);
+  return asMatcherReads(id, blocks, pages);
+}
+
+/** The same, of rows already read. */
+export function asMatcherReads(bookId: string, blocks: readonly Block[], pages: readonly PageMeta[]): MatnSharhBook {
   return {
     // Only what the matcher reads: the rest would be copied to the worker for nothing.
     blocks: blocks.map(({ id, pageId, type, text }: Block) => ({ id, pageId, type, text })),
-    pages: pages.map(({ pageIndex, volume, printPage }) => ({ id: `${id}:p${pageIndex}`, volume, printPage })),
+    pages: pages.map(({ pageIndex, volume, printPage }) => ({ id: `${bookId}:p${pageIndex}`, volume, printPage })),
   };
 }
 

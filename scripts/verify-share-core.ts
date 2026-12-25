@@ -65,6 +65,7 @@ import { loadShare } from '../src/share/loadShare';
 import { PairStorageAdapter } from '../src/share/PairStorageAdapter';
 import { pairFile, pairFromFile, readerOf, type PairBundle } from '../src/share/pairBundle';
 import { textIdentity } from '../src/retrieval/matnMatches';
+import { MATCHER_VERSION } from '../src/retrieval/matnSharh';
 import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 import type { Block, Book, Entity, MatnSharhLink, ShareReader, TocNode } from '../src/types';
 import {
@@ -982,7 +983,7 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
   const madeBook = (shamelaId: number, title: string, texts: string[]) => {
     const id = `shamela-${shamelaId}`;
     return {
-      book: { id, shamelaId, title, author: 'مؤلف', publisher: 'دار', importStatus: 'complete' } as Book,
+      book: { id, shamelaId, title, author: 'مؤلف', publisher: 'دار', importStatus: 'complete', nameIndexSize: 0 } as Book,
       blocks: texts.map((text, i) => ({
         id: `${id}:p${i + 1}:0`, bookId: id, pageId: `${id}:p${i + 1}`, order: i, type: 'body', text, normalized: text,
         contentHash: '', hadithNumber: null, tocNodeId: `${id}:t1`, spans: [], anchor: null,
@@ -1005,6 +1006,9 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
     listPageMeta: async (id: string) => from(id)?.pageMeta ?? [],
     listTocNodes: async (id: string) => from(id)?.tocNodes ?? [],
     listEntities: async (id: string) => from(id)?.entities ?? [],
+    countBlocks: async (id: string) => from(id)?.blocks.length ?? 0,
+    listBiographyEntries: async () => [],
+    listQulResources: async () => [],
   } as unknown as StorageAdapter;
   const identity = ({ blocks, pageMeta, book }: typeof matn) =>
     textIdentity({ blocks, pages: pageMeta.map(({ pageIndex, volume, printPage }) => ({ id: `${book.id}:p${pageIndex}`, volume, printPage })) });
@@ -1022,7 +1026,7 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
       paragraphs: matn.blocks.map(({ id }) => ({ blockId: id, status: 'noted' as const })),
     },
     choices: [{ noteBlockId: sharh.blocks[1].id, answer: { kind: 'none', offered: [place] }, matnHash: 'm', noteHash: 'n', stands: true, chosenAt: 5 }],
-    matchedFrom: { matcher: 1, matn: identity(matn), sharh: identity(sharh) },
+    matchedFrom: { matcher: MATCHER_VERSION, matn: identity(matn), sharh: identity(sharh) },
     linkedAt: 1,
     updatedAt: 2,
   };
@@ -1051,8 +1055,13 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
 
   check('matches made from another text of the sharḥ are refused', await refusal(() => buildPair(owner, { link: { ...link, matchedFrom: { ...link.matchedFrom, sharh: 'x' } }, reader })), 'A book has changed since the two were matched. Open the matn’s Sharh page, then try again.');
   check('and of the matn', (await refusal(() => buildPair(owner, { link: { ...link, matchedFrom: { ...link.matchedFrom, matn: 'x' } }, reader }))).startsWith('A book has changed'), true);
+  check('matches whose restored choices no rebuild has judged are refused', (await refusal(() => buildPair(owner, { link: { ...link, matchedFrom: { ...link.matchedFrom, matcher: 0 } }, reader }))).startsWith('A book has changed'), true);
   check('two books that do not match are refused', await refusal(() => buildPair(owner, { link: { ...link, result: { kind: 'unsupported-layout' } }, reader })), 'These two books are not matched.');
   check('a sharḥ not in the library is refused', await refusal(() => buildPair(owner, { link: { ...link, sharhShamelaId: 5 }, reader })), 'Both books must be in the library.');
+  sharh.book.nameIndexSize = undefined;
+  // Detection starts by loading the muṣḥaf, which there is no server for here.
+  check('āyāt and names out of date are detected again before anything is sealed', (await refusal(() => buildPair(owner, { link, reader }))).includes('uthmani.json'), true);
+  sharh.book.nameIndexSize = 0;
   sharh.book.importStatus = 'partial' as Book['importStatus'];
   check('a half-imported book is refused', await refusal(() => buildPair(owner, { link, reader })), 'Both books must be fully imported.');
   sharh.book.importStatus = 'complete';

@@ -5,12 +5,14 @@ import { ShareStorageAdapter } from './ShareStorageAdapter';
 
 /**
  * A shared matn and its sharḥ, read-only: `ShareStorageAdapter` for the matn,
- * with a second one for the sharḥ behind it. Each answers for its own book and
- * says "none" for any other, so a read by book asks both and joins the answers.
- * Everything else, the ignored writes and the visitor's own data, is the
- * chapter's, unchanged.
+ * with a second one for the sharḥ behind it. For what the file carries, each
+ * answers for its own book and says "none" for any other, so a read by book
+ * asks both and joins the answers. Everything else, the ignored writes and the
+ * visitor's own data, is the chapter's, unchanged.
  *
- * The sealed key is not reachable from here: `asChapter` leaves it out.
+ * The sealed key is not reachable from here: `asChapter` leaves it out. Nor are
+ * the sealed profile and glossary: `readerOf` gives those, and the profiles and
+ * glossary read here are the visitor's own.
  */
 export class PairStorageAdapter extends ShareStorageAdapter {
   private readonly sharh: ShareStorageAdapter;

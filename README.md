@@ -1125,7 +1125,8 @@ format 2): both whole books, the matches with the owner's choices, and the
 Gemini key, profile and glossary the students' taps will use.
 
 - `buildPair` refuses matches made from any other text than the two books now
-  have, because a student's app never runs the matcher.
+  have, because a student's app never runs the matcher. It detects the āyāt,
+  ḥadīth and names first where they are out of date, since a shared view never does.
 - An empty chapter is sealed around the pair, so an app from before it says
   "made by a newer version" and not that the link is broken.
 - `PairStorageAdapter` serves both books read-only, each under its own id. It
