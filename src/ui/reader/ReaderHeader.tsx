@@ -8,6 +8,7 @@ import { Button, LinkButton } from '../kit';
 import type { BlockListHandle } from './BlockList';
 import type { useHeaderHeight } from './useHeaderHeight';
 import type { ReadingMode } from './readingMode';
+import { backToMatn } from './returnPlace';
 
 // The reader's sticky header: the way back to the library, the book and
 // section titles, the ج/ص of the visible block (a button that opens Search),
@@ -24,6 +25,7 @@ import type { ReadingMode } from './readingMode';
 export function ReaderHeader({
   headerRef,
   readOnly,
+  openedFromMatn,
   book,
   activeTocTitle,
   currentMeta,
@@ -46,6 +48,8 @@ export function ReaderHeader({
 }: {
   headerRef: ReturnType<typeof useHeaderHeight>['headerRef'];
   readOnly: boolean;
+  /** This sharḥ was opened from a note under its matn (returnPlace.ts). */
+  openedFromMatn: boolean;
   book: Book;
   activeTocTitle: string | undefined;
   currentMeta: PageMeta | undefined;
@@ -79,10 +83,17 @@ export function ReaderHeader({
           shows what was shared and stops there. Note this hides the
           affordance, not the route — the app is client-side, so anyone who
           edits the URL still lands on their own (empty) library. */}
-      {!readOnly && (
+      {!readOnly && !openedFromMatn && (
         <LinkButton to={{ name: 'library' }} variant="ghost">
           ← Library
         </LinkButton>
+      )}
+      {/* In the Library button's place: with both, the header takes a second
+          line in portrait. The Library is one step further, from the matn. */}
+      {openedFromMatn && (
+        <Button variant="primary" onClick={backToMatn}>
+          Back to matn
+        </Button>
       )}
 
       <div className="min-w-0 flex-1">

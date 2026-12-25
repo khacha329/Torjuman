@@ -11220,6 +11220,8 @@ console.log('\n=== Choices about a sharḥ’s notes, after the matches are rebu
   check('what is shown: the matcher’s word where nothing was chosen', [noteStanding(sure, []), noteStanding(unsure, [])], ['confident', 'unsure']);
   check('  the answer while it stands', noteStanding(unsure, [onSure, none]), none.answer);
   check('  «Not sure» once it does not, even where the matcher is confident', noteStanding(sure, [{ ...onSure, stands: false }]), 'unsure');
+  const [open, openSure] = ['s0.4', 's0.3'].map((id) => makeChoice(id, { kind: 'open' }, before, 1)!);
+  check('  an answer taken back: the matcher’s word again', [noteStanding(unsure, [open]), noteStanding(sure, [openSure])], ['unsure', 'confident']);
 }
 
 console.log('\n=== The matches made again, and what the Sharh page says of them (docs/plans/matn-sharh.md, PR 5) ===');
@@ -11275,6 +11277,12 @@ console.log('\n=== The matches made again, and what the Sharh page says of them 
     notes: 1, matched: 1, unsure: 0, low: false, withoutNote: 1, unsureParagraphs: 0, notFound: ['m0.5', 'm0.7'],
   });
   check('  the owner’s place counts as matched', [said(chosen).matched, said(chosen).unsure], [2, 0]);
+  const answered = (answer: Parameters<typeof makeChoice>[1]) =>
+    said({ ...first, choices: [makeChoice('s0.4', answer, { matn, sharh, result: first.result }, 1)!] });
+  check('  and its paragraph as having a note', said(chosen).unsureParagraphs, 2);
+  check('  «none of these»: neither matched nor not sure; taken back: not sure', [
+    [answered({ kind: 'none', offered: [] }).matched, answered({ kind: 'none', offered: [] }).unsure], [answered({ kind: 'open' }).matched, answered({ kind: 'open' }).unsure],
+  ], [[1, 0], [1, 1]]);
   check('  a choice that lapsed as not sure', [said(noteChanged).matched, said(noteChanged).unsure], [1, 1]);
   if (first.result.kind === 'matched') {
     const doubted = { ...first.result, notes: first.result.notes.map((note) => ({ ...note, certainty: 'unsure' as const })) };
@@ -11322,19 +11330,20 @@ console.log('\n=== What the reader shows of a sharḥ under a paragraph (docs/pl
   const shown = (link: Link) => Object.fromEntries(notesByParagraph(link, matn));
   const all = shown({ result, choices: [] });
   check('each note quotes the matn since the one before it', all.m1, { kind: 'notes', notes: [
-    { blockId: 'a', unsure: false, words: 'اقطع الخشب شتاء' }, { blockId: 'b', unsure: false, words: 'ثم اتركه يجف' },
+    { blockId: 'a', unsure: false, chosen: false, words: 'اقطع الخشب شتاء' }, { blockId: 'b', unsure: false, chosen: false, words: 'ثم اتركه يجف' },
   ] });
   check('a note with only a range: under each paragraph it may be about, unsure, with no words', [all.m2, all.m3], [
-    { kind: 'notes', notes: [{ blockId: 'c', unsure: true, words: null }] }, { kind: 'notes', notes: [{ blockId: 'c', unsure: true, words: null }] },
+    { kind: 'notes', notes: [{ blockId: 'c', unsure: true, chosen: false, words: null }] }, { kind: 'notes', notes: [{ blockId: 'c', unsure: true, chosen: false, words: null }] },
   ]);
   check('printed without a note: the next one; a heading: nothing', [all.m4, 'm0' in all], [{ kind: 'next', blockId: 'd' }, false]);
   const choice = (answer: Link['choices'][number]['answer'], stands = true): Link['choices'] =>
     [{ noteBlockId: 'c', answer, matnHash: '', noteHash: '', stands, chosenAt: 1 }];
   const chosen = shown({ result, choices: choice({ kind: 'place', place: { blockId: 'm3', word: 1 } }) });
   check('the owner’s place: sure, and there only', [chosen.m2, chosen.m3], [
-    { kind: 'next', blockId: 'c' }, { kind: 'notes', notes: [{ blockId: 'c', unsure: false, words: 'ورتب المسامير' }] },
+    { kind: 'next', blockId: 'c' }, { kind: 'notes', notes: [{ blockId: 'c', unsure: false, chosen: true, words: 'ورتب المسامير' }] },
   ]);
   check('  lapsed: unsure again', shown({ result, choices: choice({ kind: 'place', place: { blockId: 'm3', word: 1 } }, false) }), all);
+  check('  taken back: as before it was answered', shown({ result, choices: choice({ kind: 'open' }) }), all);
   check('  «none of these»: about no paragraph', shown({ result, choices: choice({ kind: 'none', offered: [] }) }).m2, { kind: 'next', blockId: 'd' });
   const absent = { ...result, notes: [], paragraphs: result.paragraphs.map((entry) => ({ ...entry, status: 'absent' as const })) };
   check('not in the sharḥ: said; nothing matched: nothing', [shown({ result: absent, choices: [] }).m5, shown({ result: { kind: 'unsupported-layout' }, choices: [] })], [{ kind: 'absent' }, {}]);
@@ -11355,6 +11364,55 @@ console.log('\n=== What the reader shows of a sharḥ under a paragraph (docs/pl
   check('  the matn at the top of the next page is not this note’s, dividing line or none', [preview('s2.2'), preview('s3.1'), preview('s9.9')], [
     { text: '(١) كلام قصير.', pages: 1 }, { text: '(١) كلام أخير.', pages: 1 }, null,
   ]);
+}
+
+console.log('\n=== The places offered for a note the matcher was not sure of (docs/plans/matn-sharh.md, PR 7) ===');
+{
+  const { noteQuestions } = await import('../src/retrieval/matnPlaces');
+  const { makeChoice } = await import('../src/retrieval/matnChoices');
+  type Books = Parameters<typeof makeChoice>[2];
+  type Link = Parameters<ReturnType<typeof noteQuestions>>[0];
+  // Invented, about a workshop, as above.
+  const LINES = [
+    'اقطع الخشب شتاء، ثم اتركه يجف', '#باب التنظيف', 'واغسل الفرش كل مساء، وعلق المناشير القديمة، ورتب المسامير حسب الطول',
+    'وامسح الطاولة بالزيت مرتين', 'ثم أغلق الباب واحفظ المفتاح',
+  ];
+  const matn: Books['matn'] = {
+    pages: [], blocks: LINES.map((line, row) => ({
+      id: `m${row}`, pageId: 'm', type: line.startsWith('#') ? 'chapter_title' as const : 'body' as const, text: line.replace(/^#/, ''),
+    })),
+  };
+  const NOTES = ['كلام أول.', 'المناشير تصدأ إن تركت على الأرض.', 'زيادة لا لفظ لها.', 'كلام أخير.'];
+  const sharh: Books['sharh'] = {
+    pages: [{ id: 's', volume: 1, printPage: 1 }], blocks: NOTES.map((text, row) => ({ id: `s${row}`, pageId: 's', type: 'body' as const, text })),
+  };
+  type Note = Extract<Link['result'], { kind: 'matched' }>['notes'][number];
+  const at = (row: number, word: number) => ({ blockId: `m${row}`, word });
+  const sure = (blockId: string, row: number, word: number): Note => ({ blockId, certainty: 'confident', by: 'matn', place: at(row, word), range: null });
+  const range = (blockId: string): Note => ({ blockId, certainty: 'unsure', by: 'between', place: null, range: { from: at(0, 2), to: at(4, 4) } });
+  const result: Link['result'] = { kind: 'matched', paragraphs: [], notes: [sure('s0', 0, 2), range('s1'), range('s2'), sure('s3', 4, 4)] };
+  const ask = noteQuestions(matn, sharh);
+  const offered = (link: Link, id: string) => ask(link, id)!.places.map(({ place }) => `${place.blockId}:${place.word}`);
+  const open: Link = { result, choices: [] };
+  check('a note with only a range: three clause ends, the one it repeats a word of first', offered(open, 's1'), ['m2:6', 'm0:5', 'm2:3']);
+  check('  never under a heading, nor where the notes either side stand', offered(open, 's2'), ['m0:5', 'm2:3', 'm2:6']);
+  check('each shown with the matn either side', ask(open, 's1')!.places[0], {
+    place: at(2, 6), before: '', words: 'واغسل الفرش كل مساء، وعلق المناشير القديمة،', after: 'ورتب المسامير حسب الطول',
+  });
+  check('the note, and nothing chosen', [ask(open, 's1')!.note, ask(open, 's1')!.chosen], [NOTES[1], null]);
+  check('«none of these» names the ends of the range too', ask(open, 's1')!.none, { kind: 'none', offered: [at(2, 6), at(0, 5), at(2, 3), at(0, 2), at(4, 4)] });
+  const guessed: Link = { result: { ...result, notes: [sure('s0', 0, 2), { ...sure('s1', 2, 1), certainty: 'unsure' }, range('s2'), sure('s3', 4, 4)] }, choices: [] };
+  check('the matcher’s own guess comes first', offered(guessed, 's1')[0], 'm2:1');
+  const books = { matn, sharh, result };
+  const choose = (id: string, answer: Parameters<typeof makeChoice>[1]): Link => ({ result, choices: [makeChoice(id, answer, books, 1)!] });
+  const placed = choose('s1', { kind: 'place', place: at(3, 3) });
+  check('the owner’s place is among them, and marked', [offered(placed, 's1').includes('m3:3'), ask(placed, 's1')!.places[ask(placed, 's1')!.chosen as number]!.place], [true, at(3, 3)]);
+  check('  and the note after it is looked for past it', offered(choose('s1', { kind: 'place', place: at(2, 10) }), 's2'), ['m3:3']);
+  const none = choose('s1', ask(open, 's1')!.none);
+  check('«none of these» given: marked', ask(none, 's1')!.chosen, 'none');
+  const inHeading: Link = { result: { ...result, notes: [sure('s0', 0, 2), { ...sure('s1', 1, 1), certainty: 'unsure' }, range('s2'), sure('s3', 4, 4)] }, choices: [] };
+  check('the matcher’s guess in a heading is not offered: the reader would show the note nowhere', offered(inHeading, 's1').some((place) => place.startsWith('m1')), false);
+  check('a note that is not there: nothing to ask', ask(open, 's9'), null);
 }
 
 // ------------------------------------------------------------------ done

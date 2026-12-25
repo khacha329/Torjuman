@@ -45,7 +45,7 @@ import type { SelectionAnchor } from './selection';
 import { useReadingMode, type ReadingMode } from './readingMode';
 import { useQuickTranslations } from './useQuickTranslations';
 import { useMatnSharh } from './useMatnSharh';
-import { useReturnPlace } from './returnPlace';
+import { useOpenedFromMatn, useReturnPlace } from './returnPlace';
 import { useSingleTap } from './readingTap';
 import { useDebounced } from './useAnimatedList';
 import { useTranslator } from './useTranslator';
@@ -116,6 +116,7 @@ export function ReaderScreen({
 
   // Back from a note of the sharḥ: the paragraph it was opened from.
   const returned = useReturnPlace(startBlockId);
+  const openedFromMatn = useOpenedFromMatn(bookId);
 
   const [book, setBook] = useState<Book | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -740,6 +741,7 @@ export function ReaderScreen({
       <ReaderHeader
         headerRef={headerRef}
         readOnly={readOnly}
+        openedFromMatn={openedFromMatn}
         book={book}
         activeTocTitle={activeTocTitle}
         currentMeta={currentMeta}
