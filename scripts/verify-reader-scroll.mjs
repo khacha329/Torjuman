@@ -1411,6 +1411,11 @@ async function scenario(browser, base, profile, title, run, seedBook = seed) {
 
 /** The book's saved reading position (its block's order), or null. */
 async function savedPosition(page, book = BOOK) {
+  return (await savedRow(page, book))?.blockOrder ?? null;
+}
+
+/** The whole row, which also says when it was saved. */
+async function savedRow(page, book) {
   return within(30_000, 'reading the saved position', page.evaluate(async (book) => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('shamela-reader');
@@ -1420,7 +1425,7 @@ async function savedPosition(page, book = BOOK) {
     try {
       return await new Promise((resolve, reject) => {
         const request = db.transaction('positions').objectStore('positions').get(book);
-        request.onsuccess = () => resolve(request.result?.blockOrder ?? null);
+        request.onsuccess = () => resolve(request.result ?? null);
         request.onerror = () => reject(request.error);
       });
     } finally {
@@ -1448,8 +1453,9 @@ async function reopenedKeepsPlace(page, base, context) {
     positions: [{ bookId: CONTENTS_BOOK, blockOrder: order, updatedAt: 1 }],
   });
   const inLibrary = page.getByText(rows.books[0].title).first();
-  /** Open the book, and wait until a place has been saved: the header's block, the place on screen. */
+  /** Open the book and wait past the save: the place saved by this opening (null if it saved none), and the one on screen. */
   const open = async (from, order) => {
+    const before = await savedRow(page, CONTENTS_BOOK);
     await page.goto(`${base}#/`);
     // A fresh page, as when the app is started: with the reader's code already
     // run once, the Library's openings did not show the fault.
@@ -1462,7 +1468,11 @@ async function reopenedKeepsPlace(page, base, context) {
     }
     await page.locator(`[data-index="${order}"]`).waitFor({ timeout: 10_000 });
     await page.waitForTimeout(PAST_SAVE_MS);
-    return { saved: await savedPosition(page, CONTENTS_BOOK), top: (await readingPlace(page))?.index ?? null };
+    const after = await savedRow(page, CONTENTS_BOOK);
+    return {
+      saved: after.updatedAt > before.updatedAt ? after.blockOrder : null,
+      top: (await readingPlace(page))?.index ?? null,
+    };
   };
 
   for (const from of ['a reload', 'the Library']) {

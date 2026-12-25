@@ -8403,7 +8403,9 @@ in a row took 300 to 295; after, two rounds, none of 240 openings moved, nor
 any of 240 in rows of six. `verify:reader` opens the book at 12 places both
 ways and six times in a row, then swipes; its landscape run fails on the old
 build, not at the same places each run. On the tablet (Chrome, adb, 533×759 and
-893×399) neither the old build nor the new one moved a place in 40 openings
+893×399) neither the old build nor the new one moved a place in 80 openings
 each, so the fault was not seen there; a finger's swipe saves the paragraph it
-ends at. DuckDuckGo was not measured. Why React renders twice is still not
-traced.
+ends at. DuckDuckGo was not measured. The double render is still not traced. A
+lead from the review, by reading react-dom: a queued state update that turns
+out to change nothing (`setScrollMargin`, `setColumnWidth`) makes React render
+the list, then drop the effects and keep the new dependencies.

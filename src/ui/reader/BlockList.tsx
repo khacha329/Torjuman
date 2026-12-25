@@ -165,12 +165,12 @@ function pageIndexOf(block: Block): number {
 /**
  * Tell the parent when one of `values` differs from the last ones told.
  *
- * Not an effect with dependencies: when React renders the list twice before a
- * commit, the second render can find the first one's dependencies already in
- * the hook, count the effect as unchanged and never run it. A book reopened
- * at its saved place then kept the paragraph above it as the one being read,
- * and saved that (FOUND_ISSUES 262). This looks after every commit, and
- * compares with what was really told.
+ * Not an effect with dependencies: these values are read from the virtualizer,
+ * not from state, so a render React drops can leave its dependencies in the
+ * hook. The next render then counts the effect as unchanged and never runs
+ * it. A book reopened at its saved place kept the paragraph above it as the
+ * one being read, and saved that (FOUND_ISSUES 262). This looks each time the
+ * list's effects run, and compares with what was really told.
  */
 function useReportChange(values: readonly unknown[], report: () => void) {
   const toldRef = useRef<readonly unknown[] | null>(null);
