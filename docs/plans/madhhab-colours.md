@@ -1,0 +1,158 @@
+# Madhhab colours in comparative fiqh books
+
+Status: design agreed with the owner in rounds, 2026-12-24 and 2026-12-25.
+Labels checked by the owner and frozen, 2026-12-25. No code yet.
+Next: step 2, in a fresh session.
+Base commit: aeff5fa   Branch: claude/madhhab-colours
+
+## Goal
+
+While reading a comparative fiqh book, see at a glance which school says what.
+First book: *al-Fiqh ʿalā al-Madhāhib al-Arbaʿa* (al-Jazīrī, Shamela 9849).
+Mālikī yellow, Ḥanafī green, Ḥanbalī red, Shāfiʿī blue. When the end of an
+opinion is unclear, the colour stops early rather than running on.
+
+Two parts, each tested and shipped on its own: **strips** and **names**.
+
+## Strips
+
+- One school's opinion, or one opinion shared by several, gets a 4 px strip to
+  the right of the text. No tint: footnote text is already at 4.50:1.
+- Whole paragraphs only. Only a label that **opens** a paragraph starts a
+  strip, with or without «قالوا», in footnotes and in the main text. A passing
+  mention, or an opening «أما» plus a school, never does.
+- A paragraph with no label carries the strip on, also across pages. It stops
+  at: a new label, a new footnote number, the bracket that closes the note, a
+  heading, a general opening («اتفق الفقهاء»), a paragraph comparing schools,
+  or missing text marked «؟؟». If it might be one of these, it stops.
+- A paragraph that opens with «قالوا» and names no school carries on like any
+  other; it never restarts a strip that a heading or general agreement stopped
+  ("they" is then often all the imams).
+- «؟؟» inside an editor's bracketed spelling note is not missing text and does
+  not stop it.
+- Shared: one strip of the same width, the colours alternating; a one-line
+  paragraph still shows every colour. Other jurists get no colour. "The three
+  imams" is coloured only if the same paragraph names the three.
+- **No strip**: general talk, headings and comparisons ("None"); a paragraph
+  whose school really changes midway ("Mixed"), the next one taking the new
+  school; anything unclear. If a real change cannot be told from a stray label,
+  no strip until the next label.
+
+## Names
+
+- Only in paragraphs **without** a strip. A paragraph with a strip colours no
+  name at all, not even its own school's.
+- Coloured: الحنفية، المالكية، الشافعية، الحنابلة، الأحناف, with joined forms
+  (وللمالكية) and clear misprints; the whole written word, prefix included.
+- Not coloured: people (مالك، أبو حنيفة), single forms (الشافعي is usually the
+  Imam), حنفية without «ال» (it can be a misprint for Abū Ḥanīfa). A name
+  inside a Qurʾān span keeps the verse styling.
+- **Dark** (the owner's main theme): a coloured underline, the word in its
+  normal colour. **Light**: the word coloured, no underline. A setting: later.
+- This reverses "markers and tints, never text" (`src/index.css`), so light
+  needs word shades of its own. Measured on the page (words need 4.5,
+  underlines 3); strips keep the reserved colours:
+
+| | Light, word | on page / on a skip mark | Dark, underline | on page |
+|---|---|---|---|---|
+| Mālikī | `#746600` (new) | 5.48 / 4.68 | `#e8d44d` | 11.54 |
+| Ḥanafī | `#28752c` (new) | 5.44 / 4.65 | `#7ccf84` | 9.19 |
+| Ḥanbalī | `#b3261e` | 6.21 / 5.31 | `#f08079` | 6.67 |
+| Shāfiʿī | `#1f5fbf` | 5.79 / 4.95 | `#86aef0` | 7.71 |
+
+## The switch and taps
+
+- "Madhhab colours" in the book's Library menu (`ui/LibraryBookMenu.tsx`), one
+  switch for both parts, off by default. Remembered per book on this tablet in
+  localStorage, like `readingMode.ts`. No database change.
+- Offered only for tested books (9849). Unless the copy is the turath import
+  (`Book.source === 'turath'`), it is greyed out, with the reason.
+- Reading mode: a tap in the 44 px margin beside a strip shows the school's
+  name; with no strip it shows nothing. Study: a tap there still marks skip,
+  and holding opens today's menu with the school's name added on top.
+- A name takes no taps: a tap on it is a tap on its paragraph.
+
+## Left out of version 1
+
+Other books and Shamela imports; shared chapters; part of a paragraph; tints; other
+jurists; people's names; filtering or jumping by school; hand corrections; any LLM.
+
+## Golden standard
+
+All in the gitignored `local-data/madhhab-colours/`. No book text in the repo.
+
+- 60 pages, 12 a volume (8 random, 4 difficult), half of each group **locked**.
+  517 paragraphs, labelled by meaning before any rule: 361 with a school (20
+  shared), 153 None, 3 Mixed.
+- Names key: every school name on the 60 pages, 181 of them, made before any
+  rule. A deliberately wide word search listed candidates; each was judged by
+  reading. 120 are in the locked half, 36 of those in paragraphs without a
+  strip.
+- The owner checked 15 random pages: **128 of 128 right** (more than 3 wrong would
+  have meant a full recheck). Of 8 unclear paragraphs, 5 got a school, 3 None.
+- Frozen in `SHA256SUMS`: `locked/labels.json` 3d553b8c35101e14…,
+  `locked/names.json` 773ba347bd3c5c0d….
+- The rules are written in a **fresh session** that reads only `open/`, never
+  `locked/`. `open/locked-page-numbers.txt` lists the 30 pages it must also leave
+  out when it reads the book file itself.
+
+## Pass marks
+
+Measured **once**, on the locked half, the rules run over the whole book.
+
+| Part | Mark |
+|---|---|
+| Strips: wrong colour, general talk included | at most 2% of coloured paragraphs |
+| Strips: exactly right | at least 85% of paragraphs with a school |
+| Strips: the same, worst volume | at least 70% |
+| Names: found | at least 98% (of 120: at most 2 missed) |
+| Names: wrong colour | none |
+| Names: other words coloured | none |
+
+- Names are scored on all 120, as if there were no strips; 36 alone are too few.
+  What the reader would see, strips applied, is reported with no mark.
+- The owner sees every paragraph and name where rule and label disagree and
+  decides which is right. The score is reported before and after; the one after
+  decides, and the rules do not change in between.
+- Random and difficult pages are also reported apart; the marks are on all.
+  After the test, the owner sees every spelling the names rule colours, counted.
+- A part that fails does not ship, and a new attempt needs 30 new locked pages.
+- Limit: the locked half has 163 paragraphs with a school. Passing at 2% could
+  still mean about 5% wrong over the whole book.
+
+## What the book looks like (counts, not rules)
+
+- About 3,400 paragraphs open with a label, about 250 of them shared. Forms vary:
+  a dash or none, a colon only, another verb, a leading number, «=» or bracket.
+- 38 real changes midway with «قالوا:», 18 of them in volume 5; about 20 stray
+  labels in volumes 1–2 inside one opinion. «؟؟» is on 19 pages.
+- Traps: text printed out of place, after another school's label; main text that
+  argues for a school with no opening label. Such misses still count.
+
+## Steps
+
+1. Done: labels and names frozen, halves split.
+2. Fresh session: the rules as pure functions over the book's blocks in a new
+   domain directory, `src/madhhab/` (add it to the deploy workflow's list of
+   source directories; `layers.json`). Tuned on the open half only.
+3. A check on invented text, `verify:madhhab`: every rule above.
+4. The one measurement on the locked half; the owner decides disagreements.
+5. Only what passed: the strip in `BlockRow.tsx`; names as one more layer in
+   `annotations.ts` and `BlockText.tsx`; tokens and the changed comment in
+   `index.css`; rows in `verify-contrast.mjs`; the switch, its key in
+   `lib/localKeys.ts`; margin tap and menu. Then the project docs, and one PR.
+
+## Risks and checks
+
+- **Text, selection, vowels, search**: names add elements, never characters;
+  offsets count text nodes. `verify:selection`, including a selection that
+  starts inside a name, and a name with vowels.
+- **Read marks** are an underline too, on the same element. The name's line needs
+  an inner element of its own, or one replaces the other. In dark the two lines
+  are close: look at it on the tablet.
+- **Search hits** set the normal text colour: in light a name loses its own.
+- **Heights**: the strip sits outside the text. `verify:reader`.
+- Also `typecheck`, `build`, `verify:contrast`, `verify:markup`,
+  `layers -- --check`. Reviewer once, on Sonnet.
+- Only the tablet can show: margin taps by finger, the strip beside the skip
+  band, and the dark underline at reading size.

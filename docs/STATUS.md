@@ -119,6 +119,7 @@ library sources", "Explain with turath") were settled by
 | APK step 1: Capacitor wrapper + native networking | Import & platform | — | Needs the OK on dependencies |
 | APK step 2: signed APK on each tag, update check | Import & platform | — | After step 1 |
 | APK step 3: background downloads (foreground service) | Import & platform | — | After step 2 |
+| Madhhab colour code | Lessons & study | `claude/madhhab-colours` | [Plan](plans/madhhab-colours.md) agreed, labels frozen; next, the rules in a fresh session |
 
 ## Ideas
 
@@ -130,7 +131,6 @@ library sources", "Explain with turath") were settled by
 | Collapsible footnotes | Lessons & study | — | The turath import marks footnotes as `footnote` blocks ([#48](https://github.com/khacha329/Torjuman/pull/48)); the crawl keeps them as ordinary paragraphs |
 | Jump from a mukhtaṣar to the full book | Lessons & study | — | |
 | Feature profiles per book type | Lessons & study | — | |
-| Madhhab colour code | Lessons & study | — | Mālikī yellow, Ḥanafī green, Ḥanbalī red, Shāfiʿī blue |
 | Word-analysis panel | Lessons & study | — | |
 | Open in Usul | Lessons & study | — | |
 | Style reference, lesson records, Q&A over lessons, training the offline model | Lessons & study | — | Long-term |
