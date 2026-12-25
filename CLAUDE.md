@@ -38,7 +38,7 @@ The owner is on a small plan.
 | `npm run verify:library` | the Library's order, pins, folders |
 | `npm run verify:sharh` | the Library's Sharh page, the sharḥ's notes in Reading mode, `retrieval/matn*.ts` (~1 min) |
 | `npm run verify:catalog-batch` | the catalog's batch import, `catalog/`, the turath road (~1.5 min) |
-| `npm run verify:share` | shared chapters, `quran/divisions.ts` |
+| `npm run verify:share` | shared chapters, the shared matn and sharḥ, Reading mode's translations, `quran/divisions.ts` |
 | `npm run verify:madhhab` | `madhhab/`: which words name a school, the switch |
 | `npm run verify:madhhab-reader` | the schools' names in the reader, their switch in the Library menu (~1.5 min) |
 | `npm run verify:markup` | shared UI pieces (~13 min) |

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { useApp } from '../../app/AppContext';
 import { hrefFor, replaceRoute } from '../../app/router';
+import { useBookRoute } from '../../app/sharedPair';
 import type { Block } from '../../types';
 import type { BlockListHandle } from './BlockList';
 import type { useReaderNavigation } from './useReaderNavigation';
@@ -39,6 +40,7 @@ export function useReadingPosition({
   listRef: RefObject<BlockListHandle | null>;
   jumpToBlock: ReturnType<typeof useReaderNavigation>['jumpToBlock'];
 }) {
+  const routeTo = useBookRoute();
   const restoredRef = useRef(false);
   /** The linked block last jumped to, so that one link makes one jump. */
   const arrivedRef = useRef<string | undefined>(undefined);
@@ -128,10 +130,10 @@ export function useReadingPosition({
       // back from Settings. Only while the address is still that link: one just
       // followed elsewhere must not be undone.
       const linked = linkedRef.current;
-      if (linked !== undefined && window.location.hash === hrefFor({ name: 'reader', bookId, blockId: linked })) {
-        replaceRoute({ name: 'reader', bookId });
+      if (linked !== undefined && window.location.hash === hrefFor(routeTo(bookId, linked))) {
+        replaceRoute(routeTo(bookId));
       }
     }, 900);
     return () => clearTimeout(timer);
-  }, [visibleBlock, looking, storage, bookId]);
+  }, [visibleBlock, looking, storage, bookId, routeTo]);
 }

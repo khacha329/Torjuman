@@ -54,7 +54,7 @@ function Routes() {
   // are untouched, so a visitor who later opens the app on its own still gets
   // the normal introduction.
   if (route.name === 'share') {
-    return <ShareScreen id={route.id} keyText={route.key} />;
+    return <ShareScreen id={route.id} keyText={route.key} bookId={route.bookId} blockId={route.blockId} />;
   }
 
   // Receiving a whole tablet skips them too. It is what a new tablet does

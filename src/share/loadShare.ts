@@ -1,8 +1,9 @@
 import { SHARE_VERSION, type ShareBundle } from './bundle';
-import { InsecureContextError, openBundle } from './crypto';
+import { InsecureContextError, openShared } from './crypto';
+import { isPair, PAIR_VERSION, type PairBundle } from './pairBundle';
 import { shareUrls, type ShareRef } from './shareLink';
 
-// Fetching and opening a shared chapter.
+// Fetching and opening a shared chapter, or a shared matn and its sharḥ.
 //
 // A visitor arriving on one of these links has no account, no key, no imported
 // books and quite possibly no idea what this app is. Every failure therefore
@@ -69,7 +70,7 @@ export interface LoadShareOptions {
  * arrived at all, since that is the one worth reading, otherwise "could not
  * be found" with every place tried.
  */
-async function fetchAndOpen(ref: ShareRef, options: LoadShareOptions): Promise<ShareBundle> {
+async function fetchAndOpen(ref: ShareRef, options: LoadShareOptions): Promise<ShareBundle | PairBundle> {
   const urls = shareUrls(ref.id, options.proxyBase);
   const doFetch = options.fetch ?? fetch;
   const failures: string[] = [];
@@ -89,7 +90,7 @@ async function fetchAndOpen(ref: ShareRef, options: LoadShareOptions): Promise<S
       continue;
     }
     try {
-      return await openBundle(bytes, ref.key);
+      return await openShared(bytes, ref.key);
     } catch (cause) {
       // No other copy can open without WebCrypto either: say so at once.
       if (cause instanceof InsecureContextError) throw new ShareLoadError(cause.message);
@@ -114,13 +115,14 @@ async function fetchAndOpen(ref: ShareRef, options: LoadShareOptions): Promise<S
  * only half understands would show them a chapter with pieces silently missing
  * — which, for material somebody is teaching from, is worse than an error.
  */
-export async function loadShare(ref: ShareRef, options: LoadShareOptions = {}): Promise<ShareBundle> {
+export async function loadShare(ref: ShareRef, options: LoadShareOptions = {}): Promise<ShareBundle | PairBundle> {
   const bundle = await fetchAndOpen(ref, options);
+  if (isPair(bundle)) return bundle;
 
   if (bundle.version > SHARE_VERSION) {
     throw new ShareLoadError(
       'This link was made by a newer version of the app.',
-      `The chapter is in format ${bundle.version}; this build reads up to ${SHARE_VERSION}. Reload the page to pick up the latest version.`,
+      `The chapter is in format ${bundle.version}; this build reads up to ${PAIR_VERSION}. Reload the page to pick up the latest version.`,
     );
   }
   if (bundle.version < SHARE_VERSION) {

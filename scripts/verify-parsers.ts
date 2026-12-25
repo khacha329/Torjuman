@@ -5995,7 +5995,7 @@ console.log('\n=== Shared views ===');
   check('search is scoped to the shared range', (await shareStorage.searchBlocks(BOOK, 'نص', 10)).length, 4);
   check('a page’s stored HTML never travels', await shareStorage.getPage(), undefined);
   check('the translation cache always misses', await shareStorage.getCardByCacheKey(), undefined);
-  check('no reading position is restored', await shareStorage.getReadingPosition(), undefined);
+  check('no reading position is restored', await shareStorage.getReadingPosition('b'), undefined);
 
   // The acceptance criterion, stated as a test: nothing a visitor does while
   // reading a shared chapter can write that chapter into their own library.

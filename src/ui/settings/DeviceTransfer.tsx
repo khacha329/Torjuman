@@ -115,7 +115,8 @@ export function DeviceTransfer() {
         Everything on this tablet in one file — books, QUL resources, narrator profiles,
         dictionaries, glossary, cards, marks, reading positions and settings — so the other
         tablet carries on exactly where this one is, with nothing to download or import
-        again. The other tablet is <strong>replaced</strong> by it, not merged.
+        again. The other tablet is <strong>replaced</strong> by it, not merged. What you
+        read through a link someone shared with you stays on each tablet.
       </p>
 
       <label className="mb-1 flex items-start gap-2 text-sm">

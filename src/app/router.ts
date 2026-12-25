@@ -25,8 +25,11 @@ export type Route =
    * browsers never put in the HTTP request. Carried as the base64url text it
    * arrived as — decoding it is the share screen's job, so a malformed key is
    * an error on one screen rather than a router that can throw.
+   *
+   * A link to a matn and its sharḥ can go on to name one of the two books, and
+   * a block in it, as `reader` does. The link itself names neither.
    */
-  | { name: 'share'; id: string; key: string }
+  | { name: 'share'; id: string; key: string; bookId?: string; blockId?: string }
   /**
    * Receiving a whole-tablet transfer. `shared` when the file arrived through
    * Android's share sheet (see public/share-target.js) rather than being picked.
@@ -68,7 +71,11 @@ export function hrefFor(route: Route): string {
     case 'sharh':
       return `#/sharh/${encodeURIComponent(route.bookId)}`;
     case 'share':
-      return `#/share/${route.id}/${route.key}`;
+      return (
+        `#/share/${route.id}/${route.key}` +
+        (route.bookId === undefined ? '' : `/${encodeURIComponent(route.bookId)}`) +
+        (route.bookId === undefined || route.blockId === undefined ? '' : `/${encodeURIComponent(route.blockId)}`)
+      );
     case 'receive':
       return route.shared ? '#/receive/shared' : '#/receive';
     case 'settings':
@@ -92,6 +99,15 @@ export function replaceRoute(route: Route): void {
   const state: unknown = window.history.state;
   window.location.replace(hrefFor(route));
   window.history.replaceState(state, '');
+}
+
+/** A part of an address, or undefined where it is empty or was cut in the middle of a character. */
+function decoded(part: string): string | undefined {
+  try {
+    return decodeURIComponent(part) || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function parseHash(hash: string): Route {
@@ -122,8 +138,11 @@ function parseHash(hash: string): Route {
   // Matched loosely on purpose: whether the key is the right length is a
   // question for the screen that uses it, which can say so. A near-miss here
   // would silently drop the visitor on the library with no explanation.
-  const share = /^\/share\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)$/.exec(path);
-  if (share) return { name: 'share', id: share[1], key: share[2] };
+  const share = /^\/share\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)(\/.*)?$/.exec(path);
+  if (share) {
+    const [bookId, blockId] = (share[3] ?? '').split('/').slice(1).map(decoded);
+    return { name: 'share', id: share[1], key: share[2], bookId, blockId };
+  }
 
   return { name: 'library' };
 }

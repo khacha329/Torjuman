@@ -101,6 +101,13 @@ receives. PR 4 decides how a translation is found again by its words.
 Contents, Search. No text selection rail. Retranslate stays: a short translation
 needs it, and each tap is one request.
 
+**PR 4 as built (2026-12-25).** "Matn | Sharh" replaces the history entry; only a note
+adds one. A tap on a name shows nothing, and names are not marked, since their
+records are not in the file. A translation is found by its paragraph's words; words
+printed twice in a book are asked again after an update that moves them. "Place not
+certain" stands until the owner has looked at the "Not sure" notes. On a phone the
+title has a line of its own. An āyah's verified English is still fetched, as in the app.
+
 **Publishing.** On the Library's Sharh page, "Share with students": the size, how
 many notes are not sure, the key warning, Publish. Update and Withdraw are in
 Settings → Published chapters, as for every link. Update keeps the link; a student

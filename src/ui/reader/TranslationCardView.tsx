@@ -17,6 +17,7 @@ import { IncompleteNotice } from './IncompleteNotice';
 import { attributionText } from '../../lib/takhrij';
 import { successorModel } from '../../translation/models';
 import { useReadOnly } from '../../app/readOnly';
+import { useSharedPair } from '../../app/sharedPair';
 import { useApp } from '../../app/AppContext';
 import { importedAttribution } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
@@ -538,6 +539,9 @@ export function ErrorPanel({
   /** Its Retry is a retranslation already in flight (FOUND_ISSUES 57.3). */
   retrying: boolean;
 }) {
+  // A student's: the key is not theirs and there is no Settings to open, so
+  // the message alone says what can be done, and the raw reply is not shown.
+  const shared = useSharedPair() !== null;
   const kind = card.errorKind;
   const soft =
     kind === 'rate-limit' ||
@@ -552,9 +556,9 @@ export function ErrorPanel({
 
   const heading =
     kind === 'rate-limit'
-      ? 'Rate limited — not a key problem'
+      ? shared ? 'Too many requests' : 'Rate limited — not a key problem'
       : kind === 'auth'
-        ? 'API key rejected'
+        ? shared ? 'The shared key was refused' : 'API key rejected'
         : kind === 'network'
           ? 'Network problem'
           : kind === 'interrupted'
@@ -573,14 +577,14 @@ export function ErrorPanel({
     <div className={`rounded-md border p-3 text-sm ${tone}`}>
       <p className="mb-1 font-medium">{heading}</p>
       <p className="mb-2">{card.error}</p>
-      <StopReasonLine stopReason={card.stopReason} />
+      {!shared && <StopReasonLine stopReason={card.stopReason} />}
 
-      {kind === 'auth' && (
+      {kind === 'auth' && !shared && (
         <p className="text-xs opacity-80">
           Open Settings and check the key for {providerFor(card.providerId).displayName}.
         </p>
       )}
-      {kind === 'rate-limit' && (
+      {kind === 'rate-limit' && !shared && (
         <p className="text-xs opacity-80">Your key is valid. Wait a moment, then retry.</p>
       )}
       {kind === 'interrupted' && (
@@ -598,7 +602,7 @@ export function ErrorPanel({
         {retrying ? 'Retrying…' : 'Retry'}
       </button>
 
-      {card.rawResponse && card.rawResponse.trim() !== '' && (
+      {!shared && card.rawResponse && card.rawResponse.trim() !== '' && (
         <details className="mt-3" open>
           <summary className="cursor-pointer text-xs opacity-80">
             What the model did return — kept so this response is not wasted

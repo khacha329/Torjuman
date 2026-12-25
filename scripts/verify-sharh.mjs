@@ -47,10 +47,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import {
+  ABSENT, LATER, LINE, NEXT, ONE, READ_BOOKS, READ_MATN, READ_SHARH, T0,
+  TWO, UNSURE, digits, paragraphOf, rowsOf, sentence, twoA, twoB,
+} from './matnSharhFixture.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, '.verify/sharh');
-const T0 = 1_772_000_000_000;
 
 const MATN = 881001;
 const SHARH = 881002;
@@ -58,20 +61,8 @@ const PROSE = 881003;
 const HUGE = 881004;
 const PARTIAL = 881005;
 const WRONG = 881006;
-const READ_MATN = 881011;
-const READ_SHARH = 881012;
 
 // ---------------------------------------------------------------- the books
-
-const LINE = 'ـــــــــــــ';
-const TASKS = ['ازرع', 'اسق', 'اجمع', 'رتب', 'نظف', 'أصلح', 'احفظ', 'راقب'];
-const THINGS = ['النخل', 'التفاح', 'السياج', 'البذور', 'الأدوات', 'السلال', 'القناة', 'الحظيرة', 'التربة', 'الأغصان', 'الثمار'];
-const TIMES = ['في الربيع', 'عند الغروب', 'بعد المطر', 'قبل الشتاء', 'كل صباح', 'يوم الحصاد', 'أول الشهر'];
-const ENDS = ['حتى يكثر المحصول', 'بعيدا عن الرطوبة', 'قرب باب البستان', 'مع جيرانك الفلاحين', 'داخل مخزن نظيف'];
-/** An invented sentence about a garden; each `n` under 3080 gives another. */
-const sentence = (n) =>
-  `${TASKS[n % 8]} ${THINGS[n % 11]} ${TIMES[n % 7]} ثم انتظر ${ENDS[n % 5]} ولا تنس ${THINGS[(n * 3 + 4) % 11]} ${TIMES[(n * 2 + 3) % 7]}`;
-const digits = (n) => String(n).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[digit]);
 
 /** 24 paragraphs under two headings, each printed again below its heading as turath prints them. */
 const matnPages = [0, 1].map((chapter) => [
@@ -96,32 +87,6 @@ const hugePages = Array.from({ length: 102 }, () => [
   ...Array.from({ length: 50 }, (_, i) => `(${digits(i + 1)}) توضيح.`),
 ]);
 
-// The reader's pair. The matn is a heading and 60 paragraphs; paragraph `n` is block `n`.
-const paragraphOf = (n) => sentence(200 + n);
-const halves = (text) => {
-  const words = text.split(' ');
-  return [words.slice(0, 8).join(' '), words.slice(8).join(' ')];
-};
-const TWO = 10;
-const NEXT = 11;
-const ONE = 12;
-const ABSENT = 13;
-const UNSURE = 14;
-const LATER = 20;
-const [twoA, twoB] = halves(paragraphOf(TWO));
-const [unsureA, unsureB] = halves(paragraphOf(UNSURE));
-const filler = (n) => Array.from({ length: 6 }, (_, i) => `سطر ${digits(i + 1)} من صفحة ${digits(n)} يطيل الكلام عن أحوال البستان وأهله في كل موسم من مواسم السنة.`);
-const READ_BOOKS = [
-  [READ_MATN, 'واحة الزيتون', [['#أعمال الواحة', ...Array.from({ length: 60 }, (_, i) => paragraphOf(i + 1))]]],
-  [READ_SHARH, 'شرح واحة الزيتون', [
-    [`${twoA} (١) ${twoB} (٢)`, LINE, '(١) توضيح النصف الأول من الكلام.', '(٢) توضيح النصف الثاني، وهو يطول.', '........', 'ثم زاد فيه سطرا.', 'ثم زاد فيه سطرا.'],
-    [paragraphOf(NEXT), LINE, 'وتمام الكلام في الصفحة التالية.', ...filler(2)],
-    [`${paragraphOf(ONE)} (١)`, LINE, '(١) توضيح وحيد.', ...filler(3)],
-    [`${unsureA} (١) ${unsureB} (١)`, LINE, '(١) توضيح لا يعرف موضعه.', ...filler(4)],
-    ...Array.from({ length: 20 }, (_, i) => [`${paragraphOf(LATER + i)} (١)`, LINE, `(١) توضيح لاحق رقم ${digits(i)}.`, ...filler(5 + i)]),
-  ]],
-];
-
 const BOOKS = [
   [MATN, 'بستان النخيل', matnPages],
   [SHARH, 'شرح بستان النخيل', sharhPages],
@@ -130,27 +95,6 @@ const BOOKS = [
   [PARTIAL, 'شرح بستان النخيل الكبير', [['صفحة أولى.']]],
   [WRONG, 'رحلة التاجر', wrongPages],
 ];
-
-const rowsOf = ([shamelaId, title, sheets], n) => {
-  const bookId = `shamela-${shamelaId}`;
-  let order = 0;
-  const whole = shamelaId !== PARTIAL;
-  return {
-    books: [{
-      id: bookId, shamelaId, title, author: 'مؤلف تجريبي', publisher: '', edition: '', volumeCount: 1, category: '',
-      structureProfile: 'generic', importedAt: T0 - n, importStatus: whole ? 'complete' : 'in-progress',
-      totalPages: whole ? sheets.length : 10, fetchedPages: sheets.length, volumeStarts: [1], hadithCollection: null, role: 'reading',
-    }],
-    pages: sheets.map((_, i) => ({
-      id: `${bookId}:p${i + 1}`, bookId, pageIndex: i + 1, volume: 1, printPage: i + 1, rawHtml: '', fetchedAt: T0,
-    })),
-    blocks: sheets.flatMap((lines, i) => lines.map((line, row) => ({
-      id: `${bookId}:p${i + 1}:${row}`, bookId, pageId: `${bookId}:p${i + 1}`, order: order++,
-      type: line.startsWith('#') ? 'chapter_title' : 'body', text: line.replace(/^#/, ''), normalized: line.replace(/^#/, ''),
-      contentHash: `${bookId}-${i}-${row}`, hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
-    }))),
-  };
-};
 
 // ------------------------------------------------------------------- checks
 
@@ -222,7 +166,7 @@ async function runProfile(browser, base, name, viewport, colorScheme) {
   });
   await page.reload();
   await page.getByText('No books yet').waitFor();
-  const seeds = BOOKS.map(rowsOf);
+  const seeds = BOOKS.map((book, n) => rowsOf(book, n, book[0] !== PARTIAL));
   for (const store of ['books', 'pages', 'blocks']) await idb(page, 'put', store, seeds.flatMap((seed) => seed[store]));
   await page.reload();
 
@@ -422,7 +366,7 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   }, READ_MATN);
   await page.reload();
   await page.getByText('No books yet').waitFor();
-  const seeds = READ_BOOKS.map(rowsOf);
+  const seeds = READ_BOOKS.map((book, n) => rowsOf(book, n));
   for (const store of ['books', 'pages', 'blocks']) await idb(page, 'put', store, seeds.flatMap((seed) => seed[store]));
 
   // No link: a tap translates and nothing is said of a sharḥ.
@@ -781,7 +725,7 @@ async function runOffline(browser, base) {
   }, READ_MATN);
   await page.reload();
   await page.getByText('No books yet').waitFor();
-  const seeds = READ_BOOKS.map(rowsOf);
+  const seeds = READ_BOOKS.map((book, n) => rowsOf(book, n));
   for (const store of ['books', 'pages', 'blocks']) await idb(page, 'put', store, seeds.flatMap((seed) => seed[store]));
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await context.setOffline(true);

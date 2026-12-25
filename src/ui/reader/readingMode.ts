@@ -28,8 +28,11 @@ import { READING_MODE_PREFIX } from '../../lib/localKeys';
 // read: the next switch writes the new one, and an entry nobody touches keeps
 // working as it is.
 //
-// A shared chapter is always read in Study (`useReadingMode`'s `readOnly`): a
-// visitor has no key, and Reading mode's only purpose is to translate.
+// A shared view has one mode, whatever this device remembers for the book
+// (`useReadingMode`'s `fixed`). A shared chapter is read in Study: a visitor
+// has no key, and Reading mode's only purpose is to translate. A shared matn
+// and sharḥ is read in Reading mode: its key is in the file, and a student has
+// no cards or marks to make (docs/plans/share-matn-sharh.md).
 
 export type ReadingMode = 'study' | 'reading';
 
@@ -68,12 +71,12 @@ export function writeReadingMode(store: ModeStore, bookId: string, mode: Reading
 }
 
 /**
- * The book's reading mode and its setter. In a shared chapter it is Study
- * and cannot be changed, whatever this device remembers for the book.
+ * The book's reading mode and its setter. Where it is `fixed`, in a shared
+ * view, it cannot be changed and nothing is written.
  */
 export function useReadingMode(
   bookId: string,
-  readOnly: boolean,
+  fixed: ReadingMode | null,
 ): [ReadingMode, (mode: ReadingMode) => void] {
   // Both mount sites key the reader by book (App.tsx, ShareScreen.tsx), so the
   // book does not change under a mounted hook; the mode is read once.
@@ -81,14 +84,14 @@ export function useReadingMode(
 
   const setMode = useCallback(
     (next: ReadingMode) => {
-      if (readOnly) return;
+      if (fixed) return;
       writeReadingMode(localStore(), bookId, next);
       setState(next);
     },
-    [bookId, readOnly],
+    [bookId, fixed],
   );
 
-  return [readOnly ? 'study' : mode, setMode];
+  return [fixed ?? mode, setMode];
 }
 
 /**

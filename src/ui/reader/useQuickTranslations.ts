@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { useSharedPair } from '../../app/sharedPair';
 import { isOnlineNow, reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
 import { beginActivity } from '../../services/activity';
 import { secrets } from '../../services/secrets';
-import type { Block, Entity, ProviderId, QuickTranslation, TranslationCard } from '../../types';
+import type { Block, CloudProviderId, Entity, ProviderId, QuickTranslation, TranslationCard } from '../../types';
 import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
 import type { FallbackOutcome } from '../../translation/providers/fallback';
 import { glossaryHashOf } from '../../translation/prompt';
@@ -71,6 +72,13 @@ import {
 // `run` never sends a second request for a key already in flight, so a
 // paragraph the reader taps while it waits ahead is asked for once. Each
 // request is counted in the session line like a tap's.
+//
+// In a shared matn and sharḥ (app/sharedPair.ts) the key, the profile and the
+// glossary are the ones sealed in the file, and only those: with none in it
+// nothing is translated, and the student's own key is never spent. Gemini
+// alone, nothing ahead, and the harakāt always asked for (the owner's answers
+// Q35 to Q37, docs/plans/share-updates.md). The rows are kept by the shared
+// view's storage, under a key of their own (`SharedPair.keyFor`).
 
 /**
  * The requests out now, by key, over every open of a book: one tapped just
@@ -121,7 +129,23 @@ export interface UseQuickTranslationsInput {
 }
 
 export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, inReadingMode, translates, countRequest, showsWithout, reopened }: UseQuickTranslationsInput) {
-  const { storage, http, activeProfile, glossary, settings } = useApp();
+  const { storage, http, settings, ...own } = useApp();
+  const pair = useSharedPair();
+  const activeProfile = pair?.reader?.profile ?? own.activeProfile;
+  const glossary = pair?.reader?.glossary ?? own.glossary;
+  /** The keys a translation may use, read when it is asked for. */
+  const providerKeyFor = useCallback(
+    (id: CloudProviderId): string => {
+      if (!pair) return secrets.getProviderKey(id);
+      return id === QUICK_TRANSLATION_PROVIDER ? (pair.reader?.geminiKey ?? '') : '';
+    },
+    [pair],
+  );
+  const noKey = pair
+    ? 'This link was shared without translation.'
+    : 'Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.';
+  const ahead = pair ? 0 : aheadCount(settings.translateAhead);
+  const crossProvider = !pair && settings.crossProviderFallback;
   const glossaryHash = glossaryHashOf(glossary);
 
   /** The book's quick rows as stored, plus any in flight (held in memory only). */
@@ -197,8 +221,8 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   }, [storage, bookId]);
 
   const keyFor = useCallback(
-    (block: Block) => quickCacheKeyFor(block, activeProfile, glossaryHash),
-    [activeProfile, glossaryHash],
+    (block: Block) => (pair ? pair.keyFor(block) : quickCacheKeyFor(block, activeProfile, glossaryHash)),
+    [activeProfile, glossaryHash, pair],
   );
 
   const upsert = useCallback((row: QuickTranslation) => {
@@ -321,9 +345,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
     ): Promise<TranslationCard | null> => {
       // Always Gemini (D15): with no Gemini key nothing falls to the
       // profile's provider, which may be a paid one.
-      const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
+      const apiKey = providerKeyFor(QUICK_TRANSLATION_PROVIDER);
       if (!apiKey && !storedOnly) {
-        setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        setNotice(noKey);
         return null;
       }
       const anchor = paragraphAnchor(block);
@@ -394,8 +418,8 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
           useProviderId: QUICK_TRANSLATION_PROVIDER,
           useModel: QUICK_TRANSLATION_MODEL,
           apiKey,
-          providerKeyFor: secrets.getProviderKey,
-          crossProvider: settings.crossProviderFallback,
+          providerKeyFor,
+          crossProvider,
           quran: {
             translationId: settings.quranTranslationId,
             translationName: settings.quranTranslationName,
@@ -417,6 +441,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
           },
         });
         const row: QuickTranslation = vowelling ? { ...finished, vowelling } : finished;
+        if (pair && row.partial) row.partial = { ...row.partial, message: 'Gemini stopped before its end.' };
         await storage.putQuickTranslation(row);
         setVowelNotes((was) => {
           const note = replacedRows?.map((old) => was.get(old.id)).find((found) => found?.kind === 'discarded');
@@ -438,6 +463,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
           else reportNetworkSuccess();
         }
         const failedOnly: QuickTranslation = failedCard(loading, caught, answered);
+        if (pair) failedOnly.error = sharedFailure(caught);
         // A failed Retry remembers what it was meant to replace, so its own
         // successful Retry replaces that too (FOUND_ISSUES 57.2, as for cards).
         const failed: QuickTranslation = replaces
@@ -466,6 +492,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       blocks,
       bookId,
       countRequest,
+      crossProvider,
       dropSuperseded,
       entities,
       glossary,
@@ -473,7 +500,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       http,
       joinRequest,
       keyFor,
-      settings.crossProviderFallback,
+      noKey,
+      pair,
+      providerKeyFor,
       settings.quranTranslationId,
       settings.quranTranslationName,
       storage,
@@ -510,8 +539,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    */
   const translateAheadOf = useCallback(
     async (from: Block, runId: number) => {
-      const count = aheadCount(settings.translateAhead);
-      if (count === 0) return;
+      if (ahead === 0) return;
       const done = (block: Block) => {
         const key = keyForRef.current(block);
         return rowKeysRef.current.has(key) || inFlightRef.current.has(key) || servedRef.current.has(key);
@@ -522,8 +550,8 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         failingRef.current ||
         // A key removed since the tap: nothing to ask with, and no notice
         // from the background.
-        !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
-      for (const block of aheadBlocks(blocks, from.id, count, done)) {
+        !providerKeyFor(QUICK_TRANSLATION_PROVIDER);
+      for (const block of aheadBlocks(blocks, from.id, ahead, done)) {
         // One request ahead at a time, whichever run sent the last one.
         await lastAheadRef.current.catch(() => undefined);
         if (stopped()) return;
@@ -533,7 +561,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         await request;
       }
     },
-    [blocks, settings.translateAhead],
+    [ahead, blocks, providerKeyFor],
   );
 
   /**
@@ -571,9 +599,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       }
       const shown = shownFor(block);
       const isOpen = open.has(block.id) && (shown !== undefined || showsWithout(block));
-      const hasKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER) !== '';
+      const hasKey = providerKeyFor(QUICK_TRANSLATION_PROVIDER) !== '';
       if (!isOpen && !shown && !hasKey) {
-        setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        setNotice(noKey);
         if (showsWithout(block)) setOpen((was) => new Set(was).add(block.id));
         return;
       }
@@ -605,7 +633,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         if (result?.status === 'complete') void translateAheadOf(block, runId);
       });
     },
-    [blocks, keyFor, open, run, shownFor, showsWithout, storage, translateAheadOf, translates],
+    [blocks, keyFor, noKey, open, providerKeyFor, run, shownFor, showsWithout, storage, translateAheadOf, translates],
   );
 
   /**
@@ -636,7 +664,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   // New vowelling is asked for only with Experimental features, Machine
   // vowelling and Show vowelling all on (mayRequestVowels); a stored one is
   // shown whenever Show vowelling is (docs/plans/reading-vowels.md D8).
-  const vowellingOn = mayRequestVowels(settings);
+  const vowellingOn = pair ? settings.showVowelling : mayRequestVowels(settings);
   const vowellingShown = settings.showVowelling;
   const vowelingRef = useRef(new Set<string>());
 
@@ -677,7 +705,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       if (!vowellingOn || !entitiesLoaded || !tashkilEligible(block.type) || row.status !== 'complete') return;
       if (row.vowelling && vowellingShows(row.vowelling.text, block)) return;
       if (vowelingRef.current.has(row.id) || vowelNotes.has(row.id)) return;
-      const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
+      const apiKey = providerKeyFor(QUICK_TRANSLATION_PROVIDER);
       if (!apiKey) return;
       const pieces = tashkilPieces(block.text, scriptureIn(block));
       const texts = tashkilRequestTexts(pieces);
@@ -721,13 +749,13 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         if (caught instanceof TranslationError && caught.usage) {
           countRequest(QUICK_TRANSLATION_PROVIDER, { usage: caught.usage, costUsd: null });
         }
-        discard(caught instanceof Error ? caught.message.replace(/\.\s*$/, '') : 'the request failed');
+        discard(!pair && caught instanceof Error ? caught.message.replace(/\.\s*$/, '') : 'the request failed');
       } finally {
         vowelingRef.current.delete(row.id);
         endActivity();
       }
     },
-    [countRequest, entitiesLoaded, scriptureIn, storage, upsert, vowelNotes, vowellingOn, vowellingShows],
+    [countRequest, entitiesLoaded, pair, providerKeyFor, scriptureIn, storage, upsert, vowelNotes, vowellingOn, vowellingShows],
   );
 
   // An open paragraph whose quick translation is complete is vowelled, while
@@ -829,6 +857,17 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   }, []);
 
   return { rows, open, inline, notice, setNotice, toggle, retry, run, keyFor, stopAhead, isStale, remove };
+}
+
+/**
+ * A failure as a student reads it, who has no key and no Settings to open (the
+ * owner's answer Q43, docs/plans/share-updates.md).
+ */
+function sharedFailure(caught: unknown): string {
+  const kind = caught instanceof TranslationError ? caught.kind : null;
+  if (kind === 'auth') return 'The key these books were shared with was refused. Whoever sent you the link can update it.';
+  if (kind === 'rate-limit') return 'Too many requests on the shared key just now. Try again in a minute.';
+  return 'Gemini could not translate this paragraph just now. Tap Retry to ask again.';
 }
 
 /** Machine vowelling asked for and not shown: in flight, or discarded and why. */

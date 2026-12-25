@@ -26,6 +26,9 @@ import { createContext, useContext } from 'react';
 // sent them. A disabled control is an invitation to work out what is wrong with
 // their setup; an absent one is simply a reader that does not translate.
 //
+// A shared matn and sharḥ does translate, on the key in its file: that is asked
+// of `useSharedPair` (sharedPair.ts), and everything here stays hidden in it.
+//
 // So every use of this reads as `{!readOnly && <Thing/>}`, never as
 // `disabled={readOnly}`.
 // ---------------------------------------------------------------------------

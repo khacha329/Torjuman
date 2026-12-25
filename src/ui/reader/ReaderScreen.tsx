@@ -10,8 +10,9 @@ import {
 } from 'react';
 import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
+import { useSharedPair } from '../../app/sharedPair';
 import { secrets } from '../../services/secrets';
-import { hrefFor } from '../../app/router';
+import { hrefFor, replaceRoute } from '../../app/router';
 import { toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import type { Block, Book, Card, Entity, TocNode, TranslationCard } from '../../types';
@@ -108,8 +109,11 @@ export function ReaderScreen({
   // True only inside a shared view. Everything it gates is a control that
   // spends money, needs a key, or writes to a library the viewer does not own.
   const readOnly = useReadOnly();
-  // Study or Reading, per book; always Study in a shared view (readingMode.ts).
-  const [readingMode, storeReadingMode] = useReadingMode(bookId, readOnly);
+  // A shared matn and sharḥ: a shared view with no cards, no rail and no choice
+  // of mode, where a tap translates (docs/plans/share-matn-sharh.md).
+  const pair = useSharedPair();
+  // Study or Reading, per book; one of them, fixed, in a shared view (readingMode.ts).
+  const [readingMode, storeReadingMode] = useReadingMode(bookId, pair ? 'reading' : readOnly ? 'study' : null);
   const inReadingMode = readingMode === 'reading';
   // Beside the text or a bottom sheet — decided by whether both fit, not by
   // device class, and switched live on rotation. See src/ui/useLayoutMode.ts.
@@ -211,7 +215,8 @@ export function ReaderScreen({
   // feedback plan's step 3d), so the panel is not open then, and a marker
   // opens its popover as with the panel hidden. Its collapsed setting is not
   // touched: closing Search gives the panel back as it was.
-  const panelVisible = sideBySide && !settings.panelCollapsed && !showSearch;
+  const panelBeside = sideBySide && !settings.panelCollapsed && !pair;
+  const panelVisible = panelBeside && !showSearch;
 
   /**
    * What the Visible scope reads, held still while the reader is moving.
@@ -233,12 +238,14 @@ export function ReaderScreen({
   const sharh = useSharh(bookId, blocks);
   const batch = useBatchTranslate(translator.translate);
   // Reading mode: what the linked sharḥ has on each paragraph.
-  const matnSharh = useMatnSharh({ book, blocks, wanted: inReadingMode && !readOnly, returned: returned.blockId });
+  const matnSharh = useMatnSharh({ book, blocks, wanted: inReadingMode, returned: returned.blockId });
   // What a tap shows, in a matn with a sharḥ (tapShows.ts). The stored choice
   // holds until the link has been looked for, so that a tap in that moment asks
   // for no translation the reader chose not to have.
   const [storedTapShows, storeTapShows] = useTapShows(bookId);
-  const tapShows = matnSharh.unlinked ? 'both' : storedTapShows;
+  // In a shared pair there is no choice, and this device's own for the same
+  // book is not the shared one's.
+  const tapShows = pair || matnSharh.unlinked ? 'both' : storedTapShows;
   const showsWithout = useCallback(
     (block: Block) => {
       if (tapShows === 'translation') return false;
@@ -419,9 +426,12 @@ export function ReaderScreen({
     };
   }, [storage, book, blocks.length, readOnly, entityAttempt]);
 
+  // Names are left unmarked in a shared pair: what is known of a man is in the
+  // owner's imported works and not in the file, so a tap on one could only say
+  // that nothing was found.
   const entitiesByBlock = useMemo(
-    () => markableByBlock(entities, blocks),
-    [entities, blocks],
+    () => markableByBlock(pair ? entities.filter(({ type }) => type === 'quran' || type === 'hadith') : entities, blocks),
+    [entities, blocks, pair],
   );
 
   // Above useReadingPosition, which jumps to a linked block through it.
@@ -465,7 +475,8 @@ export function ReaderScreen({
   } = useSelectionController({
     blocks,
     logSelection,
-    dictionary,
+    // No dictionary in a shared pair: the two books and nothing else.
+    dictionary: pair ? null : dictionary,
     lookUpWord,
     cancelWaitingTap: singleTap.cancel,
   });
@@ -492,6 +503,20 @@ export function ReaderScreen({
       storeReadingMode(mode);
     },
     [quick.stopAhead, resetSelection, singleTap, storeReadingMode],
+  );
+
+  /**
+   * To the other book of a shared pair, in place: going to and fro adds
+   * nothing for Back to walk through. The place is saved now, since the timer
+   * that saves it ends with this reader.
+   */
+  const switchBook = useCallback(
+    (to: string) => {
+      if (!pair) return;
+      if (visibleBlock) void storage.putReadingPosition({ bookId, blockOrder: visibleBlock.order, updatedAt: Date.now() });
+      replaceRoute(pair.routeTo(to));
+    },
+    [bookId, pair, storage, visibleBlock],
   );
 
   const setTapShows = useCallback(
@@ -728,14 +753,14 @@ export function ReaderScreen({
   // moves nobody and a "Go to" jump is aimed at the layout it lands in: a
   // column added beside a hidden panel narrowed the text, and jumps made
   // just after it closed missed by hundreds of blocks (FOUND_ISSUES 219).
-  const searchBeside = sideBySide && !settings.panelCollapsed;
+  const searchBeside = panelBeside;
 
   const searchPanel = (
     <SearchPanel
       bookId={bookId}
       pageMeta={pageMeta}
       currentVolume={currentMeta?.volume ?? null}
-      inShare={readOnly}
+      inShare={readOnly && !pair}
       focusRequest={searchFocus}
       onClose={() => setShowSearch(false)}
       onJumpToPage={jumpToPageFromSearch}
@@ -764,6 +789,8 @@ export function ReaderScreen({
       <ReaderHeader
         headerRef={headerRef}
         readOnly={readOnly}
+        pair={pair}
+        switchBook={switchBook}
         openedFromMatn={openedFromMatn}
         book={book}
         activeTocTitle={activeTocTitle}
@@ -859,11 +886,14 @@ export function ReaderScreen({
             The Arabic column must measure the same with a selection as
             without one — text that reflows the moment you select it is worse
             than a permanently narrower column, and this way it is neither. */}
-        <div
-          className="shrink-0"
-          style={{ width: `calc(${RAIL_WIDTH}px + env(safe-area-inset-left, 0px))` }}
-          aria-hidden
-        />
+        {/* A shared pair has no rail, and a phone has no width to spare. */}
+        {!pair && (
+          <div
+            className="shrink-0"
+            style={{ width: `calc(${RAIL_WIDTH}px + env(safe-area-inset-left, 0px))` }}
+            aria-hidden
+          />
+        )}
 
         <div className={inReadingMode ? 'min-w-0 flex-1 reader-reading-mode' : 'min-w-0 flex-1'}>
           {blocks.length === 0 ? (
@@ -1002,7 +1032,7 @@ export function ReaderScreen({
             remembered, so reopening restores the width it had. It stays
             while Search's drawer covers it: taking its 20 px away would
             change the text's width, which Search must not (FOUND_ISSUES 219). */}
-        {sideBySide && settings.panelCollapsed && (
+        {sideBySide && settings.panelCollapsed && !pair && (
           <button
             onClick={() => void updateSettings({ panelCollapsed: false })}
             title="Show cards (Ctrl/⌘ + \)"
@@ -1023,7 +1053,7 @@ export function ReaderScreen({
       {/* Narrow / portrait: the panel becomes a bottom sheet, held to the
           bottom of the screen — the page is as long as the book, and the end
           of it is not where the cards belong. */}
-      {!sideBySide && (
+      {!sideBySide && !pair && (
         <div ref={bottomBarRef} className="sticky bottom-0 z-30 flex flex-col">
           <button
             onClick={() => setSheetOpen((open) => !open)}
@@ -1057,7 +1087,7 @@ export function ReaderScreen({
         // The rail in Reading mode too, Study's whole list, marks included,
         // since a long press selects there (step P5; the owner's Q6 and Q7).
         // Only the margin stays inert in Reading mode.
-        selection={selection}
+        selection={pair ? { ...selection, active: false } : selection}
         translator={translator}
         dictionary={dictionary}
         biographyAvailable={biographyAvailable}

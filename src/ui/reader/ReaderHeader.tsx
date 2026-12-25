@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { useApp } from '../../app/AppContext';
+import type { SharedPair } from '../../app/sharedPair';
 import { toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import type { Block, Book } from '../../types';
@@ -26,6 +27,8 @@ import { backToMatn } from './returnPlace';
 export function ReaderHeader({
   headerRef,
   readOnly,
+  pair,
+  switchBook,
   openedFromMatn,
   book,
   activeTocTitle,
@@ -51,6 +54,10 @@ export function ReaderHeader({
 }: {
   headerRef: ReturnType<typeof useHeaderHeight>['headerRef'];
   readOnly: boolean;
+  /** A shared matn and sharḥ: this is one of its two books. */
+  pair: SharedPair | null;
+  /** To the other of the two. */
+  switchBook: (bookId: string) => void;
   /** This sharḥ was opened from a note under its matn (returnPlace.ts). */
   openedFromMatn: boolean;
   book: Book;
@@ -101,9 +108,22 @@ export function ReaderHeader({
           Back to matn
         </Button>
       )}
+      {pair && !openedFromMatn && (
+        <BookSwitch
+          label="Matn or Sharh"
+          options={[[pair.matnId, 'Matn'], [pair.sharhId, 'Sharh']]}
+          chosen={book.id}
+          onChoose={switchBook}
+        />
+      )}
 
-      <div className="min-w-0 flex-1">
-        <p className="arabic truncate text-sm font-semibold" dir="rtl">
+      {/* Beside the switch a phone has no width left for the title, so there it
+          is a line of its own under the buttons. */}
+      <div
+        className={pair ? 'order-last flex min-w-0 basis-full items-baseline gap-3 min-[480px]:order-none min-[480px]:block min-[480px]:flex-1' : 'min-w-0 flex-1'}
+        dir={pair ? 'rtl' : undefined}
+      >
+        <p className={`arabic truncate text-sm font-semibold${pair ? ' shrink-0 max-w-[60%] min-[480px]:max-w-none' : ''}`} dir="rtl">
           {book.title}
         </p>
         {activeTocTitle && (
@@ -155,7 +175,7 @@ export function ReaderHeader({
       {/* While Search has the panel's place (beside the text), the cards
           are not on screen whatever the setting says, so the button offers
           them: Show cards closes Search and opens the panel. */}
-      {sideBySide && (
+      {sideBySide && !pair && (
         <Button
           onClick={() => {
             if (showSearch) {
@@ -171,6 +191,37 @@ export function ReaderHeader({
         </Button>
       )}
     </header>
+  );
+}
+
+/** The two books of a shared pair, side by side as Study and Reading are. */
+function BookSwitch({
+  label,
+  options,
+  chosen,
+  onChoose,
+}: {
+  label: string;
+  options: [string, string][];
+  chosen: string;
+  onChoose: (id: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex shrink-0 overflow-hidden rounded-md border border-rule text-sm">
+      {options.map(([id, text], index) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => id !== chosen && onChoose(id)}
+          aria-pressed={id === chosen}
+          className={`px-3 py-1.5 ${index > 0 ? 'border-l border-rule' : ''} ${
+            id === chosen ? 'bg-accent text-on-solid' : 'bg-surface text-muted hover:bg-parchment'
+          }`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
   );
 }
 

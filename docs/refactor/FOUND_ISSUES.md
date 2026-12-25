@@ -8437,3 +8437,12 @@ came 0.9 to 1.4 s after it, so on a busy computer the check now and then found
 none, or found a late one written over the next place it had seeded (252 of 253,
 on `main` too). It now waits, up to 10 s, for the saved place to be the right one,
 so it does not catch this entry's passing wrong save.
+
+## 264. In a shared chapter, the verse sheet can ask a model on the visitor's own key (2026-12-25, by reading)
+
+`QuranSheet` offers its Compiled tab wherever Settings → Quran resources turns it
+on, a shared chapter included, and `CompileTab` then uses the visitor's own key and
+keeps the result in their own app. Off by default, and it takes a press on Compile.
+The comment above the sheet's footer ("Only this footer spends a key") is untrue for
+the same reason. A shared matn and sharḥ does not offer the tab. To close it here
+too, ask `readOnly` where that line now asks `useSharedPair`.
