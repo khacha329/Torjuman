@@ -120,14 +120,14 @@ export function ReaderHeader({
       {/* Beside the switch a phone has no width left for the title, so there it
           is a line of its own under the buttons. */}
       <div
-        className={pair ? 'order-last flex min-w-0 basis-full items-baseline gap-3 sm:order-none sm:block sm:flex-1' : 'min-w-0 flex-1'}
+        className={pair ? 'order-last flex min-w-0 basis-full items-baseline gap-3 min-[480px]:order-none min-[480px]:block min-[480px]:flex-1' : 'min-w-0 flex-1'}
         dir={pair ? 'rtl' : undefined}
       >
-        <p className={`arabic truncate text-sm font-semibold ${pair ? 'shrink-0 max-w-[60%] sm:max-w-none' : ''}`} dir="rtl">
+        <p className={`arabic truncate text-sm font-semibold${pair ? ' shrink-0 max-w-[60%] min-[480px]:max-w-none' : ''}`} dir="rtl">
           {book.title}
         </p>
         {activeTocTitle && (
-          <p className="arabic min-w-0 truncate text-[11px] text-muted" dir="rtl">
+          <p className="arabic truncate text-[11px] text-muted" dir="rtl">
             {activeTocTitle}
           </p>
         )}

@@ -194,6 +194,7 @@ async function student(browser, base, { name, viewport, colorScheme }) {
   ], [0, 0, 0]);
   is('  nothing is wider than the screen', await fits(), true);
   is('  the title can be read', await page.locator('header p').first().evaluate((element) => element.scrollWidth <= element.clientWidth), true);
+  is('  on a line of its own only on a phone', await page.evaluate(() => document.querySelector('header').offsetHeight) > 80, name === 'phone');
   await shot('1-matn');
 
   // A tap, on the sealed key.
