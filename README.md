@@ -1417,6 +1417,17 @@ heading that repeat its words, which a turath book prints (`headingIds`,
 `retrieval/matnMatches.ts`). Checked by `npm run verify:sharh`, and the rebuild
 and the counts by `npm run verify`.
 
+**In Reading mode a paragraph shows its notes, and Back returns to it.** (PR 6.)
+Under the translation of an open paragraph stands what the sharḥ has on it
+(`ui/reader/useMatnSharh.ts`, `retrieval/matnNotes.ts`), with no key, network or
+finished translation needed: a paragraph with no Gemini key still opens for it.
+A note opens the sharḥ through the block link of PR 1, which leaves the sharḥ's
+saved place alone until the reader scrolls. The paragraph to come back to is
+kept in the matn's own history entry (`returnPlace.ts`): a variable would also
+catch the matn opened from the Library, and an address would send every reload
+there. Back spends nothing: it shows the stored translation, or awaits a request
+still out (`requestsOut`, `useQuickTranslations.ts`), never sending a second.
+
 **The biography sheet and the sharḥ card draw their Arabic as the reader
 does.** Since step 5 the sheet's header, its candidate names and the
 entry's blocks, and the sharḥ card's matn and passages, are set in the

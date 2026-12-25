@@ -11293,6 +11293,70 @@ console.log('\n=== The matches made again, and what the Sharh page says of them 
   ), [['شرح ثلاثة الأصول', 'القواعد الأربع'], ['شرح رياض الصالحين', 'كتاب في الشرح']]);
 }
 
+console.log('\n=== What the reader shows of a sharḥ under a paragraph (docs/plans/matn-sharh.md, PR 6) ===');
+{
+  const { notePreviews, notesByParagraph, printedWords } = await import('../src/retrieval/matnNotes');
+  const { wordsOf } = await import('../src/retrieval/matnAlign');
+  type Link = Parameters<typeof notesByParagraph>[0];
+  type Matn = Parameters<typeof notesByParagraph>[1];
+  type Result = Extract<Link['result'], { kind: 'matched' }>;
+  type Note = Result['notes'][number];
+  // Invented, about a workshop, as above.
+  const SAWS = 'وعلق المناشير، القديمة (٣) قُرْبَ النافذة ﷺ الشرقية بعيدا';
+  check('words by their place, as printed: vowels and marks kept, digits and a sign written out counted right', [
+    printedWords(SAWS, 0, 1), printedWords(SAWS, 3, 4), printedWords(SAWS, wordsOf(SAWS).length - 2, wordsOf(SAWS).length - 1),
+  ], ['وعلق المناشير،', 'قُرْبَ النافذة', 'الشرقية بعيدا']);
+
+  const matn = ['#أعمال الورشة', 'اقطع الخشب شتاء ثم اتركه يجف', SAWS, 'ورتب المسامير حسب الطول', 'واغسل الفرش كل مساء', 'ثم أغلق الباب'].map((line, row) => ({
+    id: `m${row}`, type: line.startsWith('#') ? 'chapter_title' : 'body', text: line.replace(/^#/, ''),
+  })) as unknown as Matn;
+  const placedNote = (blockId: string, row: number, word: number, certainty: Note['certainty'] = 'confident'): Note =>
+    ({ blockId, certainty, by: 'matn', place: { blockId: `m${row}`, word }, range: null });
+  const between: Note = { blockId: 'c', certainty: 'unsure', by: 'between', place: null, range: { from: { blockId: 'm1', word: 5 }, to: { blockId: 'm3', word: 3 } } };
+  const result: Result = {
+    kind: 'matched',
+    notes: [placedNote('a', 1, 2), placedNote('b', 1, 5), between, placedNote('d', 5, 2, 'unsure')],
+    paragraphs: [['m0', 'absent'], ['m1', 'noted'], ['m2', 'unsure'], ['m3', 'unsure'], ['m4', 'printed'], ['m5', 'unsure']].map(
+      ([blockId, status]) => ({ blockId, status }) as Result['paragraphs'][number]),
+  };
+  const shown = (link: Link) => Object.fromEntries(notesByParagraph(link, matn));
+  const all = shown({ result, choices: [] });
+  check('each note quotes the matn since the one before it', all.m1, { kind: 'notes', notes: [
+    { blockId: 'a', unsure: false, words: 'اقطع الخشب شتاء' }, { blockId: 'b', unsure: false, words: 'ثم اتركه يجف' },
+  ] });
+  check('a note with only a range: under each paragraph it may be about, unsure, with no words', [all.m2, all.m3], [
+    { kind: 'notes', notes: [{ blockId: 'c', unsure: true, words: null }] }, { kind: 'notes', notes: [{ blockId: 'c', unsure: true, words: null }] },
+  ]);
+  check('printed without a note: the next one; a heading: nothing', [all.m4, 'm0' in all], [{ kind: 'next', blockId: 'd' }, false]);
+  const choice = (answer: Link['choices'][number]['answer'], stands = true): Link['choices'] =>
+    [{ noteBlockId: 'c', answer, matnHash: '', noteHash: '', stands, chosenAt: 1 }];
+  const chosen = shown({ result, choices: choice({ kind: 'place', place: { blockId: 'm3', word: 1 } }) });
+  check('the owner’s place: sure, and there only', [chosen.m2, chosen.m3], [
+    { kind: 'next', blockId: 'c' }, { kind: 'notes', notes: [{ blockId: 'c', unsure: false, words: 'ورتب المسامير' }] },
+  ]);
+  check('  lapsed: unsure again', shown({ result, choices: choice({ kind: 'place', place: { blockId: 'm3', word: 1 } }, false) }), all);
+  check('  «none of these»: about no paragraph', shown({ result, choices: choice({ kind: 'none', offered: [] }) }).m2, { kind: 'next', blockId: 'd' });
+  const absent = { ...result, notes: [], paragraphs: result.paragraphs.map((entry) => ({ ...entry, status: 'absent' as const })) };
+  check('not in the sharḥ: said; nothing matched: nothing', [shown({ result: absent, choices: [] }).m5, shown({ result: { kind: 'unsupported-layout' }, choices: [] })], [{ kind: 'absent' }, {}]);
+
+  const LINE = 'ـــــــــــــ';
+  const sheets = [
+    ['متن (١) الصفحة', LINE, '(١) أول الكلام.', '.......', 'ثم بقيته.', 'ثم بقيته.'],
+    ['متن آخر', LINE, 'وتمامه هنا.'],
+    ['متن ثالث (١)', LINE, '(١) كلام قصير.'],
+    ['متن رابع (١) بلا خط', '(١) كلام أخير.'],
+  ];
+  const sharh = {
+    pages: sheets.map((_, page) => ({ id: `s${page}`, volume: 1, printPage: page + 1 })),
+    blocks: sheets.flatMap((lines, page) => lines.map((text, row) => ({ id: `s${page}.${row}`, pageId: `s${page}`, type: 'body' as const, text }))),
+  };
+  const preview = notePreviews(sharh, ['s0.2', 's2.2', 's3.1']);
+  check('a preview runs over the page, without the matn printed there, dots or a repeated line', preview('s0.2'), { text: '(١) أول الكلام. ثم بقيته. وتمامه هنا.', pages: 2 });
+  check('  the matn at the top of the next page is not this note’s, dividing line or none', [preview('s2.2'), preview('s3.1'), preview('s9.9')], [
+    { text: '(١) كلام قصير.', pages: 1 }, { text: '(١) كلام أخير.', pages: 1 }, null,
+  ]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

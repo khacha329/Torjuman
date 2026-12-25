@@ -162,6 +162,15 @@ before the reader shows any. "Not found" lists the paragraphs that are `absent`;
 printed with no note of their own, and those only unsure notes may be about, are counted
 and not listed. A sharḥ that cannot be matched is not linked, and says why.
 
+PR 6 as built: the matches are checked once each time the matn is opened in Reading mode,
+and an open paragraph says so meanwhile. The way back is kept in the history entry's own
+state (`returnPlace.ts`), so only Back uses it, once. Back asks for no translation: it shows
+what is stored, or awaits the request still out. An unsure note with only a range stands
+under every paragraph of it. "At the printed matn words if the note cannot be placed" has no
+case: every note the matcher returns has its own block. The visit opens in the sharḥ's own
+saved mode until PR 8. The scroll risk below: in desktop Chromium, Back between two entries
+of one open book lands right, because the address names the block and the reader jumps to it.
+
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates
 STATUS, and ARCHITECTURE where a flow changes.

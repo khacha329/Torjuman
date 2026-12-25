@@ -22,6 +22,7 @@ import { TYPE_CHROME, settleOn as settleOnBlock, textHeightFor } from './blockLa
 import { BlockRow } from './BlockRow';
 import { useKeepPlace } from './useKeepPlace';
 import type { InlineQuick } from './useQuickTranslations';
+import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 
 // Virtualized reading surface.
 //
@@ -108,6 +109,10 @@ interface BlockListProps {
   onParagraphTap?: (block: Block, element: HTMLElement) => void;
   /** Reading mode: the open paragraphs' quick translations, by block id. */
   quickByBlock?: ReadonlyMap<string, InlineQuick>;
+  /** Reading mode: what the linked sharḥ has on each open paragraph, by block id. */
+  sharhByBlock?: ReadonlyMap<string, SharhLine>;
+  /** Held stable by its hook: every row takes it. */
+  sharhActions?: MatnSharhActions;
   /** Retry a failed quick translation. */
   onQuickRetry?: (row: InlineQuick['row']) => void;
   /** Block to flash, e.g. after tapping a card or a search result. */
@@ -198,6 +203,8 @@ export function BlockList({
   onMarginHold,
   onParagraphTap,
   quickByBlock,
+  sharhByBlock,
+  sharhActions,
   onQuickRetry,
   flashBlockId,
   match,
@@ -642,6 +649,8 @@ export function BlockList({
                 quick={quickByBlock?.get(block.id)}
                 onQuickRetry={stableQuickRetry}
                 onQuickEntity={stableEntityOpen}
+                sharh={sharhByBlock?.get(block.id)}
+                sharhActions={sharhActions}
               />
             );
           })}
