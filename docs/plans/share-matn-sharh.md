@@ -1,7 +1,7 @@
 # Share a matn and its sharḥ with students
 
 Status: approved by the owner on 2026-12-25 ("lets start"): the key rule's text and
-the order of the six PRs. One PR at a time. PR 1 is on `claude/share-key`.
+the order of the six PRs. One PR at a time.
 Base commit: 493af95 (main after PR #110)
 
 One link opens two linked books. A student reads the matn, taps a paragraph for
