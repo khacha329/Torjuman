@@ -8571,6 +8571,19 @@ console.log('\nReading mode: the mode, kept per book (docs/plans/lecture-mode.md
   try { writeReadingMode(refusing, 'shamela-1', 'reading'); } catch { threw = true; }
   check('  storage that refuses reads as Study and a write does not throw', [readReadingMode(refusing, 'shamela-1'), threw], ['study', false]);
 
+  const { readTapShows, writeTapShows } = await import('../src/ui/reader/tapShows');
+  const { TAP_SHOWS_PREFIX, PER_BOOK_PREFIXES } = await import('../src/lib/localKeys');
+  const tapKey = `${TAP_SHOWS_PREFIX}shamela-1`;
+  check('what a tap shows: both, where nothing is saved', readTapShows(store, 'shamela-1'), 'both');
+  writeTapShows(store, 'shamela-1', 'sharh');
+  check('  the sharḥ alone is kept, for that book only', [rows.get(tapKey), readTapShows(store, 'shamela-1'), readTapShows(store, 'shamela-2')], ['sharh', 'sharh', 'both']);
+  writeTapShows(store, 'shamela-1', 'both');
+  check('  both again leaves no entry behind', rows.has(tapKey), false);
+  rows.set(tapKey, 'something else');
+  check('  a value it does not know is both', readTapShows(store, 'shamela-1'), 'both');
+  check('  storage that refuses is both', readTapShows(refusing, 'shamela-1'), 'both');
+  check('  and a whole-tablet restore clears it with the other per-book entries', PER_BOOK_PREFIXES.includes(TAP_SHOWS_PREFIX), true);
+
   const { wordAt } = await import('../src/ui/reader/selection');
   const text = 'قالَ الشيخُ: «العلمُ نورٌ»، والجهلُ ظلامٌ.';
   check('double-tap in Reading mode: the word around an offset, harakāt kept', wordAt(text, 7)?.word, 'الشيخُ');

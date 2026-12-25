@@ -46,6 +46,7 @@ import type { SelectionAnchor } from './selection';
 import { useReadingMode, type ReadingMode } from './readingMode';
 import { useQuickTranslations } from './useQuickTranslations';
 import { useMatnSharh } from './useMatnSharh';
+import { useTapShows, type TapShows } from './tapShows';
 import { useOpenedFromMatn, useReturnPlace } from './returnPlace';
 import { useSingleTap } from './readingTap';
 import { useDebounced } from './useAnimatedList';
@@ -233,6 +234,18 @@ export function ReaderScreen({
   const batch = useBatchTranslate(translator.translate);
   // Reading mode: what the linked sharḥ has on each paragraph.
   const matnSharh = useMatnSharh({ book, blocks, wanted: inReadingMode && !readOnly, returned: returned.blockId });
+  // What a tap shows, in a matn with a sharḥ (tapShows.ts). The stored choice
+  // holds until the link has been looked for, so that a tap in that moment asks
+  // for no translation the reader chose not to have.
+  const [storedTapShows, storeTapShows] = useTapShows(bookId);
+  const tapShows = matnSharh.unlinked ? 'both' : storedTapShows;
+  const showsWithout = useCallback(
+    (block: Block) => {
+      if (tapShows === 'translation') return false;
+      return matnSharh.shows(block) || (tapShows === 'sharh' && !matnSharh.linked);
+    },
+    [matnSharh.linked, matnSharh.shows, tapShows],
+  );
   // Reading mode's quick translations, counted in the translator's session
   // totals (docs/plans/lecture-mode.md).
   const quick = useQuickTranslations({
@@ -242,10 +255,14 @@ export function ReaderScreen({
     entitiesLoaded,
     inReadingMode,
     countRequest: translator.countRequest,
-    showsWithout: matnSharh.shows,
+    translates: tapShows !== 'sharh',
+    showsWithout,
     reopened: returned.blockId,
   });
-  const sharhLines = useMemo(() => matnSharh.linesFor(quick.open), [matnSharh.linesFor, quick.open]);
+  const sharhLines = useMemo(
+    () => (tapShows === 'translation' ? undefined : matnSharh.linesFor(quick.open)),
+    [matnSharh.linesFor, quick.open, tapShows],
+  );
   const singleTap = useSingleTap();
 
   /**
@@ -475,6 +492,16 @@ export function ReaderScreen({
       storeReadingMode(mode);
     },
     [quick.stopAhead, resetSelection, singleTap, storeReadingMode],
+  );
+
+  const setTapShows = useCallback(
+    (shows: TapShows) => {
+      // As at a change of mode: a tap still waiting belongs to the choice being left.
+      singleTap.cancel();
+      if (shows === 'sharh') quick.stopAhead();
+      storeTapShows(shows);
+    },
+    [quick.stopAhead, singleTap, storeTapShows],
   );
 
   const runTranslate = useCallback(
@@ -756,6 +783,8 @@ export function ReaderScreen({
         updateSettings={updateSettings}
         settings={settings}
         readingMode={readingMode}
+        tapShows={matnSharh.linked ? tapShows : undefined}
+        setTapShows={setTapShows}
         setReadingMode={setReadingMode}
       />
 
@@ -880,7 +909,7 @@ export function ReaderScreen({
               onParagraphTap={
                 inReadingMode ? (block) => singleTap.tap(`block:${block.id}`, () => quick.toggle(block)) : undefined
               }
-              quickByBlock={inReadingMode ? quick.inline : undefined}
+              quickByBlock={inReadingMode && tapShows !== 'sharh' ? quick.inline : undefined}
               sharhByBlock={inReadingMode ? sharhLines : undefined}
               sharhActions={matnSharh.actions}
               onQuickRetry={(row) => void quick.retry(row)}

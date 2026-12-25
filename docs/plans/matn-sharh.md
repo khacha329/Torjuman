@@ -139,6 +139,7 @@ in the sharh to its matn; any change to `findSharh`'s cards.
 | 6 | Reading mode: the closed line, the list, previews, opening a note, Back | the feature itself | reader, selection, translate |
 | 6b | "Back to matn" in the sharh, moved forward from PR 8 (the owner, 2026-12-25) | usable | reader, markup |
 | 7 | "Not sure" choices, "None of these", changing a choice | usable | storage, reader |
+| 7b | What a tap shows: Both, Translation or Sharh, chosen in Reading mode (the owner, 2026-12-25) | usable | sharh, reader, selection, translate, `verify` |
 | 8 | In the sharh: next / previous note, Reading mode for the visit | usable | reader, selection |
 
 PR 1 as built: a block the book lacks opens the saved position; once the reader's own
@@ -191,6 +192,11 @@ Measured on both pairs, for the 39 unsure notes: the right paragraph is offered 
 39, the exact place for 30, and one within six words of it for 34. For the 12 with only
 a range, the exact place for 6. The rule was written and measured on the same books.
 An answer taken back is stored as `open`: an app older than this cannot read that row.
+
+PR 7b as built: the choice opens from Reading, tapped again, because the header has no
+room for a button in portrait. It is there only in a matn with a sharh. Sharh alone sends
+nothing to Gemini, and a heading, which has no notes, says so and does not open. The
+students' page can use the same choice (`tapShows.ts` holds no key and no store).
 
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates

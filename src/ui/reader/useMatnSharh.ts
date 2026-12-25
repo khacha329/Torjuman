@@ -65,6 +65,8 @@ export function useMatnSharh({
 }) {
   const { storage } = useApp();
   const [state, setState] = useState<State | null>(null);
+  // Looked for, and there is none; `state` is null both then and before.
+  const [unlinked, setUnlinked] = useState(false);
   const settled = state !== null && state.kind !== 'checking';
 
   useEffect(() => {
@@ -95,7 +97,9 @@ export function useMatnSharh({
     };
     load().then(
       (next) => {
-        if (!abort.signal.aborted) setState(next);
+        if (abort.signal.aborted) return;
+        setState(next);
+        setUnlinked(next === null);
       },
       (cause: unknown) => {
         if (abort.signal.aborted) return;
@@ -157,5 +161,5 @@ export function useMatnSharh({
     };
   }, [state, returned, storage, blocks]);
 
-  return { shows, linesFor, actions };
+  return { shows, linesFor, actions, linked, unlinked };
 }
