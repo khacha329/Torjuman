@@ -40,11 +40,20 @@ const SUNNAH_KEY = 'shamela-reader.sunnah-api-key';
 // travels in links, this is a credential.
 const SHARE_PUBLISH_TOKEN_KEY = 'shamela-reader.share-publish-token';
 
+// The dedicated "Gemini key for shared chapters" (docs/plans/share-updates.md
+// Q32, docs/plans/share-matn-sharh.md). It is the one key that may leave this
+// device by design, sealed inside a share's encrypted file, so it is never the
+// owner's own Gemini key and nothing on this device translates with it:
+// `getProviderKey` and `hasAnyProviderKey` do not know it. Listed below for the
+// same reason as the token above.
+const SHARE_READER_KEY = 'shamela-reader.share-reader-gemini-key';
+
 /** Every localStorage entry that holds a key, for the device transfer to recognise. */
 export const API_KEY_STORAGE_KEYS: readonly string[] = [
   ...Object.values(PROVIDER_KEYS),
   SUNNAH_KEY,
   SHARE_PUBLISH_TOKEN_KEY,
+  SHARE_READER_KEY,
 ];
 
 function read(key: string): string {
@@ -106,6 +115,9 @@ export const secrets = {
   /** The proxy publishing token, or '' when none is saved. */
   getPublishToken: () => read(SHARE_PUBLISH_TOKEN_KEY),
   setPublishToken: (value: string) => write(SHARE_PUBLISH_TOKEN_KEY, value),
+  /** The Gemini key sealed into a share for its readers, or '' when none is saved. */
+  getShareReaderKey: () => read(SHARE_READER_KEY),
+  setShareReaderKey: (value: string) => write(SHARE_READER_KEY, value),
   /** Call `onChange` after any key is saved or cleared; returns the unsubscribe. */
   subscribe: (onChange: () => void): (() => void) => {
     listeners.add(onChange);

@@ -73,9 +73,11 @@ export const FAKE_KEYS = {
   // key under the Never rule, so held to the same three assertions. Missing
   // from API_KEY_STORAGE_KEYS, it would be in the file written without keys.
   'shamela-reader.share-publish-token': 'publish-d-check-not-a-real-token',
+  // The Gemini key for shared chapters (docs/plans/share-matn-sharh.md, PR 1).
+  'shamela-reader.share-reader-gemini-key': 'AIza-d-check-not-a-real-reader-key',
 } as const;
 
-/** The sending tablet's localStorage: the four keys, one app entry, one foreign. */
+/** The sending tablet's localStorage: the five keys, one app entry, one foreign. */
 const SOURCE_LOCAL: [string, string][] = [
   ...Object.entries(FAKE_KEYS),
   ['shamela-reader.onboarded', '1'],

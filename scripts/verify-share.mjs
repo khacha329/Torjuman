@@ -1522,12 +1522,15 @@ async function tokenNowhere(page, consoleLines, where) {
   // once, and only on a #/settings page. The token anywhere else, a second
   // time, or in any other field (another password field included) fails.
   const dom = await page.evaluate((tokens) => {
-    // The one password field in the "Publishing chapters" section, folded
-    // or not (folded is hidden, not unmounted).
+    // The token's password field in the "Publishing chapters" section, folded
+    // or not (folded is hidden, not unmounted). The section's other one, the
+    // Gemini key for shared chapters, is told apart by its label and may not
+    // hold the token.
     const tokenField = (root) => {
       if (!location.hash.startsWith('#/settings')) return null;
       const heading = [...root.querySelectorAll('h2')].find((h2) => h2.textContent === 'Publishing chapters');
-      const fields = heading?.closest('section')?.querySelectorAll('input[type="password"]') ?? [];
+      const fields = heading?.closest('section')
+        ?.querySelectorAll('input[type="password"]:not([aria-label="Gemini key for shared chapters"])') ?? [];
       return fields.length === 1 ? fields[0] : null;
     };
     const clone = document.documentElement.cloneNode(true);

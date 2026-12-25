@@ -1,6 +1,7 @@
 # Share a matn and its sharḥ with students
 
-Status: waiting for the owner's approval. No code before it.
+Status: approved by the owner on 2026-12-25 ("lets start"): the key rule's text and
+the order of the six PRs. One PR at a time. PR 1 is on `claude/share-key`.
 Base commit: 493af95 (main after PR #110)
 
 One link opens two linked books. A student reads the matn, taps a paragraph for
@@ -137,10 +138,10 @@ may not have a tablet. The owner checks 4 and 5 on the tablet with a real link.
 Reading offline; several sharḥs; one link for each student; cards, marks and notes;
 seeing who reads; the key box for ordinary chapters; bulk translation.
 
-## For approval
+## Approved (2026-12-25)
 
 1. **The rules' text.** CLAUDE.md allows the key in "a shared chapter". Add: "or a
    shared matn and sharḥ (`docs/plans/share-matn-sharh.md`), published only through
    the proxy". `share/bundle.ts` and RESOURCES get the matching sentences.
-   Recommended: yes.
-2. **The order above, all six PRs**, one at a time. Recommended: yes.
+   Yes. CLAUDE.md in PR 1; the other two with the code they describe (PRs 2 and 6).
+2. **The order above, all six PRs**, one at a time. Yes.

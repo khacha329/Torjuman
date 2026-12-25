@@ -80,7 +80,9 @@ For a feature request planned cheaply, use `brief`.
   sealed with "Let readers translate with my Gemini key" ticked carries
   that Gemini key inside its encrypted bundle, and nowhere else. The key is
   the one saved as "Gemini key for shared chapters", which is in
-  `API_KEY_STORAGE_KEYS`, not the owner's own Gemini key. Never in clear:
+  `API_KEY_STORAGE_KEYS`, not the owner's own Gemini key. The same holds for
+  a shared matn and sharḥ (`docs/plans/share-matn-sharh.md`, the owner's
+  decision of 2026-12-25), published only through the proxy. Never in clear:
   not in the repository, the link or any URL, `shareRecords` (which holds
   only `readerKey: true`), a log, an error message or `share:add`'s output.
   The visitor's app keeps it in memory for the share view only and never

@@ -45,6 +45,13 @@ export interface CloudTranslationInput {
   useProviderId: CloudProviderId;
   useModel: string;
   apiKey: string;
+  /**
+   * The saved key of any other provider this translation may turn to: the
+   * fallback chain's and the excerpts'. Passed in, not read here, so that a
+   * student reading a shared book translates on the key sealed in the share and
+   * never on one of their own (docs/plans/share-matn-sharh.md).
+   */
+  providerKeyFor: (id: CloudProviderId) => string;
   crossProvider: boolean;
   quran: { translationId: number; translationName: string };
   http: HttpClient;
@@ -96,6 +103,7 @@ export async function translateOnCloud({
   useProviderId,
   useModel,
   apiKey,
+  providerKeyFor,
   crossProvider,
   quran,
   http,
@@ -124,7 +132,7 @@ export async function translateOnCloud({
       known,
     }),
     providerId: useProviderId,
-    keyFor: (id) => (id === useProviderId ? apiKey : secrets.getProviderKey(id)),
+    keyFor: (id) => (id === useProviderId ? apiKey : providerKeyFor(id)),
     crossProvider,
     onChunk,
     onRequest,
@@ -197,7 +205,7 @@ export async function translateOnCloud({
     excerpts = await withHadithExcerpts(
       segments,
       excerptProviderFor(
-        { anthropic: secrets.getProviderKey('anthropic'), gemini: secrets.getProviderKey('gemini') },
+        { anthropic: providerKeyFor('anthropic'), gemini: providerKeyFor('gemini') },
         { providerId: outcome.providerId, model: outcome.model },
       ),
       replacesSegments,

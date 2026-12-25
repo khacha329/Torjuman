@@ -15,7 +15,8 @@ import { Section } from './Section';
 // `ProviderKeyField` and `SunnahKeyField` are this section's own parts,
 // moved verbatim from SettingsScreen.tsx in restructure Phase 5 step 5d4
 // (docs/refactor/plans/phase5-big-ui-files.md); `PublishTokenField` was added
-// by the shared-chapters plan's step 12 (docs/plans/share-updates.md, P3-D2).
+// by the shared-chapters plan's step 12 (docs/plans/share-updates.md, P3-D2),
+// and `ShareReaderKeyField` by docs/plans/share-matn-sharh.md, PR 1.
 
 export function KeysSection() {
   return (
@@ -42,9 +43,10 @@ export function KeysSection() {
 }
 
 /**
- * Settings → Publishing chapters: the publishing token, alone. Only a build
- * with a proxy can publish through one; elsewhere the section would hold a
- * token nothing reads, so it is not there. SettingsScreen wraps it folded.
+ * Settings → Publishing chapters: the publishing token, and the Gemini key a
+ * share may carry for its readers. Only a build with a proxy can publish
+ * through one; elsewhere the section would hold two values nothing reads, so it
+ * is not there. SettingsScreen wraps it folded.
  */
 export function PublishingSection() {
   if (!PROXY_URL) return null;
@@ -53,7 +55,10 @@ export function PublishingSection() {
       title="Publishing chapters"
       description="Only for publishing shared chapters from this tablet through the proxy. Reading a shared chapter needs nothing here."
     >
-      <PublishTokenField />
+      <div className="space-y-5">
+        <PublishTokenField />
+        <ShareReaderKeyField />
+      </div>
     </Section>
   );
 }
@@ -312,6 +317,55 @@ function PublishTokenField() {
           Save
         </Button>
         <Button onClick={generate}>Generate</Button>
+        {saved && <span className="text-xs text-muted">Saved.</span>}
+      </div>
+    </div>
+  );
+}
+
+// The dedicated Gemini key sealed into a share so that its readers can
+// translate (docs/plans/share-updates.md, Q32). Kept apart from the Gemini key
+// above because anyone with the link can read it: this app never translates
+// with it, and it can be limited or replaced at Google without touching the
+// owner's own.
+function ShareReaderKeyField() {
+  const [value, setValue] = useState(() => secrets.getShareReaderKey());
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <div className="rounded-md border border-rule p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="text-sm font-medium">Gemini key for shared chapters</span>
+        <span className="text-[10px] text-muted">optional</span>
+      </div>
+      <input
+        className={inputClass}
+        dir="ltr"
+        type="password"
+        autoComplete="off"
+        aria-label="Gemini key for shared chapters"
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setSaved(false);
+        }}
+      />
+      <p className="mt-1 text-xs text-muted">
+        For letting readers of a share translate. Anyone with such a link can find this key, so do
+        not use your own: make a separate one, in a Google project of its own, with a low limit set
+        at Google. This app never translates with it. It is never in a backup, and a whole-tablet
+        transfer carries it only when you tick "Include my API keys".
+      </p>
+      <div className="mt-2 flex items-center gap-2">
+        <Button
+          onClick={() => {
+            secrets.setShareReaderKey(value);
+            setSaved(true);
+            setTimeout(() => setSaved(false), 1800);
+          }}
+        >
+          Save
+        </Button>
         {saved && <span className="text-xs text-muted">Saved.</span>}
       </div>
     </div>

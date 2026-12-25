@@ -15651,7 +15651,8 @@
           "shamela-reader.anthropic-api-key",
           "shamela-reader.gemini-api-key",
           "shamela-reader.sunnah-api-key",
-          "shamela-reader.share-publish-token"
+          "shamela-reader.share-publish-token",
+          "shamela-reader.share-reader-gemini-key"
         ],
         "initially": {
           "storage": {},
@@ -15746,6 +15747,34 @@
           "hasAnyProviderKey": false
         },
         "publishTokenCleared": {
+          "storage": {
+            "shamela-reader.sunnah-api-key": "q-secrets-sunnah"
+          },
+          "get": ""
+        },
+        "shareReaderKey": {
+          "storage": {
+            "shamela-reader.share-reader-gemini-key": "q-secrets-share-reader-key",
+            "shamela-reader.sunnah-api-key": "q-secrets-sunnah"
+          },
+          "get": "q-secrets-share-reader-key",
+          "reads": {
+            "anthropic": {
+              "get": "",
+              "has": false
+            },
+            "gemini": {
+              "get": "",
+              "has": false
+            },
+            "offline": {
+              "get": "",
+              "has": false
+            }
+          },
+          "hasAnyProviderKey": false
+        },
+        "shareReaderKeyCleared": {
           "storage": {
             "shamela-reader.sunnah-api-key": "q-secrets-sunnah"
           },

@@ -384,6 +384,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
           useProviderId: QUICK_TRANSLATION_PROVIDER,
           useModel: QUICK_TRANSLATION_MODEL,
           apiKey,
+          providerKeyFor: secrets.getProviderKey,
           crossProvider: settings.crossProviderFallback,
           quran: {
             translationId: settings.quranTranslationId,
