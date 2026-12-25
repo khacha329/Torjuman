@@ -187,7 +187,13 @@ async function run(browser, base, name, viewport, theme) {
     await page.locator(`[data-book-card="${TESTED}"]`).waitFor();
     await page.goto(`${base}#/read/${BOOK}`);
     await block(1).waitFor();
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    // Asked for by name: `fonts.ready` alone can resolve before the reader's
+    // font is requested, and the lines then break as another font's.
+    await page.evaluate(async (text) => {
+      const { fontFamily } = getComputedStyle(document.querySelector('p[data-block-id]'));
+      await Promise.all(['400', '700'].map((weight) => document.fonts.load(`${weight} 20px ${fontFamily}`, text)));
+      await document.fonts.ready;
+    }, PARAGRAPHS[1][1]);
     await page.waitForTimeout(500);
   };
 

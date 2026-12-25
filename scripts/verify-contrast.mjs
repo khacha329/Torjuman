@@ -346,14 +346,18 @@ const PAIRS = [
   ['53', 'Madhhab marker, Shāfiʿī (mark)', ['madhhab-shafii'], ['parchment'], MARK],
   // The schools' names in light are coloured words; in dark they are ink with
   // an underline in the marker's colour (index.css, "Madhhab names"), which
-  // rows 50 to 53 measure on the page. Both also on the skip highlight, and
-  // the words on a matn block. A row is measured only in the theme that draws
+  // rows 50 to 53 measure on the page. Both also on the skip highlight, the
+  // words on a matn block and in a ḥadīth, the underlines on a search hit.
+  // There Ḥanbalī's falls short of a mark's 3 and is reported, not held: the
+  // hit is passing, and its word is ink. A row is measured only in the theme that draws
   // it, its last entry: light has no underline, dark no coloured word.
   ...[['Mālikī', 'maliki', 'maliki-word'], ['Ḥanafī', 'hanafi', 'hanafi-word'], ['Ḥanbalī', 'hanbali', 'hanbali'], ['Shāfiʿī', 'shafii', 'shafii']].flatMap(([name, line, word], n) => [
     [`n${n + 1}`, `${name} name on the page`, [`madhhab-${word}`], ['parchment'], TEXT, 'light'],
     [`n${n + 1}s`, `${name} name on the skip highlight`, [`madhhab-${word}`], ['--tint-skip', 'parchment'], TEXT, 'light'],
     [`n${n + 1}m`, `${name} name in a matn block`, [`madhhab-${word}`], ['matn'], TEXT, 'light'],
+    [`n${n + 1}h`, `${name} name on the ḥadīth tint`, [`madhhab-${word}`], ['--tint-hadith', 'parchment'], TEXT, 'light'],
     [`n${n + 1}u`, `${name} underline on the skip highlight (mark)`, [`madhhab-${line}`], ['--tint-skip', 'parchment'], MARK, 'dark'],
+    [`n${n + 1}f`, `${name} underline on a search hit${line === 'hanbali' ? ' (quiet)' : ' (mark)'}`, [`madhhab-${line}`], ['find/70', 'parchment'], line === 'hanbali' ? null : MARK, 'dark'],
   ]),
   ['q1', 'Translated-range strip: accent/40 (quiet)', ['accent/40', 'parchment'], ['parchment'], null],
   ['q2', 'Narrator underline: ink/45 on the ḥadīth tint (quiet)', ['ink/45', '--tint-hadith', 'parchment'], ['--tint-hadith', 'parchment'], null],

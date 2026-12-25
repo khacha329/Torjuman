@@ -340,10 +340,12 @@ export async function inspectDeviceFile(
  * Only after `inspectDeviceFile` has accepted the same file and the user has
  * confirmed. localStorage entries from the file are written over this
  * tablet's, so a key entered only on this tablet survives a file that was
- * sent without keys. The one exception is the books' reading modes: Study is
- * an entry's absence, so a book in Reading mode here that the sender read in
- * Study stayed in Reading mode (FOUND_ISSUES 156). This tablet's reading-mode
- * entries are removed with its database, and the file's are written after.
+ * sent without keys. The exception is what is kept per book, the reading
+ * mode and the madhhab names' switch: Study is an entry's absence, so a book
+ * in Reading mode here that the sender read in Study stayed in Reading mode
+ * (FOUND_ISSUES 156), and the switch's off is an absence too. This tablet's
+ * per-book entries are removed with its database, and the file's are written
+ * after.
  */
 export async function restoreDevice(
   file: Blob,

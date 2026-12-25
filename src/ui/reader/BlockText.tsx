@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import { madhhabNames } from '../../madhhab/names';
 import type { Block, EntityRange, MarkRange } from '../../types';
 import { classesFor, flattenAnnotations, madhhabClassFor } from './annotations';
@@ -33,12 +33,18 @@ export function BlockText({
   /** Colour the names of the four schools (useMadhhabNames). */
   colourNames?: boolean;
 }) {
+  // Kept between renders: a translation opening higher on the page re-renders
+  // every row below it, with the same text.
+  const names = useMemo(
+    () => (colourNames ? madhhabNames(block.text, block.spans) : undefined),
+    [colourNames, block.text, block.spans],
+  );
   const segments = flattenAnnotations(block.text.length, {
     spans: block.spans,
     entities,
     marks,
     highlight,
-    names: colourNames ? madhhabNames(block.text, block.spans) : undefined,
+    names,
   });
 
   const parts: ReactNode[] = [];
