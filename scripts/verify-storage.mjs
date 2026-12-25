@@ -616,6 +616,11 @@ async function harnessPhase(browser, origin, phase, input) {
 
 const failures = [];
 
+/** The receiving tablet's own visit, as the harness's `device-restore` puts it. */
+const VISIT_TARGET = {
+  shareId: 'visit-target', kind: 'place', id: 'shamela-990001', place: { bookId: 'shamela-990001', blockOrder: 3, updatedAt: 1772000000000 },
+};
+
 /**
  * BOOK_STORES as it must be, written here by hand and never derived from the
  * code under test. Its ORDER is `deleteBook`'s purge order, which decides what
@@ -821,7 +826,7 @@ try {
         const { shareVisits: kept, ...restored } = outputs[restore].rows;
         const { shareVisits: _stayed, ...sent } = outputs.export.rows;
         assert(`${restore}: every row a transfer carries equals the sending tablet's`, JSON.stringify(restored) === JSON.stringify(sent));
-        assert(`${restore}: the tablet's own visit to a shared matn and sharḥ is left as it was`, JSON.stringify(kept.map((row) => row.shareId)) === '["visit-target"]');
+        assert(`${restore}: the tablet's own visit to a shared matn and sharḥ is left as it was`, JSON.stringify(kept) === JSON.stringify([VISIT_TARGET]));
       }
       assert('whole-tablet files: the sending tablet had visits, and no file holds them', outputs.export.rows.shareVisits.length > 0 &&
         Object.values(outputs.export.result.files).every((file) => !file.text.includes('shareVisits') && !file.text.includes('visit-a')));

@@ -515,7 +515,7 @@ export class ShareStorageAdapter implements StorageAdapter {
 
   // ------------------------------------------- visits to a shared matn and sharḥ
 
-  /** None, and none kept: only a matn and its sharḥ remember a visit, not a chapter. */
+  /** None, and none kept: a chapter remembers no visit. The adapter of a matn and its sharḥ is to override all three. */
   async listShareVisit(): Promise<ShareVisitRow[]> {
     return [];
   }

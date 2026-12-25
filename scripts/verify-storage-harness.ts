@@ -271,8 +271,8 @@ const SETTINGS: Row = {
 };
 
 /**
- * One or two rows in each of the 29 stores — every store the whole-tablet
- * transfer moves, the backup reads, or an upgrade must keep. Keys are chosen
+ * A few rows in each of the 30 stores — every store the whole-tablet transfer
+ * moves or must leave alone, the backup reads, or an upgrade must keep. Keys are chosen
  * so key order differs from insertion order in the stores whose order a
  * method sorts.
  */

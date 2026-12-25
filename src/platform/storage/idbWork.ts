@@ -25,7 +25,8 @@ import type { Schema } from './idbSchema';
 // and, since version 12, how the library is arranged (placements, folders);
 // since version 13, the owner's confirmed ḥadīth per quoted passage; since
 // version 14, Reading mode's quick translations; since version 15, matns linked
-// to their sharḥs.
+// to their sharḥs. And, since version 16, a visitor's reading of a shared matn
+// and sharḥ, which no backup carries.
 // Moved verbatim from IdbStorageAdapter.ts in restructure Phase 4 step 4f
 // (docs/refactor/plans/phase4-storage.md), each method made a function whose
 // first parameter fetches the database handle — a fetcher rather than the
