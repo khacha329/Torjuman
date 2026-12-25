@@ -162,6 +162,26 @@ function pageIndexOf(block: Block): number {
   return Number(block.pageId.split(':p')[1] ?? 0);
 }
 
+/**
+ * Tell the parent when one of `values` differs from the last ones told.
+ *
+ * Not an effect with dependencies: these values are read from the virtualizer,
+ * not from state, so a render React drops can leave its dependencies in the
+ * hook. The next render then counts the effect as unchanged and never runs
+ * it. A book reopened at its saved place kept the paragraph above it as the
+ * one being read, and saved that (FOUND_ISSUES 262). This looks each time the
+ * list's effects run, and compares with what was really told.
+ */
+function useReportChange(values: readonly unknown[], report: () => void) {
+  const toldRef = useRef<readonly unknown[] | null>(null);
+  useEffect(() => {
+    const told = toldRef.current;
+    if (told !== null && values.every((value, index) => Object.is(value, told[index]))) return;
+    toldRef.current = values;
+    report();
+  });
+}
+
 export function BlockList({
   blocks,
   pageMeta,
@@ -520,24 +540,24 @@ export function BlockList({
   const wholeFirst = whole[0] === undefined ? undefined : blocks[whole[0].index]?.order;
   const wholeLast = whole.length === 0 ? undefined : blocks[whole[whole.length - 1]!.index]?.order;
 
-  useEffect(() => {
+  useReportChange([topIndex, blocks, onVisibleBlockChange], () => {
     onVisibleBlockChange(topIndex === undefined ? null : (blocks[topIndex] ?? null));
-  }, [topIndex, blocks, onVisibleBlockChange]);
+  });
 
-  useEffect(() => {
+  useReportChange([middleIndex, blocks, onMiddleBlockChange], () => {
     onMiddleBlockChange(middleIndex === undefined ? null : (blocks[middleIndex] ?? null));
-  }, [middleIndex, blocks, onMiddleBlockChange]);
+  });
 
-  useEffect(() => {
+  useReportChange([wholeFirst, wholeLast, onWhollyInViewChange], () => {
     onWhollyInViewChange(
       wholeFirst === undefined || wholeLast === undefined ? null : { first: wholeFirst, last: wholeLast },
     );
-  }, [wholeFirst, wholeLast, onWhollyInViewChange]);
+  });
 
-  useEffect(() => {
+  useReportChange([topIndex, bottomIndex, onVisibleRangeChange], () => {
     if (topIndex === undefined || bottomIndex === undefined) return;
     onVisibleRangeChange({ startIndex: topIndex, endIndex: bottomIndex });
-  }, [topIndex, bottomIndex, onVisibleRangeChange]);
+  });
 
   // The handlers rows receive, held stable. BlockList renders on every scroll
   // frame, and so does ReaderScreen whenever the top or the middle block
