@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
+import { useSharedPair } from '../../app/sharedPair';
 import { navigate } from '../../app/router';
 import { BidiText } from '../../components/BidiText';
 import { fetchVerse } from '../../retrieval/quran';
@@ -66,6 +67,7 @@ export function QuranSheet({
 }) {
   const { http, storage, settings, runningProfile } = useApp();
   const readOnly = useReadOnly();
+  const shared = useSharedPair() !== null;
   const [data, setData] = useState<QuranSheetData | null>(null);
   const [tab, setTab] = useState<TabId>('translation');
 
@@ -138,9 +140,10 @@ export function QuranSheet({
     if (data.similar.length > 0) available.push(['similar', 'Similar']);
     if (data.topics.length > 0) available.push(['topics', 'Topics']);
     if (data.surah) available.push(['surah', 'Surah']);
-    if (settings.compileEnabled) available.push(['compile', 'Compiled']);
+    // It asks a model on this device's own key, which a shared pair never spends.
+    if (settings.compileEnabled && !shared) available.push(['compile', 'Compiled']);
     return available;
-  }, [data, settings.compileEnabled]);
+  }, [data, settings.compileEnabled, shared]);
 
   const active = tabs.some(([id]) => id === tab) ? tab : 'translation';
 

@@ -168,6 +168,20 @@ async function student(browser, base, { name, viewport, colorScheme }) {
   }, OWN_KEY);
   await page.reload();
   await page.getByText('No books yet').waitFor();
+  // The verse sheet's Compiled tab, which asks a model on the device's own key.
+  await page.evaluate(() => new Promise((ok, fail) => {
+    const request = indexedDB.open('shamela-reader');
+    request.onerror = () => fail(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('settings', 'readwrite');
+      tx.objectStore('settings').put({ key: 'app', compileEnabled: true });
+      tx.oncomplete = () => { db.close(); ok(); };
+      tx.onerror = () => fail(tx.error);
+    };
+  }));
+  await page.reload();
+  await page.getByText('No books yet').waitFor();
 
   // Opened.
   await page.goto(`${base}#/share/${SHARE}/${KEY}`);
@@ -273,8 +287,14 @@ async function student(browser, base, { name, viewport, colorScheme }) {
   is('Retry asks again', await translation(matn(31)).getByRole('button', { name: 'Retry' }).count(), 0);
   await bring(matn(ONE));
   await tap(matn(ONE));
-  await translation(matn(ONE)).waitFor();
-  await page.waitForTimeout(1500);
+  await translation(matn(ONE)).locator('[data-machine-vowelling]').waitFor();
+  const verse = paragraphOf(ONE).split(' ')[0];
+  const lastVowels = asked.findLast((one) => one.vowels).body;
+  is('the verse in a paragraph is not sent for harakāt, the rest is', [lastVowels.includes(verse), lastVowels.includes(paragraphOf(ONE).split(' ')[1])], [false, true]);
+  await translation(matn(ONE)).getByRole('button', { name: /1:1/ }).tap();
+  await page.getByRole('button', { name: 'Tafsīr', exact: true }).or(page.getByText('(bundled)')).first().waitFor();
+  is('  its sheet offers nothing on the student’s own key', await page.getByRole('button', { name: 'Compiled', exact: true }).count(), 0);
+  await shot('8-verse');
 
   // The owner publishes an update: one paragraph of the matn has other words.
   served = 'updated';

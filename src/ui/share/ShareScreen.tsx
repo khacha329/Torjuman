@@ -126,11 +126,11 @@ export function ShareScreen({ id, keyText, bookId, blockId }: {
     return isPair(shared) ? new PairStorageAdapter(shared, storage) : new ShareStorageAdapter(shared, storage);
   }, [shared, storage]);
 
-  // Held in memory only: it carries the sealed key.
   const routeTo = useCallback(
     (book: string, block?: string): Route => ({ name: 'share', id, key: keyText, bookId: book, blockId: block }),
     [id, keyText],
   );
+  // Held in memory only: it carries the sealed Gemini key.
   const pair = useMemo<SharedPair | null>(() => {
     if (!shared || !isPair(shared)) return null;
     return {
