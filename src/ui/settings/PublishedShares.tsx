@@ -15,11 +15,13 @@ import {
   recordAfterDownload,
   ShareNotRecordedError,
 } from '../../share/proxyShares';
+import { withdrawPair } from '../../share/publishPair';
 import { shareFileName, shareLinkFromKeyText } from '../../share/shareLink';
 import { blockerText, messageWithoutKey, rebuild, updateBlocker, type SealedShare, type UpdateBlocker } from '../../share/updateShare';
 import { Button, SettingsSection, Spinner } from '../kit';
 import { formatBytes } from '../../lib/format';
 import { saveFile } from '../../lib/saveFile';
+import { SharePair } from '../SharePair';
 
 // Chapters this device has published, and the honest limits of that list.
 //
@@ -155,8 +157,14 @@ export function PublishedShares() {
                     {record.bookTitle}
                   </span>
                   <span className="shrink-0 text-[11px] text-muted">
-                    {record.blocks.toLocaleString()} paragraphs · {record.cards.toLocaleString()}{' '}
-                    cards · {record.marks.toLocaleString()} marks ·{' '}
+                    {record.pair ? (
+                      <>matn and sharh · {record.blocks.toLocaleString()} paragraphs · </>
+                    ) : (
+                      <>
+                        {record.blocks.toLocaleString()} paragraphs · {record.cards.toLocaleString()}{' '}
+                        cards · {record.marks.toLocaleString()} marks ·{' '}
+                      </>
+                    )}
                     {record.host === 'proxy' ? 'on the proxy' : 'in public/shares/'}
                   </span>
                   <span className="ms-auto flex shrink-0 gap-2">
@@ -186,7 +194,11 @@ export function PublishedShares() {
 
                 {blocker && <p className="mt-1 text-[11px] text-muted">{blockerText(blocker)}</p>}
 
-                {updatingId === record.id && (
+                {updatingId === record.id && record.pair && (
+                  <SharePair pair={record.pair} onClose={() => setUpdatingId(null)} onStored={refresh} />
+                )}
+
+                {updatingId === record.id && !record.pair && (
                   <Update
                     record={record}
                     onClose={() => setUpdatingId(null)}
@@ -201,10 +213,13 @@ export function PublishedShares() {
                     onForget={async () => {
                       // A proxy-hosted share is deleted there first; a failure
                       // throws before the record is touched (P3-D4).
-                      if (record.host === 'proxy') {
-                        await deleteShare(record.id, { token: secrets.getPublishToken() });
+                      const token = secrets.getPublishToken();
+                      if (record.pair) {
+                        await withdrawPair(storage, record, { token });
+                      } else {
+                        if (record.host === 'proxy') await deleteShare(record.id, { token });
+                        await storage.deleteShareRecord(record.id);
                       }
-                      await storage.deleteShareRecord(record.id);
                       setWithdrawing(null);
                       await refresh();
                     }}
@@ -320,13 +335,20 @@ function WithdrawFromProxy({
         within about a minute, sometimes more, elsewhere. A page already open keeps what it loaded.
         This device then forgets the record, so it leaves this list.
       </p>
+      {record.readerKey && (
+        <p className="mb-2">
+          The Gemini key inside it is not taken back: anyone who had the link may have kept it. To stop
+          it, delete that key at Google, then save a new one in Settings → Publishing chapters.
+        </p>
+      )}
       {/* Q7 under the proxy: KV keeps no versions, but git keeps any that
-          were committed, and the visitor's app falls through to them. */}
-      <p className="mb-2">
+          were committed, and the visitor's app falls through to them. A matn
+          and its sharḥ are never committed. */}
+      {!record.pair && <p className="mb-2">
         If this link was ever committed to git as well, delete{' '}
         <code className="rounded bg-notice-strong px-1">public/shares/{shareFileName(record.id)}</code> and push too, or
         that copy answers the link again. Anyone who saved the chapter keeps it.
-      </p>
+      </p>}
       {blocker && <p className="mb-2">{blocker}</p>}
       {failure && (
         <p className="mb-2 rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-danger-text">{failure}</p>

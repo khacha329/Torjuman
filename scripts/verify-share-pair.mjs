@@ -1,5 +1,5 @@
-// A shared matn and sharḥ as a student opens it (docs/plans/share-matn-sharh.md,
-// PR 4): the third part of `npm run verify:share`, on the build the second made.
+// A shared matn and sharḥ, as a student opens it and as the owner publishes it
+// (docs/plans/share-matn-sharh.md, PRs 4 and 5): the third part of `npm run verify:share`, on the build the second made.
 //
 //   node scripts/verify-share-pair.mjs      (after npm run verify:share once)
 //
@@ -18,13 +18,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
-import { LATER, ONE, paragraphOf, READ_MATN, READ_SHARH, TWO, UNSURE } from './matnSharhFixture.mjs';
+import worker from '../proxy/worker.js';
+import { LATER, ONE, paragraphOf, READ_BOOKS, READ_MATN, READ_SHARH, rowsOf, TWO, UNSURE } from './matnSharhFixture.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, '.verify/share-pair');
 const DIST = join(ROOT, '.verify/share-dist');
 const PROXY_BASE = 'https://proxy.example.test';
 const OWN_KEY = 'not-a-real-key-of-the-student';
+const TOKEN = 'verify-pair-fake-publish-token-0001';
 
 const { id: SHARE, key: KEY, reader, files } = JSON.parse(readFileSync(join(ROOT, '.verify/share-core/pair.json'), 'utf8'));
 const SEALED = reader.geminiKey;
@@ -334,6 +336,229 @@ async function student(browser, base, { name, viewport, colorScheme }) {
   await context.close();
 }
 
+/** The proxy's own code, with a store in memory. */
+function makeProxy(base) {
+  const kept = new Map();
+  const env = {
+    SHARE_PUBLISH_TOKEN: TOKEN,
+    ALLOWED_ORIGINS: new URL(base).origin,
+    SHARES: {
+      get: async (id) => kept.get(id) ?? null,
+      put: async (id, value) => { kept.set(id, value instanceof ArrayBuffer ? value : await new Response(value).arrayBuffer()); },
+      delete: async (id) => { kept.delete(id); },
+    },
+  };
+  const answer = async (route) => {
+    const request = route.request();
+    const method = request.method();
+    const body = request.postDataBuffer();
+    const headers = { ...(await request.allHeaders()), origin: new URL(base).origin };
+    if (body) headers['content-length'] = String(body.length);
+    const response = await worker.fetch(new Request(request.url(), { method, headers, ...(body && method !== 'GET' ? { body } : {}) }), env);
+    return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
+  };
+  return { kept, answer };
+}
+
+/** The owner: publish from the Sharh page, update, withdraw; and the link, opened by someone else. */
+async function owner(browser, base, { name, viewport, colorScheme }) {
+  const dir = join(OUT, name);
+  mkdirSync(dir, { recursive: true });
+  const is = (label, actual, expected) => check(name, `owner: ${label}`, actual, expected);
+  const options = { viewport, colorScheme, hasTouch: true, isMobile: true, deviceScaleFactor: 2, serviceWorkers: 'block', locale: 'en-US' };
+  const proxy = makeProxy(base);
+  const sent = [];
+  let down = false;
+  /** Stored by the proxy, and its answer lost on the way back. */
+  let lost = false;
+  let held = null;
+  const connect = async (page) => {
+    page.setDefaultTimeout(20_000);
+    page.on('pageerror', (error) => is('no error on the page', error.message, null));
+    await page.route((url) => !url.href.startsWith(base) || url.pathname.includes('/shares/'), async (route) => {
+      const url = route.request().url();
+      // The deployed site has no such file; the preview server would answer with its page.
+      if (url.startsWith(base)) return route.fulfill({ status: 404, body: 'Not found' });
+      if (!url.startsWith(`${PROXY_BASE}/shares/`)) return route.abort();
+      if (down && route.request().method() === 'PUT') return route.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
+      const body = route.request().postDataBuffer();
+      if (body) sent.push(body);
+      if (body && held) await held;
+      if (body && lost) {
+        await proxy.answer({ request: () => route.request(), fulfill: async () => {} });
+        return route.abort('failed');
+      }
+      return proxy.answer(route);
+    });
+  };
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  const said = [];
+  page.on('console', (message) => said.push(message.text()));
+  await connect(page);
+  const shot = (file) => page.screenshot({ path: join(dir, `${file}.png`) });
+  const save = (values) => page.evaluate((all) => { for (const [key, value] of Object.entries(all)) localStorage.setItem(key, value); }, values);
+  const put = (rows) => page.evaluate((all) => new Promise((ok, fail) => {
+    const request = indexedDB.open('shamela-reader');
+    request.onerror = () => fail(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(Object.keys(all), 'readwrite');
+      for (const [store, list] of Object.entries(all)) for (const row of list) tx.objectStore(store).put(row);
+      tx.oncomplete = () => { db.close(); ok(); };
+      tx.onerror = () => fail(tx.error);
+    };
+  }), rows);
+  const records = async () => (await leftBehind(page)).stores.shareRecords;
+
+  await page.goto(base);
+  await save({ 'shamela-reader.onboarded': '1', 'shamela-reader.catalogOffered': '1', 'shamela-reader.gemini-api-key': OWN_KEY });
+  await page.reload();
+  await page.getByText('No books yet').waitFor();
+  const seeds = READ_BOOKS.map((book, n) => rowsOf(book, n));
+  await put({ books: seeds.flatMap((seed) => seed.books), pages: seeds.flatMap((seed) => seed.pages), blocks: seeds.flatMap((seed) => seed.blocks) });
+
+  const sharhPage = async () => {
+    await page.goto(`${base}#/`);
+    await page.goto(`${base}#/sharh/shamela-${READ_MATN}`);
+    await page.reload();
+  };
+  const share = page.getByRole('button', { name: 'Share with students', exact: true });
+  const panel = page.getByRole('region', { name: 'Share with students' });
+  await sharhPage();
+  await page.locator('button').filter({ has: page.getByText('شرح واحة الزيتون', { exact: true }) }).tap();
+  await page.getByText('23 of 24 notes matched').waitFor();
+
+  // Nothing to publish with, and the owner's own key refused.
+  await share.tap();
+  await panel.getByText('Save one first').waitFor();
+  is('no key saved: said, with no Publish', await panel.getByRole('button', { name: 'Publish', exact: true }).count(), 0);
+  await save({ 'shamela-reader.share-reader-gemini-key': OWN_KEY });
+  await sharhPage();
+  await share.tap();
+  await panel.getByText('is the one you translate with yourself').waitFor();
+  is('the owner’s own key is refused', await panel.getByRole('button', { name: 'Publish', exact: true }).count(), 0);
+  await save({ 'shamela-reader.share-reader-gemini-key': SEALED });
+  await sharhPage();
+  await share.tap();
+  await panel.getByText('Add a publishing token').waitFor();
+  const publish = panel.getByRole('button', { name: 'Publish', exact: true });
+  is('no publishing token: Publish waits for it', await publish.isDisabled(), true);
+  await save({ 'shamela-reader.share-publish-token': TOKEN });
+  await sharhPage();
+  await share.tap();
+  await publish.waitFor();
+  is('before publishing: the notes that are not sure, and the key', [await panel.getByText('1 note is not sure').count(), await panel.getByText('Anyone who has the link can find it').count()], [1, 1]);
+  is('  nothing has left the device', [sent.length, (await records()).length], [0, 0]);
+  await panel.scrollIntoViewIfNeeded();
+  await shot('9-share');
+
+  // Refused, then published by the same press again.
+  down = true;
+  await publish.tap();
+  await panel.getByRole('alert').getByText('The proxy refused the publishing token.').waitFor();
+  is('refused by the proxy: nothing recorded', (await records()).length, 0);
+  down = false;
+  lost = true;
+  await publish.tap();
+  await panel.getByRole('alert').getByText('may be online all the same').waitFor();
+  const kept = await records();
+  is('stored, but the answer lost: its link is kept, so it can be withdrawn', [kept.length, [...proxy.kept.keys()]], [1, [kept[0].id]]);
+  lost = false;
+  await page.goto(`${base}#/settings/data`);
+  await page.getByText('matn and sharh ·').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Withdraw', exact: true }).tap();
+  await page.getByRole('button', { name: 'Delete it from the proxy', exact: true }).tap();
+  await page.getByText('Nothing published yet').waitFor();
+  is('  and it is', proxy.kept.size, 0);
+
+  // The panel closed and opened again while the first file is still going out.
+  await sharhPage();
+  await share.tap();
+  let release;
+  held = new Promise((done) => { release = done; });
+  await publish.tap();
+  await panel.getByText('Publishing…').waitFor();
+  await share.tap();
+  await share.tap();
+  const update = panel.getByRole('button', { name: 'Publish the update' });
+  await update.waitFor();
+  await update.tap();
+  held = null;
+  release();
+  await panel.getByText('Updated. The link is the same').waitFor();
+  is('opened again while sending: still one link and one file', [(await records()).map((one) => one.revision), proxy.kept.size], [[2], 1]);
+  await page.goto(`${base}#/settings/data`);
+  await page.getByText('matn and sharh ·').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Withdraw', exact: true }).tap();
+  await page.getByRole('button', { name: 'Delete it from the proxy', exact: true }).tap();
+  await page.getByText('Nothing published yet').waitFor();
+
+  await sharhPage();
+  await share.tap();
+  await publish.tap();
+  await panel.getByText('Published. Send this link').waitFor();
+  const link = await panel.getByLabel('The link').innerText();
+  await shot('10-published');
+  const [record] = await records();
+  is('published: one record, of the pair, on the proxy', [(await records()).length, record.pair, record.host, record.revision, record.readerKey], [1, { matnShamelaId: READ_MATN, sharhShamelaId: READ_SHARH }, 'proxy', 1, true]);
+  is('  the one file there is the record’s', [[...proxy.kept.keys()], proxy.kept.get(record.id).byteLength], [[record.id], record.bytes]);
+
+  // Whoever has the link.
+  const visitor = await (await browser.newContext(options)).newPage();
+  await connect(visitor);
+  const heading = visitor.getByRole('group', { name: 'Matn or Sharh' });
+  await visitor.goto(link);
+  await heading.waitFor();
+  is('the link opens both books for someone else', await visitor.locator('p[data-block-id^="shamela-881011:"]').first().isVisible(), true);
+
+  // Again, for the same two books.
+  await panel.getByRole('button', { name: 'Close' }).tap();
+  await share.tap();
+  await panel.getByRole('button', { name: 'Publish the update' }).waitFor();
+  is('opened again: an update of the same link', await panel.getByText('under the same link').count(), 1);
+  await page.goto(`${base}#/settings/data`);
+  const row = page.locator('div').filter({ hasText: /matn and sharh ·/ }).last().locator('..');
+  await page.getByText('matn and sharh ·').scrollIntoViewIfNeeded();
+  await row.getByRole('button', { name: 'Update', exact: true }).tap();
+  await panel.getByRole('button', { name: 'Publish the update' }).tap();
+  await panel.getByText('Updated. The link is the same').waitFor();
+  is('updated in Settings: the same link, the next revision', [await panel.getByLabel('The link').innerText() === link, (await records()).map((one) => [one.id === record.id, one.key === record.key, one.revision])], [true, [[true, true, 2]]]);
+  await panel.scrollIntoViewIfNeeded();
+  await shot('11-settings-updated');
+  is('nothing is wider than the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  // The sealed key, in what left the device and in what stayed.
+  const left = await leftBehind(page);
+  is('the sealed key is not readable in what was sent, nor in a store, the page or the console', [
+    sent.some((body) => body.includes(SEALED)), JSON.stringify(left.stores).includes(SEALED),
+    (await page.evaluate(() => { const copy = document.documentElement.cloneNode(true); for (const field of copy.querySelectorAll('input[type=password]')) field.remove(); return copy.outerHTML; })).includes(SEALED),
+    said.join('\n').includes(SEALED), link.includes(SEALED),
+  ], [false, false, false, false, false]);
+
+  // Unlinked: Update says why not, and the link stays.
+  const linkRow = left.stores.matnSharhLinks[0];
+  await put({ matnSharhLinks: [{ ...linkRow, active: false }] });
+  await page.reload();
+  await page.getByText('These two books are no longer linked').waitFor();
+  is('unlinked: no Update, and why', await row.getByRole('button', { name: 'Update', exact: true }).isDisabled(), true);
+  await put({ matnSharhLinks: [linkRow] });
+  await page.reload();
+  await page.getByText('matn and sharh ·').scrollIntoViewIfNeeded();
+
+  await row.getByRole('button', { name: 'Withdraw', exact: true }).tap();
+  await page.getByText('The Gemini key inside it is not taken back').waitFor();
+  await shot('12-withdraw');
+  await page.getByRole('button', { name: 'Delete it from the proxy', exact: true }).tap();
+  await page.getByText('Nothing published yet').waitFor();
+  is('withdrawn: gone from the proxy and from the list', [proxy.kept.size, (await records()).length], [0, 0]);
+  await visitor.reload();
+  await visitor.getByText('could not be found').waitFor();
+  is('  and the link opens nothing', await heading.count(), 0);
+  await visitor.context().close();
+  await context.close();
+}
+
 rmSync(OUT, { recursive: true, force: true });
 const started = Date.now();
 const server = await preview({ root: ROOT, build: { outDir: DIST }, preview: { port: 4183, strictPort: false }, logLevel: 'warn' });
@@ -347,6 +572,7 @@ try {
   ]) {
     console.log(`\n=== a shared matn and sharḥ: ${device.name} ===`);
     await student(browser, base, device);
+    await owner(browser, base, device);
   }
 } catch (error) {
   failures++;

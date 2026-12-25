@@ -1117,8 +1117,8 @@ risk on 2026-12-14, and rotating the token is the fix.
 
 The same section holds the "Gemini key for shared chapters", a key of its own
 for the readers of a share to translate with
-(`docs/plans/share-matn-sharh.md`). Nothing seals it into a link yet, and this
-app never translates with it for its owner: `translateOnCloud` is given its providers' keys by the
+(`docs/plans/share-matn-sharh.md`). It is sealed into the link of a matn and
+its sharḥ, below, and this app never translates with it for its owner: `translateOnCloud` is given its providers' keys by the
 caller, so a reader's taps can run on the sealed key and on no provider key of
 their own. (A sunnah.com key saved on the device is still read there.)
 
@@ -1159,7 +1159,19 @@ everywhere else:
   goes from a note to the matn and never through every switch.
 - Names are not marked: their records are not in the file.
 
-Nothing in the app makes such a link yet; `verify:share` makes its own.
+**Publishing one.** On the matn's Sharh page, "Share with students"
+(`ui/SharePair.tsx`, `share/publishPair.ts`). It brings the matches up to date, seals
+both books, and shows the real size, how many notes are not sure, and that the key
+can be read by anyone with the link. Through the proxy only: there is no download
+to commit. It refuses to go on without the key for shared chapters, or when that is
+the owner's own Gemini key.
+
+There is one link per pair. Publishing again, there or with Update in Settings →
+Published chapters, replaces the file under the same link. Withdraw deletes it
+from the proxy; the key inside is stopped only by deleting it at Google, and the
+page says so. A first publish is recorded before it is sent, so a file whose answer
+was lost can still be withdrawn. The record holds `pair` and `readerKey: true`, never the key, and is
+not offered under "Publish as" in the reader, where a chapter could replace both books.
 
 ## Structured output
 

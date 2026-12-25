@@ -318,7 +318,10 @@ export function ShareChapter({
     setState({ status: 'working' });
     let target: ShareRecord | null = null;
     try {
-      const records = (await storage.listShareRecords()).filter((record) => record.bookId === bookId);
+      const records = (await storage.listShareRecords()).filter(
+        // Never a link to this matn and its sharḥ: a chapter must not replace both books.
+        (record) => record.bookId === bookId && !record.pair,
+      );
       target = preselect(records, bookId, pick);
       const { sealed, dropped } = await sealFor(storage, bookId, pick, target);
       if (run !== sealRun.current) return;

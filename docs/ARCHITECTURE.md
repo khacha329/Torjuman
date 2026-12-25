@@ -272,7 +272,7 @@ flowchart LR
   device["Whole-tablet transfer: exportDevice, restoreDevice<br/>(same schema version on both)<br/>library/deviceTransfer.ts, idbTransfer.ts"]
   relay["Send through the proxy: sendViaRelay, receiveViaRelay<br/>library/relayTransfer.ts → /transfer/"]
   file["File: lib/saveFile.ts, share target<br/>library/incomingTransfer.ts"]
-  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>the range by chapter, or by āyāt (rubʿ, ḥizb, sūrah,<br/>within one ḥizb: quran/ayahUnits.ts, ui/reader/ShareByAyat.tsx)<br/>and narrowed by paragraph;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>published from the tablet by share/proxyShares.ts → /shares/;<br/>opened read-only by loadShare (the proxy first, then git),<br/>ShareStorageAdapter;<br/>a matn and its sharḥ in one file (nothing makes one yet):<br/>buildPair, sealPair, openShared, PairStorageAdapter;<br/>read in Reading mode on the sealed key (app/sharedPair.ts),<br/>the visit kept in shareVisits"]
+  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>the range by chapter, or by āyāt (rubʿ, ḥizb, sūrah,<br/>within one ḥizb: quran/ayahUnits.ts, ui/reader/ShareByAyat.tsx)<br/>and narrowed by paragraph;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>published from the tablet by share/proxyShares.ts → /shares/;<br/>opened read-only by loadShare (the proxy first, then git),<br/>ShareStorageAdapter;<br/>a matn and its sharḥ in one file, from the matn's Sharh page<br/>(ui/SharePair.tsx, publishPair, by the proxy only):<br/>buildPair, sealPair, openShared, PairStorageAdapter;<br/>read in Reading mode on the sealed key (app/sharedPair.ts),<br/>the visit kept in shareVisits"]
   idb --- adapter
   adapter --> backup
   adapter --> bookx
@@ -335,7 +335,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-28 directories under `src/`, 156 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+28 directories under `src/`, 157 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -477,6 +477,7 @@ flowchart TB
   ui --> retrieval
   ui --> services
   ui --> shamela
+  ui --> share
   ui --> translation_providers
   ui --> ui_kit
   ui_kit --> app
@@ -546,7 +547,7 @@ flowchart TB
 | `translation/offline` | 2 | lib, quran, retrieval, translation, types _t_ |
 | `translation/providers` | 2 | lib, translation, types _t_ |
 | `types` | 0 | nothing |
-| `ui` | 4 | app, biography, catalog, dictionary, ingest, lib, library, madhhab, platform/http, platform/storage _t_, retrieval, services, shamela, translation/providers, types _t_, ui/kit |
+| `ui` | 4 | app, biography, catalog, dictionary, ingest, lib, library, madhhab, platform/http, platform/storage _t_, retrieval, services, shamela, share, translation/providers, types _t_, ui/kit |
 | `ui/kit` | 4 | app |
 | `ui/reader` | 4 | app, biography, components, dictionary, lib, madhhab, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/settings` | 4 | app, biography, components, dictionary, ingest, lib, library, platform/http, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |

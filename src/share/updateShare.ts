@@ -39,6 +39,7 @@ export type UpdateBlocker =
   | { reason: 'book-gone' }
   | { reason: 'blocks-gone' }
   | { reason: 'contents-changed' }
+  | { reason: 'pair'; message: string }
   | { reason: 'check-failed'; message: string };
 
 /** The sentence Settings shows for each blocker. */
@@ -65,6 +66,8 @@ export function blockerText(blocker: UpdateBlocker): string {
         'covers exactly the paragraphs published. Open the book, choose the range in Share, and pick ' +
         'this link under “Publish as”.'
       );
+    case 'pair':
+      return blocker.message;
     case 'check-failed':
       return `Could not check this share: ${blocker.message}`;
   }
@@ -129,11 +132,24 @@ async function ends(
  */
 export async function updateBlocker(storage: StorageAdapter, record: ShareRecord): Promise<UpdateBlocker | null> {
   try {
+    if (record.pair) return await pairBlocker(storage, record.pair);
     const found = await ends(storage, record);
     return 'blocker' in found ? found.blocker : null;
   } catch (cause) {
     return { reason: 'check-failed', message: messageWithoutKey(cause, record) };
   }
+}
+
+/** A matn and its sharḥ are updated as they are now, so both must be here and linked; publishPair.ts checks the rest. */
+async function pairBlocker(storage: StorageAdapter, pair: NonNullable<ShareRecord['pair']>): Promise<UpdateBlocker | null> {
+  const [books, links] = await Promise.all([storage.listBooks(), storage.listMatnSharhLinks(pair.matnShamelaId)]);
+  const here = (id: number) => books.some((book) => book.shamelaId === id && book.importStatus === 'complete');
+  const message = !here(pair.matnShamelaId) || !here(pair.sharhShamelaId)
+    ? 'Both books must be in this library, fully imported, to update this link. It keeps working meanwhile.'
+    : !links.some((link) => link.active && link.sharhShamelaId === pair.sharhShamelaId)
+      ? 'These two books are no longer linked. Link them again on the matn’s Sharh page to update this link. It keeps working meanwhile.'
+      : null;
+  return message === null ? null : { reason: 'pair', message };
 }
 
 /**

@@ -70,6 +70,15 @@ export interface ShareRecord {
    * record without it is a valid repository-hosted one.
    */
   host?: 'repo' | 'proxy';
+  /**
+   * Set when the link holds a matn and its sharḥ, both whole
+   * (docs/plans/share-matn-sharh.md): `bookId` and `title` are then the matn's,
+   * `bookTitle` the sharḥ's, and there is no `range`. Shamela's ids, as in the
+   * link between the two, so it still names them after a book is imported again.
+   */
+  pair?: { matnShamelaId: number; sharhShamelaId: number };
+  /** A Gemini key for its readers is sealed in the file. Never the key itself (CLAUDE.md, Never). */
+  readerKey?: true;
 }
 
 /**
