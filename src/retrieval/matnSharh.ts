@@ -64,8 +64,10 @@ const EXPLAINS = new RegExp(`^${anyOf('أي', 'قوله', 'المراد', 'يع�
 const BEFORE_QUOTE = new RegExp(`^\\s*${anyOf('قوله', 'أي')}\\s`, 'u');
 
 /** The line between matn and notes: a row of taṭwīl, sometimes with a stray ت. */
-const isDivider = (text: string) => /^[ـ\s.ت]+$/.test(text) && text.includes('ـ');
-const isDots = (text: string) => /^[\s.]*$/.test(text);
+export const isDivider = (text: string) => /^[ـ\s.ت]+$/.test(text) && text.includes('ـ');
+export const isDots = (text: string) => /^[\s.]*$/.test(text);
+/** Whether a note's number stands anywhere in it, as in the matn a page prints. */
+export const holdsNumber = (text: string) => new RegExp(NUMBER).test(text);
 const endsSentence = (text: string) => /[.؟!"]\s*$/.test(text.replace(/\(\s*[٠-٩\d]+\s*\)\s*/g, ''));
 
 const openingNumber = (text: string): number | null => {

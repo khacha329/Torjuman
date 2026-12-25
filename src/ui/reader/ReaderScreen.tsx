@@ -44,6 +44,8 @@ import { SearchPanel, type SearchResult } from './SearchPanel';
 import type { SelectionAnchor } from './selection';
 import { useReadingMode, type ReadingMode } from './readingMode';
 import { useQuickTranslations } from './useQuickTranslations';
+import { useMatnSharh } from './useMatnSharh';
+import { useReturnPlace } from './returnPlace';
 import { useSingleTap } from './readingTap';
 import { useDebounced } from './useAnimatedList';
 import { useTranslator } from './useTranslator';
@@ -111,6 +113,9 @@ export function ReaderScreen({
   // device class, and switched live on rotation. See src/ui/useLayoutMode.ts.
   const sideBySide = useLayoutMode() === 'beside';
   const viewportWidth = useViewportWidth();
+
+  // Back from a note of the sharḥ: the paragraph it was opened from.
+  const returned = useReturnPlace(startBlockId);
 
   const [book, setBook] = useState<Book | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -224,6 +229,8 @@ export function ReaderScreen({
   const sources = useSources(bookId, blocks, translator.countRequest);
   const sharh = useSharh(bookId, blocks);
   const batch = useBatchTranslate(translator.translate);
+  // Reading mode: what the linked sharḥ has on each paragraph.
+  const matnSharh = useMatnSharh({ book, blocks, wanted: inReadingMode && !readOnly, returned: returned.blockId });
   // Reading mode's quick translations, counted in the translator's session
   // totals (docs/plans/lecture-mode.md).
   const quick = useQuickTranslations({
@@ -233,7 +240,10 @@ export function ReaderScreen({
     entitiesLoaded,
     inReadingMode,
     countRequest: translator.countRequest,
+    showsWithout: matnSharh.shows,
+    reopened: returned.blockId,
   });
+  const sharhLines = useMemo(() => matnSharh.linesFor(quick.open), [matnSharh.linesFor, quick.open]);
   const singleTap = useSingleTap();
 
   /**
@@ -399,7 +409,7 @@ export function ReaderScreen({
   const { flashBlockId, flash, jumpToBlock, jumpToPage, focusCard } =
     useReaderNavigation({ blocks, listRef, setActiveCardId });
 
-  useReadingPosition({ storage, bookId, startBlockId, loading, blocks, visibleBlock, listRef, jumpToBlock });
+  useReadingPosition({ storage, bookId, startBlockId: returned.openAt, addressBlockId: startBlockId, loading, blocks, visibleBlock, listRef, jumpToBlock });
 
   // ------------------------------------------------------------- selection
 
@@ -873,6 +883,8 @@ export function ReaderScreen({
                 inReadingMode ? (block) => singleTap.tap(`block:${block.id}`, () => quick.toggle(block)) : undefined
               }
               quickByBlock={inReadingMode ? quick.inline : undefined}
+              sharhByBlock={inReadingMode ? sharhLines : undefined}
+              sharhActions={matnSharh.actions}
               onQuickRetry={(row) => void quick.retry(row)}
               marksByBlock={marks.byBlock}
               // The author's marks still render in the margin; the margin just

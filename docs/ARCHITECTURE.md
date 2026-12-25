@@ -310,6 +310,19 @@ flowchart TD
   match -. "a new link" .-> refused
 ```
 
+In the reader, in Reading mode (PR 6). The same check first, then:
+
+```mermaid
+flowchart TD
+  open["The matn opened in Reading mode: refreshLink<br/>ui/reader/useMatnSharh.ts"]
+  notes["notesByParagraph, notePreviews<br/>retrieval/matnNotes.ts"]
+  tap["A paragraph tapped: its translation, and under it<br/>the sharḥ's notes (MatnSharhView.tsx)"]
+  leave["A note tapped: rememberReturn, in the history entry<br/>ui/reader/returnPlace.ts"]
+  sharh["The sharḥ, at the note's block"]
+  back["Back: the paragraph, its translation and list open"]
+  open --> notes --> tap --> leave --> sharh --> back
+```
+
 ## Layer map
 
 Written by `npm run docs:map` from the same import graph `npm run layers`

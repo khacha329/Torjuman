@@ -9,6 +9,8 @@ import { isDivider } from '../../shamela/structure';
 import { BlockText } from './BlockText';
 import type { CardMarker } from './cardLayout';
 import { TYPE_CLASS } from './blockLayout';
+import { MatnSharhView } from './MatnSharhView';
+import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 import { QuickTranslationView } from './QuickTranslationView';
 import type { InlineQuick } from './useQuickTranslations';
 
@@ -49,6 +51,8 @@ export const BlockRow = memo(function BlockRow({
   quick,
   onQuickRetry,
   onQuickEntity,
+  sharh,
+  sharhActions,
 }: {
   index: number;
   block: Block;
@@ -76,6 +80,9 @@ export const BlockRow = memo(function BlockRow({
   onQuickRetry: (row: InlineQuick['row']) => void;
   /** A chip under the quick translation: open that verse, ḥadīth or name. */
   onQuickEntity: (entity: Entity, anchor: HTMLElement) => void;
+  /** Reading mode: what the linked sharḥ has on the paragraph, when it is open. */
+  sharh?: SharhLine;
+  sharhActions?: MatnSharhActions;
 }) {
   return (
     <div
@@ -166,6 +173,7 @@ export const BlockRow = memo(function BlockRow({
         {quick && (
           <QuickTranslationView quick={quick} onRetry={onQuickRetry} entities={entities} onOpenEntity={onQuickEntity} />
         )}
+        {sharh && sharhActions && <MatnSharhView blockId={block.id} line={sharh} actions={sharhActions} />}
       </div>
     </div>
   );

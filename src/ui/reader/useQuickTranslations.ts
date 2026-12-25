@@ -66,6 +66,14 @@ import {
 // paragraph the reader taps while it waits ahead is asked for once. Each
 // request is counted in the session line like a tap's.
 
+/**
+ * The requests out now, by key, over every open of a book: one tapped just
+ * before a note of the sharḥ was opened may still be out when Back opens the
+ * matn again. That open shows and takes the same reply instead of paying for
+ * another. `inFlightRef` cannot tell, being gone with the reader that sent it.
+ */
+const requestsOut = new Map<string, { loading: QuickTranslation; done: Promise<QuickTranslation> }>();
+
 export interface UseQuickTranslationsInput {
   bookId: string;
   blocks: Block[];
@@ -92,9 +100,16 @@ export interface UseQuickTranslationsInput {
     result: Pick<TranslationResult, 'usage' | 'costUsd'>,
     requests?: number,
   ) => void;
+  /**
+   * Whether an open paragraph shows something with no translation: its sharḥ's
+   * notes, which need no key (docs/plans/matn-sharh.md, PR 6).
+   */
+  showsWithout: (block: Block) => boolean;
+  /** The paragraph Back returned to, open again with what is stored for it. */
+  reopened: string | undefined;
 }
 
-export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, inReadingMode, countRequest }: UseQuickTranslationsInput) {
+export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, inReadingMode, countRequest, showsWithout, reopened }: UseQuickTranslationsInput) {
   const { storage, http, activeProfile, glossary, settings } = useApp();
   const glossaryHash = glossaryHashOf(glossary);
 
@@ -107,7 +122,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    */
   const [served, setServed] = useState<ReadonlyMap<string, TranslationCard>>(new Map());
   /** The paragraphs whose quick translation is open. In memory only (D4). */
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(reopened === undefined ? [] : [reopened]));
   const [notice, setNotice] = useState<string | null>(null);
   /** The rows a Retry is running for, so a second tap waits for the first. */
   const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set());
@@ -148,7 +163,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       .then((stored) => {
         if (!live) return;
         for (const row of stored) rowKeysRef.current.add(row.cacheKey);
-        setRows(stored);
+        // A row already here is as new as the stored one, or newer: a request
+        // out from before this open may have put it there.
+        setRows((here) => [...stored.filter((row) => !here.some((own) => own.id === row.id)), ...here]);
       })
       .catch(() => undefined);
     return () => {
@@ -234,22 +251,25 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * (a stored row, a served card, a failed row), or null when nothing was
    * asked: no Gemini key (`toggle` checks first, so only a Retry or a run
    * ahead whose key has since been removed lands here), or a request for the
-   * same key already out (its loading row is what is shown).
+   * same key already out (its loading row is what is shown). `storedOnly`
+   * asks for nothing: what is stored, or a request already out.
    */
   const run = useCallback(
     async (
       block: Block,
-      { force = false, replaces }: { force?: boolean; replaces?: QuickTranslation } = {},
+      { force = false, replaces, storedOnly = false }: { force?: boolean; replaces?: QuickTranslation; storedOnly?: boolean } = {},
     ): Promise<TranslationCard | null> => {
       // Always Gemini (D15): with no Gemini key nothing falls to the
       // profile's provider, which may be a paid one.
       const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
-      if (!apiKey) {
+      if (!apiKey && !storedOnly) {
         setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
         return null;
       }
       const anchor = paragraphAnchor(block);
       const cacheKey = keyFor(block);
+      // Taken before the reads below: one that ends during them is still joined.
+      const before = requestsOut.get(cacheKey);
 
       if (!force) {
         const cached = await storage.getQuickTranslationByCacheKey(cacheKey);
@@ -270,6 +290,14 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // `finally` gives it back) before the next one: a tap and a run ahead
       // reaching the same paragraph send one request.
       if (inFlightRef.current.has(cacheKey)) return null;
+      const out = requestsOut.get(cacheKey) ?? before;
+      if (out) {
+        upsert(out.loading);
+        const answer = await out.done;
+        upsert(answer);
+        return answer;
+      }
+      if (storedOnly || !apiKey) return null;
 
       const passage = passageFor(blocks, entities, anchor);
       const loading: QuickTranslation = loadingCard({
@@ -289,6 +317,8 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       const endActivity = beginActivity();
       let answered: FallbackOutcome | null = null;
       inFlightRef.current.add(cacheKey);
+      let answer: (row: QuickTranslation) => void = () => undefined;
+      requestsOut.set(cacheKey, { loading, done: new Promise((resolve) => { answer = resolve; }) });
 
       try {
         const { finished, outcome, excerptRequests } = await translateOnCloud({
@@ -325,6 +355,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         });
         await storage.putQuickTranslation(finished);
         upsert(finished);
+        answer(finished);
         await dropSuperseded(finished, replaces);
         countRequest(outcome.providerId, outcome.result, 0);
         for (const request of excerptRequests) countRequest(request.providerId, request);
@@ -348,6 +379,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
           // Shown anyway; it is lost on reload, as a card would be.
         }
         upsert(failed);
+        answer(failed);
         if (failed.usage) {
           countRequest(failed.providerId, { usage: failed.usage, costUsd: failed.costUsd ?? null }, 0);
         }
@@ -355,6 +387,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         return failed;
       } finally {
         inFlightRef.current.delete(cacheKey);
+        requestsOut.delete(cacheKey);
         endActivity();
       }
     },
@@ -381,6 +414,18 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   runRef.current = run;
   const keyForRef = useRef(keyFor);
   keyForRef.current = keyFor;
+
+  // Asks for nothing: Back is not a tap, so it spends nothing. Nor on machine
+  // vowelling, until the paragraph is tapped again: a vowelling discarded, or
+  // still out, before the note was opened is not known to this open.
+  const unvowelledRef = useRef(reopened);
+  const reopenedRef = useRef(false);
+  useEffect(() => {
+    const block = reopenedRef.current ? undefined : blocks.find((candidate) => candidate.id === reopened);
+    if (!block) return;
+    reopenedRef.current = true;
+    void runRef.current(block, { storedOnly: true });
+  }, [blocks, reopened]);
 
   const servedRef = useRef(served);
   servedRef.current = served;
@@ -425,15 +470,18 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * nothing is shown for it yet, or close it. A failed row is shown, not
    * retried: a retry spends a request and is the reader's call (Retry). With
    * no Gemini key the paragraph does not open — there is nothing to show, and
-   * an open paragraph showing nothing would take the next tap to close. Once
+   * an open paragraph showing nothing would take the next tap to close —
+   * unless its sharḥ has something to say (`showsWithout`). Once
    * what it shows is a translation, the paragraphs after it are translated
    * ahead; after a failure, nothing is. A block with no words opens nothing.
    */
   const toggle = useCallback(
     (block: Block) => {
       if (nothingToTranslate(block)) return;
+      if (unvowelledRef.current === block.id) unvowelledRef.current = undefined;
       if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
         setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        if (showsWithout(block)) setOpen((was) => new Set(was).add(block.id));
         return;
       }
       if (open.has(block.id)) {
@@ -458,7 +506,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         if (result?.status === 'complete') void translateAheadOf(block, runId);
       });
     },
-    [open, run, shownFor, translateAheadOf],
+    [open, run, shownFor, showsWithout, translateAheadOf],
   );
 
   /** Retry a failed row: asked again, and on success it replaces the row. */
@@ -592,6 +640,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   useEffect(() => {
     if (!vowellingOn || !inReadingMode) return;
     for (const id of open) {
+      if (id === unvowelledRef.current) continue;
       const block = blocks.find((candidate) => candidate.id === id);
       const row = block ? shownFor(block) : undefined;
       // A served card is not a quick row: Reading mode vowels quick rows only
@@ -675,7 +724,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
     aheadRunRef.current++;
   }, []);
 
-  return { rows, inline, notice, setNotice, toggle, retry, run, keyFor, stopAhead, isStale, remove };
+  return { rows, open, inline, notice, setNotice, toggle, retry, run, keyFor, stopAhead, isStale, remove };
 }
 
 /** Machine vowelling asked for and not shown: in flight, or discarded and why. */

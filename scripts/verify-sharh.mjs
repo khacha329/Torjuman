@@ -21,6 +21,18 @@
 //   - Unlink: no active link, both rows kept;
 //   - a linked sharḥ deleted from the Library: said, and the link kept.
 //
+// Then the reader (PR 6), on a second pair of books, in Reading mode:
+//   - under a tapped paragraph, below its translation and while that is still
+//     awaited: one closed line for two notes, their previews once tapped, the
+//     preview at once for a single note; "not sure", "no note of its own",
+//     "not found"; nothing under a heading, and nothing in Study;
+//   - a note opens the sharḥ at its first line, lit for a moment, and the
+//     sharḥ's saved place stays unwritten until the reader scrolls there;
+//   - Back returns to the paragraph with its translation and its list open,
+//     and asks for nothing, even where the translation was still on its way;
+//   - with no key and no network the line is there all the same, also in the
+//     installed app started with no network.
+//
 // The four profiles run at once, each in a context (so a database) of its own.
 // Screenshots go to .verify/sharh/<profile>/ (gitignored). Every sentence is
 // invented, so they may be published with a PR.
@@ -44,6 +56,8 @@ const PROSE = 881003;
 const HUGE = 881004;
 const PARTIAL = 881005;
 const WRONG = 881006;
+const READ_MATN = 881011;
+const READ_SHARH = 881012;
 
 // ---------------------------------------------------------------- the books
 
@@ -79,6 +93,32 @@ const hugePages = Array.from({ length: 102 }, () => [
   Array.from({ length: 50 }, (_, i) => `كلمة (${digits(i + 1)})`).join(' '), LINE,
   ...Array.from({ length: 50 }, (_, i) => `(${digits(i + 1)}) توضيح.`),
 ]);
+
+// The reader's pair. The matn is a heading and 60 paragraphs; paragraph `n` is block `n`.
+const paragraphOf = (n) => sentence(200 + n);
+const halves = (text) => {
+  const words = text.split(' ');
+  return [words.slice(0, 8).join(' '), words.slice(8).join(' ')];
+};
+const TWO = 10;
+const NEXT = 11;
+const ONE = 12;
+const ABSENT = 13;
+const UNSURE = 14;
+const LATER = 20;
+const [twoA, twoB] = halves(paragraphOf(TWO));
+const [unsureA, unsureB] = halves(paragraphOf(UNSURE));
+const filler = (n) => Array.from({ length: 6 }, (_, i) => `سطر ${digits(i + 1)} من صفحة ${digits(n)} يطيل الكلام عن أحوال البستان وأهله في كل موسم من مواسم السنة.`);
+const READ_BOOKS = [
+  [READ_MATN, 'واحة الزيتون', [['#أعمال الواحة', ...Array.from({ length: 60 }, (_, i) => paragraphOf(i + 1))]]],
+  [READ_SHARH, 'شرح واحة الزيتون', [
+    [`${twoA} (١) ${twoB} (٢)`, LINE, '(١) توضيح النصف الأول من الكلام.', '(٢) توضيح النصف الثاني، وهو يطول.', '........', 'ثم زاد فيه سطرا.', 'ثم زاد فيه سطرا.'],
+    [paragraphOf(NEXT), LINE, 'وتمام الكلام في الصفحة التالية.', ...filler(2)],
+    [`${paragraphOf(ONE)} (١)`, LINE, '(١) توضيح وحيد.', ...filler(3)],
+    [`${unsureA} (١) ${unsureB} (١)`, LINE, '(١) توضيح لا يعرف موضعه.', ...filler(4)],
+    ...Array.from({ length: 20 }, (_, i) => [`${paragraphOf(LATER + i)} (١)`, LINE, `(١) توضيح لاحق رقم ${digits(i)}.`, ...filler(5 + i)]),
+  ]],
+];
 
 const BOOKS = [
   [MATN, 'بستان النخيل', matnPages],
@@ -308,6 +348,254 @@ async function runProfile(browser, base, name, viewport, colorScheme) {
   await context.close();
 }
 
+/** Gemini's answer to one paragraph, as its stream sends it. */
+const reply = (arabic, english) => ({
+  status: 200,
+  headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' },
+  body: `data: ${JSON.stringify({
+    candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify([{ type: 'prose', arabic, english }]) }] }, finishReason: 'STOP' }],
+    usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
+  })}\n\n`,
+});
+
+async function runReader(browser, base, name, viewport, colorScheme) {
+  const dir = join(OUT, name);
+  mkdirSync(dir, { recursive: true });
+  const context = await browser.newContext({
+    viewport, colorScheme, hasTouch: true, isMobile: true, deviceScaleFactor: 2, serviceWorkers: 'block', locale: 'en-US',
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  const is = (label, actual, expected) => check(name, `reader: ${label}`, actual, expected);
+  page.on('pageerror', (error) => is('no error on the page', error.message, null));
+  const asked = [];
+  let holding = null;
+  let tapped = 0;
+  await page.route((url) => !url.href.startsWith(base), async (route) => {
+    const request = route.request();
+    if (!request.url().includes('generativelanguage') || request.method() !== 'POST') return route.abort();
+    asked.push(request.url());
+    if (holding) await holding.gate;
+    return route.fulfill(reply(paragraphOf(tapped), `English number ${asked.length}`)).catch(() => {});
+  });
+  const hold = () => {
+    let release;
+    const gate = new Promise((done) => { release = done; });
+    holding = { gate };
+    return () => { holding = null; release(); };
+  };
+  const shot = (file) => page.screenshot({ path: join(dir, `${file}.png`) });
+  const id = (book, sheet, row) => `shamela-${book}:p${sheet}:${row}`;
+  const block = (blockId) => page.locator(`p[data-block-id="${blockId}"]`);
+  const matnBlock = (n) => id(READ_MATN, 1, n);
+  const tap = (n) => {
+    tapped = n;
+    return block(matnBlock(n)).tap();
+  };
+  const line = (n) => page.locator(`[data-matn-sharh="${matnBlock(n)}"]`);
+  const translation = (n) => page.locator(`[data-quick-translation="${matnBlock(n)}"]`);
+  const positions = async () => (await idb(page, 'all', 'positions')).map((row) => row.bookId).sort();
+  const openAt = async (n) => {
+    await page.goto(`${base}#/`);
+    await page.goto(`${base}#/read/shamela-${READ_MATN}/${encodeURIComponent(matnBlock(n))}`);
+    await block(matnBlock(n)).waitFor();
+    await page.waitForTimeout(700);
+  };
+  /** Where a block's top stands under the header, in px, once the page is still. */
+  const underHeader = async (blockId) => {
+    await block(blockId).waitFor();
+    await page.waitForTimeout(700);
+    return page.evaluate((wanted) => Math.round(
+      document.querySelector(`p[data-block-id="${wanted}"]`).parentElement.getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom,
+    ), blockId);
+  };
+  const near = (px) => Math.abs(px) <= 24;
+
+  await page.goto(base);
+  await page.evaluate((matn) => {
+    localStorage.setItem('shamela-reader.onboarded', '1');
+    localStorage.setItem('shamela-reader.catalogOffered', '1');
+    localStorage.setItem('shamela-reader.gemini-api-key', 'not-a-real-key');
+    localStorage.setItem(`shamela-reader.reading-mode.shamela-${matn}`, 'reading');
+  }, READ_MATN);
+  await page.reload();
+  await page.getByText('No books yet').waitFor();
+  const seeds = READ_BOOKS.map(rowsOf);
+  for (const store of ['books', 'pages', 'blocks']) await idb(page, 'put', store, seeds.flatMap((seed) => seed[store]));
+
+  // No link: a tap translates and nothing is said of a sharḥ.
+  await openAt(30);
+  await tap(30);
+  await translation(30).getByText('English number').waitFor();
+  is('no sharḥ linked: no line', await page.locator('[data-matn-sharh]').count(), 0);
+
+  await page.goto(`${base}#/sharh/shamela-${READ_MATN}`);
+  await page.locator('button').filter({ has: page.getByText('شرح واحة الزيتون', { exact: true }) }).tap();
+  await page.getByText('23 of 24 notes matched').waitFor();
+
+  // Two notes: a closed line, there before the translation is.
+  await openAt(TWO);
+  let release = hold();
+  await tap(TWO);
+  await line(TWO).getByText('· 2 notes').waitFor();
+  await translation(TWO).getByText('Translating…').waitFor();
+  is('two notes: one closed line, while the translation is awaited', [
+    await translation(TWO).getByText('Translating…').count(), await line(TWO).locator('[data-sharh-note]').count(),
+  ], [1, 0]);
+  release();
+  await translation(TWO).getByText('English number').waitFor();
+  is('  under the translation', await page.evaluate(([a, b]) =>
+    document.querySelector(a).getBoundingClientRect().bottom <= document.querySelector(b).getBoundingClientRect().top,
+  [`[data-quick-translation="${matnBlock(TWO)}"]`, `[data-matn-sharh="${matnBlock(TWO)}"]`]), true);
+  await shot('10-reader-closed');
+  await line(TWO).getByRole('button').tap();
+  const previews = line(TWO).locator('[data-sharh-note]');
+  const arabicOf = (n) => previews.nth(n).locator('[lang=ar]').allTextContents();
+  is('tapped: both previews, each with the matn words it explains', [(await arabicOf(0)), (await arabicOf(1))[0]], [[twoA, '(١) توضيح النصف الأول من الكلام.'], twoB]);
+  is('  and the length of the one that runs over a page', [await previews.nth(0).getByText('pages').count(), await previews.nth(1).getByText('2 pages').count()], [0, 1]);
+  const second = (await arabicOf(1))[1];
+  is('  no dotted line, and a repeated line once', [second.includes('....'), second.split('ثم زاد فيه سطرا').length - 1, second.includes(paragraphOf(NEXT))], [false, 1, false]);
+  await shot('11-reader-previews');
+
+  // Into the sharḥ at the second note, and Back.
+  await page.waitForTimeout(1200);
+  const before = asked.length;
+  const places = await positions();
+  const note = id(READ_SHARH, 1, 3);
+  await previews.nth(1).tap();
+  await block(note).waitFor();
+  is('a note opens the sharḥ at its first line', near(await underHeader(note)), true);
+  is('  lit', await block(note).evaluate((element) => element.className.includes('bg-flash')), true);
+  await shot('12-sharh-opened');
+  await page.waitForTimeout(1200);
+  is('  and its saved place is not written', await positions(), places);
+  await page.goBack();
+  await translation(TWO).getByText('English number').waitFor();
+  await line(TWO).locator('[data-sharh-note]').first().waitFor();
+  is('Back: the paragraph under the header, its translation and its list open', near(await underHeader(matnBlock(TWO))), true);
+  is('  and nothing was asked for', asked.length, before);
+  is('  the return is used once', await page.evaluate(() => history.state?.matnReturn ?? null), null);
+  await shot('13-back');
+
+  // The other kinds of paragraph.
+  await block(matnBlock(NEXT)).scrollIntoViewIfNeeded();
+  await tap(NEXT);
+  await line(NEXT).getByText('No note of its own').waitFor();
+  await shot('14-no-note');
+  await line(NEXT).getByRole('button').tap();
+  is('no note of its own: the next note opens', near(await underHeader(id(READ_SHARH, 3, 2))), true);
+  // The reader's own scroll there saves the sharḥ's place, and Back still returns.
+  await page.mouse.wheel(0, 500);
+  await page.waitForFunction(() => !location.hash.includes('%3A'));
+  is('  scrolled there: its place is saved', (await positions()).includes(`shamela-${READ_SHARH}`), true);
+  await page.goBack();
+  is('  and Back returns to the paragraph all the same', near(await underHeader(matnBlock(NEXT))), true);
+
+  // The address still named the paragraph the matn was opened at, another one.
+  await page.mouse.wheel(0, 500);
+  is('  scrolled after that: no block is left in the address', await page.waitForFunction(() => !location.hash.includes('%3A')).then(() => true, () => false), true);
+
+  await openAt(ABSENT);
+  await tap(ABSENT);
+  await line(ABSENT).getByText('Not found in the sharh').waitFor();
+  await tap(UNSURE);
+  await line(UNSURE).getByText('Not sure', { exact: true }).waitFor();
+  is('an unsure note: its one preview says so', await line(UNSURE).locator('[data-sharh-note]').count(), 1);
+  await shot('15-not-sure');
+
+  // Left while the translation was on its way.
+  await openAt(LATER + 5);
+  await page.waitForTimeout(500);
+  release = hold();
+  const sent = asked.length;
+  await tap(LATER + 5);
+  await line(LATER + 5).locator('[data-sharh-note]').tap();
+  await block(id(READ_SHARH, 10, 2)).waitFor();
+  await page.goBack();
+  await translation(LATER + 5).getByText('Translating…').waitFor();
+  is('Back while the translation is on its way: awaited, not asked for again', asked.length - sent, 1);
+  release();
+  await translation(LATER + 5).getByText('English number').waitFor();
+
+  // Machine vowelling on, and discarded: Back must not pay for it again.
+  await openAt(LATER + 8);
+  await idb(page, 'put', 'settings', [{
+    ...(await idb(page, 'all', 'settings'))[0], key: 'app', experimentalFeatures: true, machineVowelling: true, showVowelling: true, translateAhead: 0,
+  }]);
+  await page.reload();
+  await block(matnBlock(LATER + 8)).waitFor();
+  await page.waitForTimeout(700);
+  await tap(LATER + 8);
+  await translation(LATER + 8).getByText('Machine vowelling discarded').waitFor();
+  const vowelled = asked.length;
+  await line(LATER + 8).locator('[data-sharh-note]').tap();
+  await block(id(READ_SHARH, 13, 2)).waitFor();
+  await page.goBack();
+  await translation(LATER + 8).getByText('English number').waitFor();
+  await page.waitForTimeout(700);
+  is('Back asks for no vowelling either', asked.length, vowelled);
+
+  // A heading, then no key and no network, then Study.
+  await openAt(1);
+  await tap(0);
+  await translation(0).getByText('English number').waitFor();
+  is('a heading: nothing of the sharḥ', await line(0).count(), 0);
+  await page.evaluate(() => localStorage.removeItem('shamela-reader.gemini-api-key'));
+  await openAt(LATER + 15);
+  await page.waitForTimeout(500);
+  const unkeyed = asked.length;
+  await context.setOffline(true);
+  await tap(LATER + 15);
+  await line(LATER + 15).locator('[data-sharh-note]').waitFor();
+  await shot('16-no-key');
+  is('no key, no network: the preview is there, and nothing was asked for', [await translation(LATER + 15).count(), asked.length], [0, unkeyed]);
+  await line(LATER + 15).locator('[data-sharh-note]').tap();
+  is('  and it opens', near(await underHeader(id(READ_SHARH, 20, 2))), true);
+  // With no service worker here, the matcher's file needs the server again; runOffline has one.
+  await context.setOffline(false);
+  await page.goBack();
+  await line(LATER + 15).locator('[data-sharh-note]').waitFor();
+  is('  and Back, with the line still open', near(await underHeader(matnBlock(LATER + 15))), true);
+  is('nothing is wider than the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.getByRole('button', { name: 'Study', exact: true }).tap();
+  is('Study: no line', await page.locator('[data-matn-sharh]').count(), 0);
+  await context.close();
+}
+
+/** The installed app with no network from its start: the service worker holds the matcher's file too. */
+async function runOffline(browser, base) {
+  const context = await browser.newContext({ viewport: { width: 960, height: 600 }, hasTouch: true, isMobile: true, locale: 'en-US' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  await page.goto(base);
+  await page.evaluate((matn) => {
+    localStorage.setItem('shamela-reader.onboarded', '1');
+    localStorage.setItem('shamela-reader.catalogOffered', '1');
+    localStorage.setItem(`shamela-reader.reading-mode.shamela-${matn}`, 'reading');
+  }, READ_MATN);
+  await page.reload();
+  await page.getByText('No books yet').waitFor();
+  const seeds = READ_BOOKS.map(rowsOf);
+  for (const store of ['books', 'pages', 'blocks']) await idb(page, 'put', store, seeds.flatMap((seed) => seed[store]));
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await context.setOffline(true);
+  await page.goto(`${base}#/sharh/shamela-${READ_MATN}`);
+  await page.reload();
+  await page.locator('button').filter({ has: page.getByText('شرح واحة الزيتون', { exact: true }) }).tap();
+  await page.getByText('23 of 24 notes matched').waitFor();
+  const paragraph = `shamela-${READ_MATN}:p1:${LATER}`;
+  await page.goto(`${base}#/read/shamela-${READ_MATN}/${encodeURIComponent(paragraph)}`);
+  await page.reload();
+  await page.locator(`p[data-block-id="${paragraph}"]`).tap();
+  const note = page.locator(`[data-matn-sharh="${paragraph}"] [data-sharh-note]`);
+  await note.tap();
+  await page.locator(`p[data-block-id="shamela-${READ_SHARH}:p5:2"]`).waitFor();
+  await page.goBack();
+  await note.waitFor();
+  check('offline', 'linked, opened and returned with no network at all', await note.count(), 1);
+  await context.close();
+}
+
 const own = process.env.VERIFY_URL
   ? null
   : await preview({ preview: { port: 4179, strictPort: false }, logLevel: 'warn' });
@@ -316,13 +604,18 @@ const browser = await chromium.launch();
 try {
   const profiles = [['960x600', { width: 960, height: 600 }], ['600x960', { width: 600, height: 960 }]]
     .flatMap(([size, viewport]) => ['light', 'dark'].map((theme) => [`${size}-${theme}`, viewport, theme]));
+  // One after the other in a profile: eight pages at once would slow each other down.
+  const offline = runOffline(browser, base).catch((error) => check('offline', 'ran to its end', error.message, null));
   await Promise.all(profiles.map(async ([name, viewport, theme]) => {
-    try {
-      await runProfile(browser, base, name, viewport, theme);
-    } catch (error) {
-      check(name, 'ran to its end', error.message, null);
+    for (const run of [runProfile, runReader]) {
+      try {
+        await run(browser, base, name, viewport, theme);
+      } catch (error) {
+        check(name, `${run.name} ran to its end`, error.message, null);
+      }
     }
   }));
+  await offline;
 } finally {
   await browser.close();
   await own?.close();

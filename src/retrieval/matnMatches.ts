@@ -96,7 +96,7 @@ export function summarise({ result, choices }: Pick<MatnSharhLink, 'result' | 'c
  * find, 15 are typed as headings, and leaving out the repeats too leaves 12. Four words of five are
  * enough, since the two printings differ by a word here and there.
  */
-function headingIds(blocks: readonly Block[]): Set<string> {
+export function headingIds(blocks: readonly Block[]): Set<string> {
   const headings = new Set<string>();
   let title: Set<string> | null = null;
   for (const { id, type, text } of blocks) {
