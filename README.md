@@ -67,6 +67,7 @@ src/
     providers/       Anthropic, Gemini, and the registry of both
     offline/         the on-device model
   library/           moving a book or a whole tablet, the relay
+  madhhab/           which school a paragraph speaks for (not called yet)
   share/             encrypted shared chapters
   catalog/           the recommended books and batch import
   ui/                screens; reader/ and settings/ hold most of it
@@ -1384,6 +1385,19 @@ and a note whose number its page prints twice in the matn is never confident.
 Measured on two pairs counted by hand (`npm run measure:matn-sharh`,
 2026-12-24): confident 152 of 177 with none wrong, and 122 of 136 with one
 wrong. A match is synchronous and takes up to 0.3 s on the owner's PC.
+
+**Which school a paragraph speaks for is worked out by rules, and nothing
+calls them yet.** (`docs/plans/madhhab-colours.md`, PR 1.) They were tuned on
+al-Fiqh ʿalā al-Madhāhib al-Arbaʿa (Shamela 9849). `madhhab/strips.ts` reads the
+book in order: a label that opens a paragraph starts a school's opinion,
+paragraphs without one carry it on, and whatever might end it does. The main
+text and the footnotes each have a running opinion of their own.
+`madhhab/names.ts` finds the school names inside a paragraph. Misprints of a
+name are listed one by one (`madhhab/schools.ts`), not matched by likeness,
+because «المالية» is one letter from «المالكية». `npm run verify:madhhab` checks
+every rule on invented text; `npm run measure:madhhab` scores them on the pages
+labelled by hand (owner's PC). Its open run takes the locked pages out of the
+book before a rule sees it, and its `--locked-once` run refuses to run twice.
 
 **The biography sheet and the sharḥ card draw their Arabic as the reader
 does.** Since step 5 the sheet's header, its candidate names and the

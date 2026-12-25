@@ -1,7 +1,7 @@
 # Madhhab colours in comparative fiqh books
 
-Status: **approved by the owner, 2026-12-25**, labels checked and frozen. No code
-yet. Next: PR 1 (steps 2 to 4), in a fresh session.
+Status: **approved by the owner, 2026-12-25**, labels checked and frozen.
+PR 1: steps 2 and 3 built. Next: step 4, the one locked measurement.
 Base commit: aeff5fa   Branch: claude/madhhab-colours
 
 ## Goal
@@ -104,12 +104,13 @@ Two rules, found by going through this session's record. The labels are unchange
 
 No example here comes from a locked page. The whole-book counts below, except
 «اهـ», were made before the draw, so they include pages locked later. The final
-score is reported **with and without** these three paragraphs; the pass marks
-apply to the score with them.
+score is reported **with and without** these three paragraphs, and the strip
+marks must pass **both ways** (the owner, 2026-12-25).
 
 ## Pass marks
 
-Measured **once**, on the locked half, the rules run over the whole book.
+Measured **once**, on the locked half, the rules run over the whole book. The
+strip marks must pass both with and without the three paragraphs above.
 
 | Part | Mark |
 |---|---|

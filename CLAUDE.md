@@ -38,6 +38,7 @@ The owner is on a small plan.
 | `npm run verify:library` | the Library's order, pins, folders |
 | `npm run verify:catalog-batch` | the catalog's batch import, `catalog/`, the turath road (~1.5 min) |
 | `npm run verify:share` | shared chapters, `quran/divisions.ts` |
+| `npm run verify:madhhab` | `madhhab/` (invented text, seconds) |
 | `npm run verify:markup` | shared UI pieces (~13 min) |
 | `npm run verify:contrast` | colours, `index.css`, the theme (the deploy runs it) |
 | `npm run layers -- --check` | imports (the deploy runs it) |
