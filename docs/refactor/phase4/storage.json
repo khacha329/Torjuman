@@ -4,7 +4,7 @@
   "scenarios": {
     "bundle/fresh": {
       "schema": {
-        "version": 15,
+        "version": 16,
         "stores": [
           {"name":"biographyEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"blocks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookOrder","keyPath":["bookId","order"],"unique":false,"multiEntry":false},{"name":"byPage","keyPath":"pageId","unique":false,"multiEntry":false}]},
@@ -32,6 +32,7 @@
           {"name":"quranVerses","keyPath":"reference","autoIncrement":false,"indexes":[]},
           {"name":"settings","keyPath":"key","autoIncrement":false,"indexes":[]},
           {"name":"shareRecords","keyPath":"id","autoIncrement":false,"indexes":[]},
+          {"name":"shareVisits","keyPath":["shareId","kind","id"],"autoIncrement":false,"indexes":[]},
           {"name":"sharhCards","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"tocNodes","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"wordGlosses","keyPath":"word","autoIncrement":false,"indexes":[]}
@@ -40,19 +41,20 @@
       "pageErrors": [],
       "consoleErrors": []
     },
-    "bundle/upgrade-v1base": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v7": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v8": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v9": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v10": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v11": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v12": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v13": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v14": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/reopen-v15": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v1base": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v7": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v8": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v9": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v10": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v11": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v12": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v13": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v14": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v15": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/reopen-v16": {"schema":{"version":16,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
     "harness/fresh": {
       "schema": {
-        "version": 15,
+        "version": 16,
         "stores": [
           {"name":"biographyEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"blocks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookOrder","keyPath":["bookId","order"],"unique":false,"multiEntry":false},{"name":"byPage","keyPath":"pageId","unique":false,"multiEntry":false}]},
@@ -80,12 +82,13 @@
           {"name":"quranVerses","keyPath":"reference","autoIncrement":false,"indexes":[]},
           {"name":"settings","keyPath":"key","autoIncrement":false,"indexes":[]},
           {"name":"shareRecords","keyPath":"id","autoIncrement":false,"indexes":[]},
+          {"name":"shareVisits","keyPath":["shareId","kind","id"],"autoIncrement":false,"indexes":[]},
           {"name":"sharhCards","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"tocNodes","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"wordGlosses","keyPath":"word","autoIncrement":false,"indexes":[]}
         ]
       },
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [],
@@ -113,6 +116,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -120,8 +124,8 @@
       "localStorage": []
     },
     "harness/upgrade-v1base": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [
@@ -180,6 +184,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [
           {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
@@ -191,8 +196,8 @@
       "localStorage": []
     },
     "harness/upgrade-v7": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [
@@ -264,6 +269,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [
           {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
@@ -277,8 +283,8 @@
       "localStorage": []
     },
     "harness/upgrade-v8": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -352,6 +358,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [
           {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
@@ -365,8 +372,8 @@
       "localStorage": []
     },
     "harness/upgrade-v9": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -440,6 +447,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -455,8 +463,8 @@
       "localStorage": []
     },
     "harness/upgrade-v10": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -533,6 +541,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -548,8 +557,8 @@
       "localStorage": []
     },
     "harness/upgrade-v11": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -628,6 +637,7 @@
         "shareRecords": [
           {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -643,8 +653,8 @@
       "localStorage": []
     },
     "harness/upgrade-v12": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -727,6 +737,7 @@
         "shareRecords": [
           {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -742,8 +753,8 @@
       "localStorage": []
     },
     "harness/upgrade-v13": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -829,6 +840,7 @@
         "shareRecords": [
           {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -844,8 +856,8 @@
       "localStorage": []
     },
     "harness/upgrade-v14": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -934,6 +946,7 @@
         "shareRecords": [
           {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -948,9 +961,118 @@
       },
       "localStorage": []
     },
-    "harness/reopen-v15": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+    "harness/upgrade-v15": {
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
+      "rows": {
+        "biographyEntries": [
+          {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
+        ],
+        "blocks": [
+          {"id":"shamela-990001:p1:0","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":0,"type":"body","text":"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.","normalized":"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990001:p1:1","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":1,"type":"body","text":"الطهارة شرط الصلاة في هذا المثال.","normalized":"الطهاره شرط الصلاه في هذا المثال.","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990001:p2:2","bookId":"shamela-990001","pageId":"shamela-990001:p2","order":2,"type":"body","text":"باب آخر من النص التجريبي.","normalized":"باب اخر من النص التجريبي.","contentHash":"hash-2","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990002:p1:0","bookId":"shamela-990002","pageId":"shamela-990002:p1","order":0,"type":"body","text":"ترجمة رجل من الرواة، نص تجريبي.","normalized":"ترجمه رجل من الرواه، نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+        ],
+        "bookPlacements": [
+          {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+          {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+          {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+        ],
+        "books": [
+          {"id":"shamela-990001","shamelaId":990001,"title":"كتاب المثال","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000000,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"},
+          {"id":"shamela-990002","shamelaId":990002,"title":"كتاب التراجم","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000001,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"}
+        ],
+        "cards": [
+          {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+          {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+        ],
+        "crawlStates": [
+          {"bookId":"shamela-990001","status":"complete","nextPage":3,"failedPages":[],"updatedAt":1772000000000}
+        ],
+        "dictionaryEntries": [
+          {"id":"dict-b1","bookId":"shamela-990002","root":"كتب","rootDisplay":"كتب","pageIndex":1,"volume":1,"printPage":11}
+        ],
+        "entities": [],
+        "explanationCards": [
+          {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+        ],
+        "glossary": [
+          {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+          {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+        ],
+        "hadithConfirmations": [
+          {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+          {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+        ],
+        "hadiths": [
+          {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+        ],
+        "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+        "marks": [
+          {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+        ],
+        "matnSharhLinks": [
+          {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+          {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+        ],
+        "narratorProfiles": [
+          {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
+          {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
+        ],
+        "pages": [
+          {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990001:p2","bookId":"shamela-990001","pageIndex":2,"volume":1,"printPage":12,"rawHtml":"<p>صفحة 2</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000}
+        ],
+        "positions": [
+          {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+          {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+        ],
+        "profiles": [
+          {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+        ],
+        "quickTranslations": [
+          {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+          {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+        ],
+        "qulCompilations": [
+          {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+        ],
+        "qulEntries": [
+          {"id":"qul-d1|112:1","resourceId":"qul-d1","key":"112:1","value":{"text":"تفسير تجريبي"}},
+          {"id":"qul-d1|112:2","resourceId":"qul-d1","key":"112:2","value":{"text":"تفسير آخر"}}
+        ],
+        "qulResources": [
+          {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","fileName":"synthetic.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000}
+        ],
+        "quranVerses": [
+          {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+        ],
+        "settings": [
+          {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+        ],
+        "shareRecords": [
+          {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+        ],
+        "shareVisits": [],
+        "sharhCards": [
+          {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+        ],
+        "tocNodes": [
+          {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
+          {"id":"shamela-990001:toc1","bookId":"shamela-990001","parentId":null,"title":"الباب الثاني","pageIndex":2,"order":1,"depth":0},
+          {"id":"shamela-990002:toc0","bookId":"shamela-990002","parentId":null,"title":"باب","pageIndex":1,"order":0,"depth":0}
+        ],
+        "wordGlosses": [
+          {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+        ]
+      },
+      "localStorage": []
+    },
+    "harness/reopen-v16": {
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -1044,6 +1166,11 @@
         "shareRecords": [
           {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [
+          {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+          {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+          {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+        ],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -1059,8 +1186,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulResources": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -1135,6 +1262,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -1150,8 +1278,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulEntries": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -1225,6 +1353,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -1240,8 +1369,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulCompilations": {
-      "schema": {"version":15,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":16}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -1316,6 +1445,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -1433,6 +1563,9 @@
         ["listMatnSharhLinks",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["listMatnSharhLinksOfSharh",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putMatnSharhLink",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["listShareVisit",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["putShareVisit",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["deleteShareVisit",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["getHadithConfirmations",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["deleteHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1444,7 +1577,7 @@
         ["deleteQuickTranslation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["exportWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["importWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
-        ["schemaVersion",{"value":15}],
+        ["schemaVersion",{"value":16}],
         ["listStoreNames",{"threw":"Error: StorageAdapter.init() has not been awaited"}],
         ["countStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["readStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1452,12 +1585,12 @@
         ["putStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["clearAllStores",{"rejected":"Error: StorageAdapter.init() has not been awaited"}]
       ],
-      "methodsCovered": 106,
+      "methodsCovered": 109,
       "rows": {"(no database)":[]},
       "localStorage": []
     },
     "family/books": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBook A",{"value":"(undefined)"}],
@@ -1536,6 +1669,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -1543,7 +1677,7 @@
       "localStorage": []
     },
     "family/toc": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putTocNodes",{"value":"(undefined)"}],
@@ -1585,6 +1719,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [
           {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الأول","pageIndex":1,"order":0,"depth":0},
@@ -1596,7 +1731,7 @@
       "localStorage": []
     },
     "family/toc-replace": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         [
@@ -1768,6 +1903,11 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -1875,6 +2015,11 @@
           ],
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
           ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
@@ -1987,6 +2132,11 @@
         "shareRecords": [
           {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [
+          {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+          {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+          {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+        ],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -2000,7 +2150,7 @@
       "localStorage": []
     },
     "family/pages": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putPage shamela-990001 p3",{"value":"(undefined)"}],
@@ -2087,6 +2237,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2094,7 +2245,7 @@
       "localStorage": []
     },
     "family/blocks": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBlocks([])",{"value":"(undefined)"}],
@@ -2226,6 +2377,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2233,7 +2385,7 @@
       "localStorage": []
     },
     "family/entities-dictionary": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putEntities([])",{"value":"(undefined)"}],
@@ -2354,6 +2506,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2361,7 +2514,7 @@
       "localStorage": []
     },
     "family/marks": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putMarks([])",{"value":"(undefined)"}],
@@ -2429,6 +2582,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2436,7 +2590,7 @@
       "localStorage": []
     },
     "family/cards": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putCard a1",{"value":"(undefined)"}],
@@ -2572,6 +2726,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2579,7 +2734,7 @@
       "localStorage": []
     },
     "family/profiles": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putProfile",{"value":"(undefined)"}],
@@ -2645,6 +2800,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2652,7 +2808,7 @@
       "localStorage": []
     },
     "family/glossary": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putGlossaryEntry gloss-b",{"value":"(undefined)"}],
@@ -2709,6 +2865,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2716,7 +2873,7 @@
       "localStorage": []
     },
     "family/retrieval-cache": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putQuranVerse",{"value":"(undefined)"}],
@@ -2782,6 +2939,7 @@
         ],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2789,7 +2947,7 @@
       "localStorage": []
     },
     "family/qul": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putQulResource zeta",{"value":"(undefined)"}],
@@ -2873,6 +3031,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2880,7 +3039,7 @@
       "localStorage": []
     },
     "family/biography": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBiographyEntries",{"value":"(undefined)"}],
@@ -2942,6 +3101,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -2949,7 +3109,7 @@
       "localStorage": []
     },
     "family/crawl-position-settings": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putCrawlState",{"value":"(undefined)"}],
@@ -3023,6 +3183,7 @@
           {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
         ],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -3030,7 +3191,7 @@
       "localStorage": []
     },
     "family/explanation-sharh": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putExplanationCard a1",{"value":"(undefined)"}],
@@ -3087,6 +3248,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [
           {"id":"sharh-b1","bookId":"shamela-990002","kind":"sharh","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -3096,7 +3258,7 @@
       "localStorage": []
     },
     "family/narrators": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putNarratorProfiles([])",{"value":"(undefined)"}],
@@ -3183,6 +3345,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -3190,7 +3353,7 @@
       "localStorage": []
     },
     "family/share-records": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putShareRecord share-1",{"value":"(undefined)"}],
@@ -3247,6 +3410,7 @@
           {"id":"share-1","key":"share-key-share-1","title":"مشاركة share-1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000001,"bytes":512,"blocks":2,"cards":1,"marks":1},
           {"id":"share-2","key":"share-key-share-2","title":"مشاركة share-2","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000002,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -3254,7 +3418,7 @@
       "localStorage": []
     },
     "family/word-glosses": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putWordGloss",{"value":"(undefined)"}],
@@ -3312,6 +3476,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": [
@@ -3322,7 +3487,7 @@
       "localStorage": []
     },
     "family/library-arrangement": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["listBookPlacements (empty)",{"value":[]}],
@@ -3428,6 +3593,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -3435,7 +3601,7 @@
       "localStorage": []
     },
     "family/matn-sharh-links": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["listMatnSharhLinks (empty)",{"value":[]}],
@@ -3522,6 +3688,89 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
+        "sharhCards": [],
+        "tocNodes": [],
+        "wordGlosses": []
+      },
+      "localStorage": []
+    },
+    "family/share-visits": {
+      "schema": {"version":16,"stores":"as today"},
+      "steps": [
+        ["init",{"value":"(undefined)"}],
+        ["listShareVisit (empty)",{"value":[]}],
+        ["putShareVisit a place in A",{"value":"(undefined)"}],
+        ["putShareVisit a place in B",{"value":"(undefined)"}],
+        ["putShareVisit a translation",{"value":"(undefined)"}],
+        ["putShareVisit another share",{"value":"(undefined)"}],
+        ["putShareVisit the place in A again",{"value":"(undefined)"}],
+        [
+          "listShareVisit visit-a",
+          {
+            "value": [
+              {"shareId":"visit-a","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":9,"updatedAt":1772000000001}},
+              {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+              {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}}
+            ]
+          }
+        ],
+        [
+          "listShareVisit visit-ab",
+          {
+            "value": [
+              {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+            ]
+          }
+        ],
+        ["listShareVisit visit (no such share)",{"value":[]}],
+        ["deleteShareVisit the translation",{"value":"(undefined)"}],
+        ["deleteShareVisit one not there",{"value":"(undefined)"}],
+        ["getReadingPosition A (the visit is not the tablet’s own place)",{"value":"(undefined)"}],
+        ["listQuickTranslations A (nor its own translations)",{"value":[]}],
+        ["deleteBook A",{"value":"(undefined)"}],
+        [
+          "listShareVisit visit-a after deleteBook A",
+          {
+            "value": [
+              {"shareId":"visit-a","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":9,"updatedAt":1772000000001}},
+              {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}}
+            ]
+          }
+        ]
+      ],
+      "rows": {
+        "biographyEntries": [],
+        "blocks": [],
+        "bookPlacements": [],
+        "books": [],
+        "cards": [],
+        "crawlStates": [],
+        "dictionaryEntries": [],
+        "entities": [],
+        "explanationCards": [],
+        "glossary": [],
+        "hadithConfirmations": [],
+        "hadiths": [],
+        "libraryFolders": [],
+        "marks": [],
+        "matnSharhLinks": [],
+        "narratorProfiles": [],
+        "pages": [],
+        "positions": [],
+        "profiles": [],
+        "quickTranslations": [],
+        "qulCompilations": [],
+        "qulEntries": [],
+        "qulResources": [],
+        "quranVerses": [],
+        "settings": [],
+        "shareRecords": [],
+        "shareVisits": [
+          {"shareId":"visit-a","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":9,"updatedAt":1772000000001}},
+          {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+          {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+        ],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -3529,7 +3778,7 @@
       "localStorage": []
     },
     "family/hadith-confirmations": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["getHadithConfirmations A (empty)",{"value":[]}],
@@ -3637,6 +3886,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -3644,7 +3894,7 @@
       "localStorage": []
     },
     "family/quick-translations": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["listQuickTranslations A (empty)",{"value":[]}],
@@ -3811,6 +4061,7 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -3818,7 +4069,7 @@
       "localStorage": []
     },
     "family/raw-store-io": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         [
@@ -3859,6 +4110,14 @@
         ],
         ["countStoreRows glossary",{"value":2}],
         ["countStoreRows (no such store)",{"rejected":"Error: This database has no \"nope\" store."}],
+        [
+          "countStoreRows shareVisits (stays on the device)",
+          {"rejected":"Error: This database has no \"shareVisits\" store."}
+        ],
+        [
+          "putStoreRows shareVisits (stays on the device)",
+          {"rejected":"Error: This database has no \"shareVisits\" store."}
+        ],
         [
           "readStoreRows blocks, first 3",
           {
@@ -4016,6 +4275,11 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -4056,6 +4320,11 @@
         "quranVerses": [],
         "settings": [],
         "shareRecords": [],
+        "shareVisits": [
+          {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+          {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+          {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+        ],
         "sharhCards": [],
         "tocNodes": [],
         "wordGlosses": []
@@ -4063,7 +4332,7 @@
       "localStorage": []
     },
     "delete-book": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["countBlocks A",{"value":4097}],
@@ -4274,6 +4543,11 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"},
             {"id":"sharh-b1","bookId":"shamela-990002","kind":"sharh","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
@@ -4373,6 +4647,11 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-b1","bookId":"shamela-990002","kind":"sharh","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -4461,6 +4740,11 @@
         "shareRecords": [
           {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [
+          {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+          {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+          {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+        ],
         "sharhCards": [
           {"id":"sharh-b1","bookId":"shamela-990002","kind":"sharh","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -4475,14 +4759,14 @@
     },
     "work-backup": {
       "export": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
             "exportWork",
             {
               "value": {
-                "version": 15,
+                "version": 16,
                 "exportedAt": 1772357400000,
                 "referencedBooks": [
                   {"shamelaId":990001,"bookId":"shamela-990001","title":"كتاب المثال"},
@@ -4564,7 +4848,7 @@
             }
           ]
         ],
-        "file": {"bytes":7895,"sha256":"28a1adbaee49fc054ef9b8141701b0004029ebbbb4d6c24e311850a83f91b908"},
+        "file": {"bytes":7895,"sha256":"d25137b26b4b3348d55d185cb232eae73b8445073e5c0a4827e6a41dc513d7cf"},
         "rows": {
           "biographyEntries": [
             {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -4658,6 +4942,11 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -4681,7 +4970,7 @@
         ]
       },
       "import-fresh": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4780,6 +5069,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -4795,7 +5085,7 @@
         ]
       },
       "import-without-shareRecords": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4892,6 +5182,7 @@
             {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
           ],
           "shareRecords": [],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -4907,7 +5198,7 @@
         ]
       },
       "import-without-qulCompilations": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5004,6 +5295,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -5019,7 +5311,7 @@
         ]
       },
       "import-without-library-arrangement": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5114,6 +5406,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -5129,7 +5422,7 @@
         ]
       },
       "import-without-hadithConfirmations": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5225,6 +5518,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -5240,7 +5534,7 @@
         ]
       },
       "import-without-quickTranslations": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5336,6 +5630,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -5351,7 +5646,7 @@
         ]
       },
       "import-version-14": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5421,6 +5716,7 @@
             "quranVerses": [],
             "settings": [],
             "shareRecords": [],
+            "shareVisits": [],
             "sharhCards": [],
             "tocNodes": [],
             "wordGlosses": []
@@ -5496,6 +5792,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -5511,7 +5808,7 @@
         ]
       },
       "import-joins-links": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5581,6 +5878,7 @@
             "quranVerses": [],
             "settings": [],
             "shareRecords": [],
+            "shareVisits": [],
             "sharhCards": [],
             "tocNodes": [],
             "wordGlosses": []
@@ -5657,6 +5955,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -5672,7 +5971,7 @@
         ]
       },
       "import-missing-books": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5773,6 +6072,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -5788,7 +6088,7 @@
         ]
       },
       "import-over-existing": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5888,6 +6188,7 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -5905,7 +6206,7 @@
     },
     "book-transfer": {
       "export": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           ["exportBook shamela-990001",{"value":{"type":""}}],
@@ -6038,6 +6339,11 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -6064,7 +6370,7 @@
         ]
       },
       "import-fresh": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -6189,6 +6495,7 @@
           "quranVerses": [],
           "settings": [],
           "shareRecords": [],
+          "shareVisits": [],
           "sharhCards": [],
           "tocNodes": [
             {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
@@ -6202,7 +6509,7 @@
         "localStorage": []
       },
       "import-conflict": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -6345,6 +6652,7 @@
             "quranVerses": [],
             "settings": [],
             "shareRecords": [],
+            "shareVisits": [],
             "sharhCards": [
               {"id":"sharh-kept","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
             ],
@@ -6406,6 +6714,7 @@
             "quranVerses": [],
             "settings": [],
             "shareRecords": [],
+            "shareVisits": [],
             "sharhCards": [
               {"id":"sharh-kept","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
             ],
@@ -6467,6 +6776,7 @@
             "quranVerses": [],
             "settings": [],
             "shareRecords": [],
+            "shareVisits": [],
             "sharhCards": [
               {"id":"sharh-kept","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
             ],
@@ -6534,6 +6844,7 @@
           "quranVerses": [],
           "settings": [],
           "shareRecords": [],
+          "shareVisits": [],
           "sharhCards": [
             {"id":"sharh-kept","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -6546,7 +6857,7 @@
         "localStorage": []
       },
       "import-one-block-short": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -6585,6 +6896,7 @@
           "quranVerses": [],
           "settings": [],
           "shareRecords": [],
+          "shareVisits": [],
           "sharhCards": [],
           "tocNodes": [],
           "wordGlosses": []
@@ -6594,7 +6906,7 @@
     },
     "device-transfer": {
       "export": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -6610,9 +6922,9 @@
           "without-keys": {
             "type": "application/gzip",
             "bytes": 13682,
-            "sha256": "dade683889a75983d80f77d957e24c9a69a8ddfb76d0c2e64944d7b4cba192d9",
+            "sha256": "6793e340528a86ad4656bba14694fedd50daa95ae338fe2783f95d294a09d16f",
             "lines": [
-              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":15,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"matnSharhLinks\":2,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":false}",
+              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":16,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"matnSharhLinks\":2,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":false}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"blocks\",\"rows\":[{\"id\":\"shamela-990001:p1:0\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":0,\"type\":\"body\",\"text\":\"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.\",\"normalized\":\"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p1:1\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":1,\"type\":\"body\",\"text\":\"الطهارة شرط الصلاة في هذا المثال.\",\"normalized\":\"الطهاره شرط الصلاه في هذا المثال.\",\"contentHash\":\"hash-1\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p2:2\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p2\",\"order\":2,\"type\":\"body\",\"text\":\"باب آخر من النص التجريبي.\",\"normalized\":\"باب اخر من النص التجريبي.\",\"contentHash\":\"hash-2\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990002:p1:0\",\"bookId\":\"shamela-990002\",\"pageId\":\"shamela-990002:p1\",\"order\":0,\"type\":\"body\",\"text\":\"ترجمة رجل من الرواة، نص تجريبي.\",\"normalized\":\"ترجمه رجل من الرواه، نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null}]}",
               "{\"kind\":\"rows\",\"store\":\"bookPlacements\",\"rows\":[{\"shamelaId\":990001,\"pinned\":false,\"position\":0,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000},{\"shamelaId\":990002,\"pinned\":true,\"position\":0,\"folderId\":null,\"updatedAt\":1772000000000},{\"shamelaId\":990004,\"pinned\":false,\"position\":1,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000}]}",
@@ -6650,9 +6962,9 @@
           "with-keys": {
             "type": "application/gzip",
             "bytes": 14024,
-            "sha256": "d33a018f3963abe1800a20165e62c44ec6a21e366441294746d7553d1b1a3e30",
+            "sha256": "f66b3addd4718540040728fee88a82d42c742632f7eb722baf869aa06157612b",
             "lines": [
-              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":15,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"matnSharhLinks\":2,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
+              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":16,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"matnSharhLinks\":2,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"blocks\",\"rows\":[{\"id\":\"shamela-990001:p1:0\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":0,\"type\":\"body\",\"text\":\"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.\",\"normalized\":\"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p1:1\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":1,\"type\":\"body\",\"text\":\"الطهارة شرط الصلاة في هذا المثال.\",\"normalized\":\"الطهاره شرط الصلاه في هذا المثال.\",\"contentHash\":\"hash-1\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p2:2\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p2\",\"order\":2,\"type\":\"body\",\"text\":\"باب آخر من النص التجريبي.\",\"normalized\":\"باب اخر من النص التجريبي.\",\"contentHash\":\"hash-2\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990002:p1:0\",\"bookId\":\"shamela-990002\",\"pageId\":\"shamela-990002:p1\",\"order\":0,\"type\":\"body\",\"text\":\"ترجمة رجل من الرواة، نص تجريبي.\",\"normalized\":\"ترجمه رجل من الرواه، نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null}]}",
               "{\"kind\":\"rows\",\"store\":\"bookPlacements\",\"rows\":[{\"shamelaId\":990001,\"pinned\":false,\"position\":0,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000},{\"shamelaId\":990002,\"pinned\":true,\"position\":0,\"folderId\":null,\"updatedAt\":1772000000000},{\"shamelaId\":990004,\"pinned\":false,\"position\":1,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000}]}",
@@ -6787,6 +7099,11 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -6810,7 +7127,7 @@
         ]
       },
       "restore-without-keys": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -6964,6 +7281,9 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-target","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -6984,7 +7304,7 @@
         ]
       },
       "restore-with-keys": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -7138,6 +7458,9 @@
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
           ],
+          "shareVisits": [
+            {"shareId":"visit-target","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+          ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
           ],
@@ -7162,19 +7485,25 @@
         ]
       },
       "refusals": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
             "inspectDeviceFile, schemaVersion 10",
             {
-              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 15 here). Update both to the latest version, then send the file again."
+              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 16 here). Update both to the latest version, then send the file again."
             }
           ],
           [
             "inspectDeviceFile, an unknown store",
             {
               "rejected": "Error: The file holds \"bogusStore\", which this version of the app does not have. Update the app on both tablets and try again."
+            }
+          ],
+          [
+            "inspectDeviceFile, the store that stays on its device",
+            {
+              "rejected": "Error: The file holds \"shareVisits\", which this version of the app does not have. Update the app on both tablets and try again."
             }
           ],
           [
@@ -7194,13 +7523,14 @@
           [
             "restoreDevice, schemaVersion 10",
             {
-              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 15 here). Update both to the latest version, then send the file again."
+              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 16 here). Update both to the latest version, then send the file again."
             }
           ]
         ],
         "untouched": {
           "after inspect, schemaVersion 10": true,
           "after inspect, an unknown store": true,
+          "after inspect, the store that stays on its device": true,
           "after inspect, cut short": true,
           "after inspect, a line after the end marker": true,
           "after inspect, a work backup instead": true,
@@ -7235,6 +7565,7 @@
           "quranVerses": [],
           "settings": [],
           "shareRecords": [],
+          "shareVisits": [],
           "sharhCards": [],
           "tocNodes": [],
           "wordGlosses": []
@@ -7247,7 +7578,7 @@
       }
     },
     "share-adapter": {
-      "schema": {"version":15,"stores":"as today"},
+      "schema": {"version":16,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["ignored: putBook",{"value":"(undefined)"}],
@@ -7290,6 +7621,8 @@
         ["ignored: putLibraryFolder",{"value":"(undefined)"}],
         ["ignored: deleteLibraryFolder",{"value":"(undefined)"}],
         ["ignored: putMatnSharhLink",{"value":"(undefined)"}],
+        ["ignored: putShareVisit",{"value":"(undefined)"}],
+        ["ignored: deleteShareVisit",{"value":"(undefined)"}],
         ["ignored: putHadithConfirmation",{"value":"(undefined)"}],
         ["ignored: deleteHadithConfirmation",{"value":"(undefined)"}],
         ["ignored: rewriteHadithConfirmations",{"value":{"written":0,"skipped":0}}],
@@ -7512,6 +7845,7 @@
         ["bundle: listLibraryFolders (none; the visitor has one)",{"value":[]}],
         ["bundle: listMatnSharhLinks (none; the visitor has two)",{"value":[]}],
         ["bundle: listMatnSharhLinksOfSharh (none; the visitor has one)",{"value":[]}],
+        ["bundle: listShareVisit (none; the visitor has two rows)",{"value":[]}],
         ["bundle: getHadithConfirmations shared book (none)",{"value":[]}],
         ["bundle: getHadithConfirmations A (none; the visitor has one)",{"value":[]}],
         ["bundle: listHadithConfirmations (none; the visitor has one)",{"value":[]}],
@@ -7521,7 +7855,7 @@
           "bundle: getQuickTranslationByCacheKey (always a miss; the visitor has the row)",
           {"value":"(undefined)"}
         ],
-        ["schemaVersion (delegated)",{"value":15}],
+        ["schemaVersion (delegated)",{"value":16}],
         ["exportWork",{"rejected":"Error: A shared chapter cannot be exported."}],
         ["importWork",{"rejected":"Error: Work cannot be restored into a shared chapter."}],
         ["listStoreNames",{"threw":"Error: A shared chapter cannot be transferred."}],
@@ -7623,6 +7957,11 @@
           ],
           "shareRecords": [
             {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "shareVisits": [
+            {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+            {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+            {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
           ],
           "sharhCards": [
             {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
@@ -7733,6 +8072,11 @@
         "shareRecords": [
           {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
         ],
+        "shareVisits": [
+          {"shareId":"visit-a","kind":"place","id":"shamela-990002","place":{"bookId":"shamela-990002","blockOrder":3,"updatedAt":1772000000000}},
+          {"shareId":"visit-a","kind":"translation","id":"visit-quick-1","translation":{"id":"visit-quick-1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"visit-quick-1-cache","status":"complete"}},
+          {"shareId":"visit-ab","kind":"place","id":"shamela-990001","place":{"bookId":"shamela-990001","blockOrder":3,"updatedAt":1772000000000}}
+        ],
         "sharhCards": [
           {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
         ],
@@ -7749,7 +8093,7 @@
     },
     "hadith-carry": {
       "carry": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -7822,7 +8166,7 @@
             "exportWork",
             {
               "value": {
-                "version": 15,
+                "version": 16,
                 "exportedAt": 1772357400000,
                 "referencedBooks": [],
                 "cards": [],
@@ -7855,7 +8199,7 @@
           ["imports removed",{"value":[]}]
         ],
         "carriedTextsAgree": true,
-        "file": {"bytes":1427,"sha256":"ebe7467341ea1e23fbe7d4fb0013a97418405a17d21a607f721c14c892bcbbac"},
+        "file": {"bytes":1427,"sha256":"9a9d6567887523163f77dc3fe4cfe4833bffc706396fe9b0d65f65064cdc541e"},
         "rows": {
           "biographyEntries": [],
           "blocks": [],
@@ -7889,6 +8233,7 @@
           "quranVerses": [],
           "settings": [],
           "shareRecords": [],
+          "shareVisits": [],
           "sharhCards": [],
           "tocNodes": [],
           "wordGlosses": []
@@ -7896,7 +8241,7 @@
         "localStorage": []
       },
       "restore": {
-        "schema": {"version":15,"stores":"as today"},
+        "schema": {"version":16,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           ["importWork",{"value":{"restoredCards":0,"restoredMarks":0,"missingBooks":[]}}],
@@ -7946,6 +8291,7 @@
           "quranVerses": [],
           "settings": [],
           "shareRecords": [],
+          "shareVisits": [],
           "sharhCards": [],
           "tocNodes": [],
           "wordGlosses": []

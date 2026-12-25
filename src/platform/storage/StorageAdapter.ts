@@ -24,6 +24,8 @@ import type {
   QuranVerse,
   ReadingPosition,
   ShareRecord,
+  ShareVisitKey,
+  ShareVisitRow,
   TocNode,
   TranslationCard,
   TranslationProfile,
@@ -368,6 +370,12 @@ export interface StorageAdapter {
   /** Writes one link; an active one turns the matn's others off with it. */
   putMatnSharhLink(link: MatnSharhLink): Promise<void>;
 
+  // A visitor's own places and translations in a matn and sharḥ shared with
+  // them, under the share's id. On this device alone — see ShareVisitRow.
+  listShareVisit(shareId: string): Promise<ShareVisitRow[]>;
+  putShareVisit(row: ShareVisitRow): Promise<void>;
+  deleteShareVisit(row: ShareVisitKey): Promise<void>;
+
   // The owner's confirmed ḥadīth per quoted passage, keyed
   // `${bookId}|${blockId}|${quote}` by the caller — see HadithConfirmation.
   getHadithConfirmations(bookId: string): Promise<HadithConfirmation[]>;
@@ -395,7 +403,8 @@ export interface StorageAdapter {
   exportWork(): Promise<WorkBundle>;
   importWork(bundle: WorkBundle): Promise<WorkRestoreReport>;
 
-  // Whole-device transfer: every store, row for row, untouched. The file
+  // Whole-device transfer: every store but `shareVisits`, which stays on its
+  // device and which none of these calls touches; row for row, untouched. The file
   // format lives in src/library/deviceTransfer.ts; these are the only storage
   // operations it needs, kept generic so that file never names a store's
   // backing technology.
@@ -415,6 +424,6 @@ export interface StorageAdapter {
     limit: number,
   ): Promise<{ rows: unknown[]; lastKey: unknown }>;
   putStoreRows(store: string, rows: unknown[]): Promise<void>;
-  /** Empty every store. Used only by a confirmed whole-device restore. */
+  /** Empty every store a transfer carries. Used only by a confirmed whole-device restore. */
   clearAllStores(): Promise<void>;
 }

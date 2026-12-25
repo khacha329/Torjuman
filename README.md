@@ -936,7 +936,10 @@ resources, Itqan narrator profiles, dictionaries, biographies, glossary,
 cards, marks, positions, settings, and the setup flags — so nothing is fetched,
 seeded or imported again. The receiving tablet is **replaced**, not merged.
 
-- **A copy, not an export.** Every IndexedDB store travels row for row,
+- **One store stays behind.** `shareVisits`, a visitor's own reading of a matn
+  and sharḥ shared with them, is neither sent nor erased by receiving
+  (`staysOnDevice` in `platform/storage/idbSchema.ts`).
+- **A copy, not an export.** Every other IndexedDB store travels row for row,
   untouched — including `Page.rawHtml`, which the per-book transfer drops, so
   the receiving tablet can re-parse exactly as the sending one could. Nothing
   is recomputed on arrival. Gzipped NDJSON, streamed batch by batch in both
@@ -1132,7 +1135,12 @@ Gemini key, profile and glossary the students' taps will use.
 - `PairStorageAdapter` serves both books read-only, each under its own id. It
   never holds the sealed key.
 
-Nothing makes or opens such a link in the app yet.
+A student's device is to remember their place in both books and their
+translations, in a store of its own, `shareVisits` (version 16), under the
+share's id: the reader's own stores would mix a visit with the owner's work.
+It is in no work backup and stays out of the whole-tablet transfer.
+
+Nothing makes or opens such a link in the app yet, and the store stays empty.
 
 ## Structured output
 

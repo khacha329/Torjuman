@@ -22,6 +22,7 @@ import type {
   QuranVerse,
   ReadingPosition,
   ShareRecord,
+  ShareVisitRow,
   SharhCard,
   StoredNarratorProfile,
   TocNode,
@@ -511,6 +512,16 @@ export class ShareStorageAdapter implements StorageAdapter {
   }
 
   putMatnSharhLink = ignored;
+
+  // ------------------------------------------- visits to a shared matn and sharḥ
+
+  /** None, and none kept: a chapter remembers no visit. The adapter of a matn and its sharḥ is to override all three. */
+  async listShareVisit(): Promise<ShareVisitRow[]> {
+    return [];
+  }
+
+  putShareVisit = ignored;
+  deleteShareVisit = ignored;
 
   // -------------------------------------------- confirmed ḥadīth, per passage
 

@@ -24,6 +24,8 @@ import type {
   QuranVerse,
   ReadingPosition,
   ShareRecord,
+  ShareVisitKey,
+  ShareVisitRow,
   TocNode,
   TranslationCard,
   TranslationProfile,
@@ -130,6 +132,7 @@ import {
   listMarks,
   listMatnSharhLinks,
   listMatnSharhLinksOfSharh,
+  listShareVisit,
   listProfiles,
   listQuickTranslations,
   listShareRecords,
@@ -143,6 +146,8 @@ import {
   putLibraryFolder,
   putMarks,
   putMatnSharhLink,
+  putShareVisit,
+  deleteShareVisit,
   putProfile,
   putQuickTranslation,
   putReadingPosition,
@@ -606,6 +611,20 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async putMatnSharhLink(link: MatnSharhLink): Promise<void> {
     return putMatnSharhLink(this.lazyHandle, link);
+  }
+
+  // ------------------------------------------- visits to a shared matn and sharḥ
+
+  async listShareVisit(shareId: string): Promise<ShareVisitRow[]> {
+    return listShareVisit(this.lazyHandle, shareId);
+  }
+
+  async putShareVisit(row: ShareVisitRow): Promise<void> {
+    return putShareVisit(this.lazyHandle, row);
+  }
+
+  async deleteShareVisit(row: ShareVisitKey): Promise<void> {
+    return deleteShareVisit(this.lazyHandle, row);
   }
 
   // ---------------------------------------------- confirmed ḥadīth, per passage

@@ -24,6 +24,7 @@ import type {
   QuranVerse,
   ReadingPosition,
   ShareRecord,
+  ShareVisitRow,
   TocNode,
   TranslationCard,
   TranslationProfile,
@@ -77,7 +78,10 @@ export const DB_NAME = 'shamela-reader';
 // them and the owner's choices where the matcher was not sure. Keyed by both
 // Shamela IDs and, like bookPlacements, not per book, so a book deleted or
 // replaced keeps its links. In the work backup — see MatnSharhLink.
-export const DB_VERSION = 15;
+// 16 adds shareVisits: a visitor's places and translations in a matn and sharḥ
+// shared with them. Not per book, not in the work backup, and the one store the
+// whole-tablet transfer passes over — see ShareVisitRow.
+export const DB_VERSION = 16;
 
 export interface Schema extends DBSchema {
   books: { key: string; value: Book };
@@ -151,6 +155,7 @@ export interface Schema extends DBSchema {
     value: MatnSharhLink;
     indexes: { bySharh: number };
   };
+  shareVisits: { key: [string, string, string]; value: ShareVisitRow };
   wordGlosses: { key: string; value: WordGloss };
   qulResources: { key: string; value: QulResource };
   qulEntries: {
@@ -189,6 +194,8 @@ interface StoreSpec<S extends StoreNames<Schema>> {
    * with a `byBook` index can carry it: that index is what the clearing walks.
    */
   perBook?: 'byBook' extends IndexNames<Schema, S> ? true : never;
+  /** Neither sent by a whole-tablet transfer nor emptied by receiving one. */
+  staysOnDevice?: true;
 }
 
 /**
@@ -330,6 +337,10 @@ const TABLE = {
     indexes: [{ name: 'bySharh', keyPath: 'sharhShamelaId' }],
     onUpgrade: 'if-missing',
   },
+  // A visitor's own places and translations in a shared matn and sharḥ
+  // (version 16). The key begins with the share, so a visit is one range of it
+  // and needs no index.
+  shareVisits: { keyPath: ['shareId', 'kind', 'id'], onUpgrade: 'if-missing', staysOnDevice: true },
   wordGlosses: { keyPath: 'word', onUpgrade: 'if-missing' },
   // One store for all four QUL resource kinds. They share a shape — key
   // in, record out — so a single compound index serves every lookup and
