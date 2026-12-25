@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Book, LibraryFolder } from '../types';
+import { navigate } from '../app/router';
 import { ownSource } from '../ingest/rereadContents';
 import { RereadContentsStatus } from './RereadContentsStatus';
 import type { RereadResult, RereadRunning } from './useRereadContents';
 
 // The menu a book card opens on a long press, or from its ⋯ button: pin, Move
-// earlier / Move later, the folder it is filed in, and Re-read contents
-// (reference-works plan, step 3). Earlier and later, not
+// earlier / Move later, the folder it is filed in, its sharḥ (a page of its
+// own, SharhScreen.tsx), and Re-read contents (reference-works plan, step 3). Earlier and later, not
 // up and down: in the Library's grid the next book is as often to the right
 // as below. They are the way to reorder without a drag — from a keyboard or a
 // screen reader, or where a drag is awkward. A centred panel over a
@@ -126,6 +127,14 @@ export function LibraryBookMenu({
             A pinned book is shown under Pinned, and goes back to its folder when it is unpinned.
           </p>
         )}
+
+        <p className="mt-4 mb-1 text-xs font-medium text-muted uppercase">Commentary</p>
+        <div className="flex flex-col gap-1">
+          {/* Leaving the Library cancels a re-read, so not while one runs. */}
+          <MenuItem onClick={() => navigate({ name: 'sharh', bookId: book.id })} disabled={rereading !== null}>
+            Sharh
+          </MenuItem>
+        </div>
 
         <p className="mt-4 mb-1 text-xs font-medium text-muted uppercase">Contents</p>
         <div className="flex flex-col gap-1">

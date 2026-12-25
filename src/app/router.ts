@@ -15,6 +15,8 @@ export type Route =
    * place of the reader's own has been saved (useReadingPosition).
    */
   | { name: 'reader'; bookId: string; blockId?: string }
+  /** The sharḥ a matn is linked to, from the Library's book menu (docs/plans/matn-sharh.md, PR 5). */
+  | { name: 'sharh'; bookId: string }
   /**
    * A shared chapter someone was sent a link to.
    *
@@ -63,6 +65,8 @@ export function hrefFor(route: Route): string {
       return route.blockId === undefined
         ? `#/read/${encodeURIComponent(route.bookId)}`
         : `#/read/${encodeURIComponent(route.bookId)}/${encodeURIComponent(route.blockId)}`;
+    case 'sharh':
+      return `#/sharh/${encodeURIComponent(route.bookId)}`;
     case 'share':
       return `#/share/${route.id}/${route.key}`;
     case 'receive':
@@ -106,6 +110,9 @@ function parseHash(hash: string): Route {
       ? { name: 'reader', bookId }
       : { name: 'reader', bookId, blockId: decodeURIComponent(reader[2]) };
   }
+
+  const sharh = /^\/sharh\/([^/]+)$/.exec(path);
+  if (sharh) return { name: 'sharh', bookId: decodeURIComponent(sharh[1]) };
 
   // Matched loosely on purpose: whether the key is the right length is a
   // question for the screen that uses it, which can say so. A near-miss here
