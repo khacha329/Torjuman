@@ -473,7 +473,8 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await page.reload();
   await block(note).waitFor();
   is('  Back to matn is there, after a reload too', await backToMatn.count(), 1);
-  await backToMatn.tap();
+  // Twice at once, as an impatient finger does: one step back all the same.
+  await backToMatn.evaluate((button) => { button.click(); button.click(); });
   await translation(TWO).getByText('English number').waitFor();
   await line(TWO).locator('[data-sharh-note]').first().waitFor();
   is('Back to matn: the paragraph under the header, its translation and its list open', near(await underHeader(matnBlock(TWO))), true);

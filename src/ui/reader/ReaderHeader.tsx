@@ -8,6 +8,7 @@ import { Button, LinkButton } from '../kit';
 import type { BlockListHandle } from './BlockList';
 import type { useHeaderHeight } from './useHeaderHeight';
 import type { ReadingMode } from './readingMode';
+import { backToMatn } from './returnPlace';
 
 // The reader's sticky header: the way back to the library, the book and
 // section titles, the ج/ص of the visible block (a button that opens Search),
@@ -90,7 +91,7 @@ export function ReaderHeader({
       {/* In the Library button's place: with both, the header takes a second
           line in portrait. The Library is one step further, from the matn. */}
       {openedFromMatn && (
-        <Button variant="primary" onClick={() => window.history.back()}>
+        <Button variant="primary" onClick={backToMatn}>
           Back to matn
         </Button>
       )}

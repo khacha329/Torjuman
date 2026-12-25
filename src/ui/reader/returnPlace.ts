@@ -31,11 +31,7 @@ export function openNote(from: string, sharhId: string, noteBlockId: string): vo
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener('hashchange', onChange);
-  window.addEventListener('popstate', onChange);
-  return () => {
-    window.removeEventListener('hashchange', onChange);
-    window.removeEventListener('popstate', onChange);
-  };
+  return () => window.removeEventListener('hashchange', onChange);
 }
 
 /**
@@ -44,6 +40,16 @@ function subscribe(onChange: () => void): () => void {
  */
 export function useOpenedFromMatn(bookId: string): boolean {
   return useSyncExternalStore(subscribe, () => stored(VISIT) === bookId);
+}
+
+let leaving = false;
+
+/** The browser's Back, once: a second tap before the matn is there would go back past it. */
+export function backToMatn(): void {
+  if (leaving) return;
+  leaving = true;
+  window.addEventListener('hashchange', () => { leaving = false; }, { once: true });
+  window.history.back();
 }
 
 /**
