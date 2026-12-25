@@ -70,6 +70,13 @@ contents, detected verses, ḥadīth and names), the match result with the owner
 choices, the reader part (key, profile, glossary) and the ḥadīth. An app older than
 this says "made by a newer version, reload". Ordinary shares stay format 1.
 
+**PR 2 as built (2026-12-25).** The file carries the blocks as stored, with their
+search text and hashes: estimated at 257 and 204 KB compressed for the two pairs,
+without names, ḥadīth, contents and glossary. Entities (āyāt, ḥadīth and names) are in it; the
+records behind them are not: ḥadīth texts are PR 6's, and narrators' profiles were
+never in this plan, so PR 4 decides what a tap on a name shows. An empty chapter
+around the pair is what makes an older app ask for a reload.
+
 **The matches are used as sealed.** A student's app never runs the matcher, so
 students see exactly what the owner checked, and a later matcher changes nothing
 until the owner presses Update.

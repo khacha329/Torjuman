@@ -48,6 +48,16 @@ import type { PageMeta } from '../platform/storage/StorageAdapter';
 // one ḥizb (four rubʿ) for the reason above — it is the circle's portion,
 // never the volume.
 // ---------------------------------------------------------------------------
+// The one exception: a matn and its sharḥ
+//
+// The owner may give a small private group of students one link to a matn and
+// its sharḥ, both whole (docs/plans/share-matn-sharh.md, their decision of
+// 2026-12-25). It is a file of another kind (pairBundle.ts), published only
+// through the proxy, where Withdraw deletes it, and never in the public
+// repository, whose history keeps every file. Sealed in it is the Gemini key
+// saved for shared chapters, which anyone with the link can read; CLAUDE.md
+// (Never) says where that key may be.
+// ---------------------------------------------------------------------------
 // Updates
 //
 // An update replaces the file under the same id and key, so the link shows the
