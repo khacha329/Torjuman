@@ -1,18 +1,15 @@
 # Madhhab colours in comparative fiqh books
 
-Status: design agreed with the owner in rounds, 2026-12-24 and 2026-12-25.
-Labels checked by the owner and frozen, 2026-12-25. No code yet.
-Next: step 2, in a fresh session.
+Status: **approved by the owner, 2026-12-25**, labels checked and frozen. No code
+yet. Next: PR 1 (steps 2 to 4), in a fresh session.
 Base commit: aeff5fa   Branch: claude/madhhab-colours
 
 ## Goal
 
-While reading a comparative fiqh book, see at a glance which school says what.
-First book: *al-Fiqh ʿalā al-Madhāhib al-Arbaʿa* (al-Jazīrī, Shamela 9849).
-Mālikī yellow, Ḥanafī green, Ḥanbalī red, Shāfiʿī blue. When the end of an
-opinion is unclear, the colour stops early rather than running on.
-
-Two parts, each tested and shipped on its own: **strips** and **names**.
+See at a glance which school says what in a comparative fiqh book, first *al-Fiqh
+ʿalā al-Madhāhib al-Arbaʿa* (al-Jazīrī, Shamela 9849). Mālikī yellow, Ḥanafī green,
+Ḥanbalī red, Shāfiʿī blue. When the end of an opinion is unclear, the colour stops
+early. Two parts, each tested and shipped on its own: **strips** and **names**.
 
 ## Strips
 
@@ -25,6 +22,9 @@ Two parts, each tested and shipped on its own: **strips** and **names**.
   at: a new label, a new footnote number, the bracket that closes the note, a
   heading, a general opening («اتفق الفقهاء»), a paragraph comparing schools,
   or missing text marked «؟؟». If it might be one of these, it stops.
+- «اهـ» ("end of quotation") stops it too: its own paragraph keeps the strip, the
+  next one without a label has none. Also written «اه»; a mid-sentence «أه» or
+  «اه» that is a misprint of «أنه» does not count.
 - A paragraph that opens with «قالوا» and names no school carries on like any
   other; it never restarts a strip that a heading or general agreement stopped
   ("they" is then often all the imams).
@@ -63,8 +63,8 @@ Two parts, each tested and shipped on its own: **strips** and **names**.
 ## The switch and taps
 
 - "Madhhab colours" in the book's Library menu (`ui/LibraryBookMenu.tsx`), one
-  switch for both parts, off by default. Remembered per book on this tablet in
-  localStorage, like `readingMode.ts`. No database change.
+  switch for both parts, off by default, remembered per book on this tablet in
+  localStorage like `readingMode.ts`. No database change.
 - Offered only for tested books (9849). Unless the copy is the turath import
   (`Book.source === 'turath'`), it is greyed out, with the reason.
 - Reading mode: a tap in the 44 px margin beside a strip shows the school's
@@ -81,20 +81,31 @@ jurists; people's names; filtering or jumping by school; hand corrections; any L
 
 All in the gitignored `local-data/madhhab-colours/`. No book text in the repo.
 
-- 60 pages, 12 a volume (8 random, 4 difficult), half of each group **locked**.
-  517 paragraphs, labelled by meaning before any rule: 361 with a school (20
-  shared), 153 None, 3 Mixed.
-- Names key: every school name on the 60 pages, 181 of them, made before any
-  rule. A deliberately wide word search listed candidates; each was judged by
-  reading. 120 are in the locked half, 36 of those in paragraphs without a
-  strip.
-- The owner checked 15 random pages: **128 of 128 right** (more than 3 wrong would
-  have meant a full recheck). Of 8 unclear paragraphs, 5 got a school, 3 None.
+- 60 pages, 12 a volume (8 random, 4 difficult), half of each group **locked**. 517
+  paragraphs labelled by meaning before any rule: 361 with a school (20 shared),
+  153 None, 3 Mixed. The owner checked 15 random pages (**128 of 128 right**) and
+  settled the 8 unclear paragraphs.
+- Names key: all 181 school names on those pages, judged by reading before any
+  rule. 120 are locked, 36 of those in paragraphs without a strip.
 - Frozen in `SHA256SUMS`: `locked/labels.json` 3d553b8c35101e14…,
   `locked/names.json` 773ba347bd3c5c0d….
 - The rules are written in a **fresh session** that reads only `open/`, never
   `locked/`. `open/locked-page-numbers.txt` lists the 30 pages it must also leave
   out when it reads the book file itself.
+
+## What came from locked pages
+
+Two rules, found by going through this session's record. The labels are unchanged.
+
+- The «؟؟» exception for spelling notes: 1/5, paragraph 4. Outside the locked pages
+  it has one case.
+- The «قالوا» rule: prompted by 5/148, paragraphs 2 and 3, but decided on 163 cases
+  outside the locked pages.
+
+No example here comes from a locked page. The whole-book counts below, except
+«اهـ», were made before the draw, so they include pages locked later. The final
+score is reported **with and without** these three paragraphs; the pass marks
+apply to the score with them.
 
 ## Pass marks
 
@@ -109,16 +120,15 @@ Measured **once**, on the locked half, the rules run over the whole book.
 | Names: wrong colour | none |
 | Names: other words coloured | none |
 
-- Names are scored on all 120, as if there were no strips; 36 alone are too few.
-  What the reader would see, strips applied, is reported with no mark.
-- The owner sees every paragraph and name where rule and label disagree and
-  decides which is right. The score is reported before and after; the one after
-  decides, and the rules do not change in between.
-- Random and difficult pages are also reported apart; the marks are on all.
-  After the test, the owner sees every spelling the names rule colours, counted.
+- Names are scored on all 120, as if there were no strips. What the reader would
+  see, strips applied, is reported with no mark.
+- The owner decides every paragraph and name where rule and label disagree. The
+  score is reported before and after; the one after decides, and the rules do not
+  change in between. Random and difficult pages are also reported apart.
+- After the test, the owner sees every spelling the names rule colours, counted.
 - A part that fails does not ship, and a new attempt needs 30 new locked pages.
-- Limit: the locked half has 163 paragraphs with a school. Passing at 2% could
-  still mean about 5% wrong over the whole book.
+- Limit: with 163 locked paragraphs that have a school, passing at 2% could still
+  mean about 5% wrong over the whole book.
 
 ## What the book looks like (counts, not rules)
 
@@ -126,33 +136,44 @@ Measured **once**, on the locked half, the rules run over the whole book.
   a dash or none, a colon only, another verb, a leading number, «=» or bracket.
 - 38 real changes midway with «قالوا:», 18 of them in volume 5; about 20 stray
   labels in volumes 1–2 inside one opinion. «؟؟» is on 19 pages.
+- «اهـ», locked pages left out: 57, 1 in the open half and 56 outside the 60 pages.
+  53 end a paragraph. After 40 of them something else stops the strip anyway; after
+  13 comes unlabelled text, sometimes the same opinion, often the author's own
+  comment: unclear, so it stops. 5 more were misprints of «أنه».
 - Traps: text printed out of place, after another school's label; main text that
   argues for a school with no opening label. Such misses still count.
 
 ## Steps
 
-1. Done: labels and names frozen, halves split.
+Step 1, freezing the labels and splitting the halves, is done.
+
+**PR 1, the rules** (this branch; nothing in the app calls them)
+
 2. Fresh session: the rules as pure functions over the book's blocks in a new
    domain directory, `src/madhhab/` (add it to the deploy workflow's list of
    source directories; `layers.json`). Tuned on the open half only.
 3. A check on invented text, `verify:madhhab`: every rule above.
 4. The one measurement on the locked half; the owner decides disagreements.
+
+**PR 2, the reader** (a new branch from `main`, only after PR 6 of
+[matn-sharh](matn-sharh.md), which changes Reading mode, is merged)
+
 5. Only what passed: the strip in `BlockRow.tsx`; names as one more layer in
    `annotations.ts` and `BlockText.tsx`; tokens and the changed comment in
    `index.css`; rows in `verify-contrast.mjs`; the switch, its key in
-   `lib/localKeys.ts`; margin tap and menu. Then the project docs, and one PR.
+   `lib/localKeys.ts`; margin tap and menu. Look the code up again first.
+
+Each PR brings its project docs and gets one review.
 
 ## Risks and checks
 
-- **Text, selection, vowels, search**: names add elements, never characters;
-  offsets count text nodes. `verify:selection`, including a selection that
-  starts inside a name, and a name with vowels.
-- **Read marks** are an underline too, on the same element. The name's line needs
-  an inner element of its own, or one replaces the other. In dark the two lines
-  are close: look at it on the tablet.
-- **Search hits** set the normal text colour: in light a name loses its own.
-- **Heights**: the strip sits outside the text. `verify:reader`.
-- Also `typecheck`, `build`, `verify:contrast`, `verify:markup`,
-  `layers -- --check`. Reviewer once, on Sonnet.
-- Only the tablet can show: margin taps by finger, the strip beside the skip
-  band, and the dark underline at reading size.
+- **PR 1**: `verify:madhhab`, `typecheck`, `build`, `layers -- --check`.
+- **PR 2**: the same, plus `verify:selection`, `verify:reader`, `verify:contrast`,
+  `verify:markup`.
+- **Text, selection, vowels, search**: names add elements, never characters. Check
+  a selection that starts inside a name, and a name with vowels.
+- **Read marks** underline the same element: the name's line needs an inner element
+  of its own, or one replaces the other. **Search hits** set the normal text
+  colour: in light a name loses its own.
+- Only the tablet can show: margin taps by finger, the strip beside the skip band,
+  the dark underline at reading size, and that underline over a read mark.

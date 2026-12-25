@@ -119,7 +119,7 @@ library sources", "Explain with turath") were settled by
 | APK step 1: Capacitor wrapper + native networking | Import & platform | — | Needs the OK on dependencies |
 | APK step 2: signed APK on each tag, update check | Import & platform | — | After step 1 |
 | APK step 3: background downloads (foreground service) | Import & platform | — | After step 2 |
-| Madhhab colour code | Lessons & study | `claude/madhhab-colours` | [Plan](plans/madhhab-colours.md) agreed, labels frozen; next, the rules in a fresh session |
+| Madhhab colour code | Lessons & study | `claude/madhhab-colours` | [Plan](plans/madhhab-colours.md) approved, labels frozen. PR 1 of 2: the rules, their check and the one measurement, in a fresh session. PR 2, the reader, waits for PR 6 of `docs/plans/matn-sharh.md` |
 
 ## Ideas
 
