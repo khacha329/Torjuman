@@ -5,7 +5,7 @@ import type { Route } from '../../app/router';
 import { SharedPairContext, type SharedPair } from '../../app/sharedPair';
 import { fromBase64Url } from '../../share/crypto';
 import { loadShare, ShareLoadError } from '../../share/loadShare';
-import { isPair, readerOf, type PairBundle } from '../../share/pairBundle';
+import { hadithIn, isPair, readerOf, type PairBundle } from '../../share/pairBundle';
 import { PairStorageAdapter } from '../../share/PairStorageAdapter';
 import { ShareStorageAdapter } from '../../share/ShareStorageAdapter';
 import { visitKeyFor } from '../../share/visitKey';
@@ -133,11 +133,13 @@ export function ShareScreen({ id, keyText, bookId, blockId }: {
   // Held in memory only: it carries the sealed Gemini key.
   const pair = useMemo<SharedPair | null>(() => {
     if (!shared || !isPair(shared)) return null;
+    const hadith = new Map([shared.matn, shared.sharh].map((book) => [book.sourceBook.bookId, hadithIn(book)]));
     return {
       matnId: shared.matn.sourceBook.bookId,
       sharhId: shared.sharh.sourceBook.bookId,
       reader: readerOf(shared),
       routeTo,
+      hadithOf: (book) => hadith.get(book),
       keyFor: (block) => visitKeyFor(shared.id, block),
     };
   }, [shared, routeTo]);

@@ -28,6 +28,12 @@ export const ONE = 12;
 export const ABSENT = 13;
 export const UNSURE = 14;
 export const LATER = 20;
+/** Said to be a ḥadīth in `verify:share`, of the invented collection `inventedHadith` returns. */
+export const QUOTED = 50;
+/** Entries as an import of the Forty has them, with `english` for the one the paragraph quotes. */
+export const inventedHadith = (english) => [paragraphOf(QUOTED), sentence(911), sentence(1322), sentence(1733)].map((arabic, i) => ({
+  t: 'hadith-json', number: i + 1, idInBook: i + 1, chapterId: 1, chapterEnglish: '', narrator: '', arabic, text: i === 0 ? english : `Invented entry ${i + 1}.`,
+}));
 export const [twoA, twoB] = halves(paragraphOf(TWO));
 export const [unsureA, unsureB] = halves(paragraphOf(UNSURE));
 export const filler = (n) => Array.from({ length: 6 }, (_, i) => `سطر ${digits(i + 1)} من صفحة ${digits(n)} يطيل الكلام عن أحوال البستان وأهله في كل موسم من مواسم السنة.`);

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import worker from '../proxy/worker.js';
-import { LATER, ONE, paragraphOf, READ_BOOKS, READ_MATN, READ_SHARH, rowsOf, TWO, UNSURE } from './matnSharhFixture.mjs';
+import { inventedHadith, LATER, ONE, QUOTED, paragraphOf, READ_BOOKS, READ_MATN, READ_SHARH, rowsOf, TWO, UNSURE } from './matnSharhFixture.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, '.verify/share-pair');
@@ -44,11 +44,11 @@ const json = (body, status = 200) => ({
   status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: JSON.stringify(body),
 });
 /** Gemini's answer to one paragraph, as its stream sends it. */
-const translated = (arabic, english, finishReason = 'STOP') => ({
+const translated = (arabic, english, finishReason = 'STOP', type = 'prose') => ({
   status: 200,
   headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' },
   body: `data: ${JSON.stringify({
-    candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify([{ type: 'prose', arabic, english }]) }] }, finishReason }],
+    candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify([{ type, arabic, english }]) }] }, finishReason }],
     usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
   })}\n\n`,
 });
@@ -171,17 +171,20 @@ async function student(browser, base, { name, viewport, colorScheme }) {
   await page.reload();
   await page.getByText('No books yet').waitFor();
   // The verse sheet's Compiled tab, which asks a model on the device's own key.
-  await page.evaluate(() => new Promise((ok, fail) => {
+  await page.evaluate((entries) => new Promise((ok, fail) => {
     const request = indexedDB.open('shamela-reader');
     request.onerror = () => fail(request.error);
     request.onsuccess = () => {
       const db = request.result;
-      const tx = db.transaction('settings', 'readwrite');
+      const tx = db.transaction(['settings', 'qulResources', 'qulEntries'], 'readwrite');
       tx.objectStore('settings').put({ key: 'app', compileEnabled: true });
+      // An import of their own, whose English must not be the one shown.
+      tx.objectStore('qulResources').put({ id: 'own', kind: 'hadith-json', name: 'own', fileName: 'own.json', byteSize: 0, entryCount: entries.length, format: 'json', importedAt: 1, collection: 'nawawi40' });
+      for (const value of entries) tx.objectStore('qulEntries').put({ id: `own|nawawi40:${value.number}`, resourceId: 'own', key: `nawawi40:${value.number}`, value });
       tx.oncomplete = () => { db.close(); ok(); };
       tx.onerror = () => fail(tx.error);
     };
-  }));
+  }), inventedHadith('The English of the student’s own import.'));
   await page.reload();
   await page.getByText('No books yet').waitFor();
 
@@ -298,6 +301,22 @@ async function student(browser, base, { name, viewport, colorScheme }) {
   await page.getByRole('button', { name: 'Tafsīr', exact: true }).or(page.getByText('(bundled)')).first().waitFor();
   is('  its sheet offers nothing on the student’s own key', await page.getByRole('button', { name: 'Compiled', exact: true }).count(), 0);
   await shot('8-verse');
+
+  // A ḥadīth: the owner's published English, on the card and in its sheet.
+  await page.keyboard.press('Escape');
+  const PUBLISHED = 'The published English of the owner.';
+  await bring(matn(QUOTED));
+  answer = translated(paragraphOf(QUOTED), 'The model’s own English.', 'STOP', 'hadith');
+  await tap(matn(QUOTED));
+  await translation(matn(QUOTED)).getByText(PUBLISHED).waitFor();
+  answer = null;
+  const card = await translation(matn(QUOTED)).innerText();
+  is('a ḥadīth: the English the link carries, not the model’s nor the student’s import’s', [card.includes('The model’s own'), card.includes('own import')], [false, false]);
+  await shot('8b-hadith');
+  await translation(matn(QUOTED)).getByRole('button', { name: /Forty 1/ }).tap();
+  await page.waitForFunction((wanted) => document.body.innerText.split(wanted).length > 2, PUBLISHED);
+  is('  its sheet says the same', (await page.locator('body').innerText()).includes('own import'), false);
+  await shot('8c-hadith-sheet');
 
   // The owner publishes an update: one paragraph of the matn has other words.
   served = 'updated';

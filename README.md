@@ -1158,6 +1158,16 @@ everywhere else:
 - **The switch replaces the address** and a note adds to it, so the browser's Back
   goes from a note to the matn and never through every switch.
 - Names are not marked: their records are not in the file.
+- **A ḥadīth's English is looked up, never searched for** (`retrieval/sealedHadith.ts`).
+  A ḥadīth is named by comparing it with whole collections, and against a selection
+  a wrong one would look certain. So when the link is made the owner's app asks its own
+  collections about every quotation in both books (`share/sealHadith.ts`), and once more
+  for each collection a translation might cite, since a citation is searched first.
+  The file carries the entries. The student's app compares words: the same quotation,
+  or one that differs by less than a quarter and is of one ḥadīth. Anything else is
+  shown with no English. The student's own imports and sunnah.com key are not used.
+  Measured on both real pairs by `npm run measure:share-hadith -- <hadith-json folder>`
+  (owner's PC), which fails if a student would see another ḥadīth than the owner.
 
 **Publishing one.** On the matn's Sharh page, "Share with students"
 (`ui/SharePair.tsx`, `share/publishPair.ts`). It brings the matches up to date, seals

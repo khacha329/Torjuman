@@ -63,15 +63,20 @@ import { isShareBundle, SHARE_MAX_BYTES, SHARE_VERSION, type ShareBundle } from 
 import { generateShareKey, openBundle, openShared, readShareId, sealBundle, sealPair, toBase64Url } from '../src/share/crypto';
 import { loadShare } from '../src/share/loadShare';
 import { PairStorageAdapter } from '../src/share/PairStorageAdapter';
-import { isPair, pairFile, pairFromFile, readerOf, type PairBundle } from '../src/share/pairBundle';
+import { hadithIn, isPair, pairFile, pairFromFile, readerOf, type PairBundle } from '../src/share/pairBundle';
+import { sealHadith } from '../src/share/sealHadith';
 import { visitKeyFor } from '../src/share/visitKey';
+import { enrichSegments, HADITH_NOT_SEALED, identifyHadith } from '../src/retrieval/enrich';
+import { writeHadithIndex } from '../src/retrieval/hadithTextIndex';
+import { sealedAnswer, sealedHadithLookup, sealedWords } from '../src/retrieval/sealedHadith';
+import { hadithIndexStamp } from '../src/quran/entityService';
 import { readBook } from '../src/retrieval/matnLinking';
 import { rebuildMatches, textIdentity } from '../src/retrieval/matnMatches';
 import { MATCHER_VERSION } from '../src/retrieval/matnSharh';
 import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 import { createDefaultProfile } from '../src/translation/profiles';
-import type { Block, Book, Entity, MatnSharhLink, QuickTranslation, ShareReader, ShareVisitKey, ShareVisitRow, TocNode } from '../src/types';
-import { ONE, paragraphOf, READ_BOOKS, READ_SHARH, READ_MATN, rowsOf } from './matnSharhFixture.mjs';
+import type { Block, Book, Entity, HadithJsonEntry, MatnSharhLink, QulEntry, QulResource, QuickTranslation, ShareReader, ShareVisitKey, ShareVisitRow, TocNode } from '../src/types';
+import { inventedHadith, ONE, QUOTED, paragraphOf, sentence, READ_BOOKS, READ_SHARH, READ_MATN, rowsOf } from './matnSharhFixture.mjs';
 import {
   genericRows,
   HIZB_IN_RUN,
@@ -987,7 +992,7 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
   const madeBook = (shamelaId: number, title: string, texts: string[]) => {
     const id = `shamela-${shamelaId}`;
     return {
-      book: { id, shamelaId, title, author: 'مؤلف', publisher: 'دار', importStatus: 'complete', nameIndexSize: 0 } as Book,
+      book: { id, shamelaId, title, author: 'مؤلف', publisher: 'دار', category: '', importStatus: 'complete', nameIndexSize: 0 } as Book,
       blocks: texts.map((text, i) => ({
         id: `${id}:p${i + 1}:0`, bookId: id, pageId: `${id}:p${i + 1}`, order: i, type: 'body', text, normalized: text,
         contentHash: '', hadithNumber: null, tocNodeId: `${id}:t1`, spans: [], anchor: null,
@@ -1158,6 +1163,7 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
     (await adapter.listMatnSharhLinksOfSharh(990102)).length, (await adapter.listMatnSharhLinksOfSharh(990101)).length,
   ], [1, 0, 1, 0]);
   check('none of this asked the visitor’s own storage', visitorWrites, []);
+  check('nor for the ḥadīth it has kept', [await adapter.getHadith('nawawi40:1'), visitorWrites], [undefined, []]);
   await adapter.putBlocks(other.blocks);
   await adapter.putMatnSharhLink(link);
   await adapter.putCard({} as never);
@@ -1224,6 +1230,88 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
   check('a device with no room still shows what arrived', [(await after.getQuickTranslationByCacheKey(visitKeyFor(pair.id, moved)))?.id, kept.length], ['unsaved', 6]);
 }
 
+/** Imported ḥadīth collections in memory: the part of `StorageAdapter` a search by text reads. */
+async function collectionsOf(imported: Record<string, HadithJsonEntry[]>) {
+  const rows = new Map<string, QulEntry>();
+  const resources: QulResource[] = [];
+  const store = {
+    listQulResources: async () => resources,
+    putQulEntries: async (entries: QulEntry[]) => entries.forEach((entry) => rows.set(entry.id, entry)),
+    getQulEntry: async (id: string, key: string) => rows.get(`${id}|${key}`),
+    getQulEntries: async (id: string, keys: string[]) => keys.flatMap((key) => rows.get(`${id}|${key}`) ?? []),
+    getHadith: async () => undefined,
+  };
+  for (const [collection, entries] of Object.entries(imported)) {
+    const id = `made-${collection}`;
+    await store.putQulEntries(entries.map((value) => ({ id: `${id}|${collection}:${value.number}`, resourceId: id, key: `${collection}:${value.number}`, value }) as QulEntry));
+    await writeHadithIndex(store as unknown as StorageAdapter, id, collection, entries);
+    resources.push({ id, kind: 'hadith-json', name: id, fileName: `${id}.json`, byteSize: 0, entryCount: entries.length, format: 'json', importedAt: 1, collection });
+  }
+  return store;
+}
+
+// ---- the ḥadīth a pair quotes (docs/plans/share-matn-sharh.md, PR 6) ---------------
+console.log('\n=== the ḥadīth the two books quote (src/share/sealHadith.ts) ===');
+{
+  const entry = (number: number, arabic: string, text: string) => ({ ...inventedHadith(text)[0], number, idInBook: number, arabic });
+  const [plain, long, twin, unknown] = [sentence(100), sentence(517), sentence(934), sentence(1351)];
+  const words = (text: string, from: number, to?: number) => text.split(' ').slice(from, to).join(' ');
+  const store = await collectionsOf({
+    bukhari: [entry(1, plain, 'The plain one.'), entry(2, `${long} ${sentence(1768)}`, 'The long one.'), entry(3, twin, 'Bukhari’s twin.')],
+    muslim: [entry(1, `${twin} ${sentence(2185)}`, 'Muslim’s twin.'), entry(2, sentence(2602), 'Another.')],
+  });
+  const book = { id: 'shamela-990201', shamelaId: 990201, title: 'كتاب تجريبي', category: '', hadithCollection: null } as unknown as Book;
+  const blocks = [`وفي الكتاب «${plain}» ثم قال`, `وكذلك «${long}»`, `وأيضا (${twin})`, `وهذا «${unknown}»`].map((text, i) => ({ id: `b${i}`, bookId: book.id, order: i, type: 'body', text })) as unknown as Block[];
+  const at = blocks[0].text.indexOf(plain);
+  const mark = { id: 'mark-1', bookId: book.id, type: 'hadith', reference: 'bukhari:1', matchedBy: 'text', startBlockId: 'b0', endBlockId: 'b0', startOffset: at, endOffset: at + plain.length } as unknown as Entity;
+  const storage = store as unknown as StorageAdapter;
+  const sealed = await sealHadith(storage, book, blocks, [mark]);
+  const lookup = sealedHadithLookup(sealed);
+  const found = (arabic: string, ...cited: string[]) => {
+    const one = lookup(arabic, cited);
+    return one && `${one.collection} ${one.entry.number}${one.part ? ' part' : ''}`;
+  };
+  check('a quotation in the book’s marks is found, whole or part', [found(plain), found(long)], ['bukhari 1', 'bukhari 2 part']);
+  check('one in no collection is not, and is known to have been looked for', [found(unknown), sealed.unsure.length], [null, 1]);
+  check('with «قال رسول الله» before it, the same', found(`قال رسول الله صلى الله عليه وسلم: ${plain}`), 'bukhari 1');
+  check('without its first word: the same ḥadīth, a part of it', found(words(plain, 1)), 'bukhari 1 part');
+  check('half of it is not guessed at', found(words(plain, 0, 6)), null);
+  const owner = async (arabic: string, reference?: string) => {
+    const one = await identifyHadith(arabic, reference, { storage, http: {} as never, quran: {} as never, sunnahApiKey: '', hadithScope: null });
+    return one && `${one.collection} ${one.entry.number}${one.part ? ' part' : ''}`;
+  };
+  check('under each citation, what the owner sees', [
+    found(twin), found(twin, 'bukhari'), found(twin, 'muslim'), found(plain, 'muslim'),
+  ], [await owner(twin), await owner(twin, 'Bukhari 999'), await owner(twin, 'Muslim 999'), await owner(plain, 'Muslim 999')]);
+  check('  which for one of them is another collection’s', found(twin, 'muslim')?.startsWith('muslim 1'), true);
+  check('the sheet of a marked one', [sealedAnswer(sealed, 'mark-1').local?.english, sealedAnswer(sealed, 'no-such-mark').local], ['The plain one.', null]);
+
+  // Every service and every store refuses, so a search would throw.
+  const nothing = new Proxy({}, { get: (_, name: string) => () => { throw new Error(`asked for ${name}`); } });
+  const shown = await enrichSegments(
+    [plain, long, unknown].map((arabic) => ({ type: 'hadith' as const, arabic, english: 'the model’s own', reference: 'Muslim 5' })),
+    { http: nothing as never, storage: nothing as never, quran: nothing as never, sunnahApiKey: 'x', sealedHadith: lookup },
+  );
+  check('on a card: the published English, a part with none of its own, and never the model’s', shown.map((one) => [one.english, one.wholeHadith?.english ?? null]), [['The plain one.', null], ['', 'The long one.'], ['', null]]);
+  check('  and where the link has none, it says so', shown[2].note, HADITH_NOT_SEALED);
+  // Words of one known ḥadīth, beside it on the card: the link does not know them, so no guess.
+  const beside = await enrichSegments(
+    [plain, words(plain, 2, 7)].map((arabic) => ({ type: 'hadith' as const, arabic, english: '' })),
+    { http: nothing as never, storage: nothing as never, quran: nothing as never, sunnahApiKey: '', sealedHadith: lookup },
+  );
+  check('  a few words of a ḥadīth beside it are not named from it', [beside[1].partOf, beside[1].wholeHadith, beside[1].note], [undefined, undefined, HADITH_NOT_SEALED]);
+  const eight = sealedWords(words(plain, 0, 9));
+  const shared = { ...sealed, quotations: [{ words: `${eight} س`, match: sealed.quotations[0].match }] };
+  check('words cut from an identified quotation are, unless an unknown one has them too', [
+    sealedHadithLookup({ ...shared, unsure: [] })(eight, [])?.entry.number, sealedHadithLookup({ ...shared, unsure: [`${eight} ص`] })(eight, []),
+  ], [1, null]);
+  const broken = { ...storage, listQulResources: async () => [...(await store.listQulResources()), { id: 'gone', kind: 'hadith-json', collection: 'tirmidhi', entryCount: 5, importedAt: 1 }] } as unknown as StorageAdapter;
+  check('with one collection unreadable nothing is sealed', await sealHadith(broken, book, blocks, []).then(() => 'sealed', (cause: Error) => cause.message.includes('tirmidhi')), true);
+  check('a damaged part is none', [hadithIn({}), hadithIn({ hadith: { ...sealed, entries: [{}] } }), hadithIn({ hadith: { ...sealed, marks: null } }), hadithIn({ hadith: sealed }) !== undefined], [undefined, undefined, undefined, true]);
+  const none = await sealHadith({ ...storage, listQulResources: async () => [] } as StorageAdapter, book, blocks, [mark]);
+  check('with nothing imported, nothing is sealed', [none.entries.length, none.quotations.length], [0, 0]);
+}
+
 // ------------------------------------------- the link verify-share-pair.mjs opens
 {
   const [matn, sharh] = READ_BOOKS.map((book, n) => rowsOf(book, n));
@@ -1239,7 +1327,10 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
     const { id, text } = from.blocks[n];
     return { id: `${from.books[0].id}:${type}`, bookId: from.books[0].id, type, reference, label: reference, startBlockId: id, startOffset: 0, endBlockId: id, endOffset: text.indexOf(' ') } as unknown as Entity;
   };
-  const entities = [entity('quran', ONE, '1:1'), entity('person', ONE + 1, 'فلان')];
+  const imported = await collectionsOf({ nawawi40: inventedHadith('The published English of the owner.') });
+  const quoted = { ...entity('hadith', QUOTED, 'nawawi40:1'), label: 'Forty 1', matchedBy: 'text', endOffset: matn.blocks[QUOTED].text.length } as Entity;
+  const entities = [entity('quran', ONE, '1:1'), entity('person', ONE + 1, 'فلان'), quoted];
+  for (const { books: [book] } of [matn, sharh]) book.hadithIndexStamp = hadithIndexStamp(await imported.listQulResources());
   const of = (id: string) => (id === matn.books[0].id ? matn : sharh);
   const owner = {
     listBooks: async () => [matn.books[0], sharh.books[0]],
@@ -1250,7 +1341,7 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
     listEntities: async (id: string) => (id === matn.books[0].id ? entities : [entity('quran', 3, '1:2', sharh)]),
     countBlocks: async (id: string) => of(id).blocks.length,
     listBiographyEntries: async () => [],
-    listQulResources: async () => [],
+    ...imported,
   } as unknown as StorageAdapter;
   const linked = async (): Promise<MatnSharhLink> => {
     const [matnBook, sharhBook] = await Promise.all([matn, sharh].map(({ books: [book] }) => readBook(owner, book)));

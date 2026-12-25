@@ -96,7 +96,7 @@ export class ShareStorageAdapter implements StorageAdapter {
   private readonly narratorsByNaming: Map<string, StoredNarratorProfile[]>;
   private readonly hadithsByReference: Map<string, HadithRecord>;
   /** Records fetched or merged during this visit (`putHadith`): memory only. */
-  private readonly fetchedThisVisit = new Map<string, HadithRecord>();
+  protected readonly fetchedThisVisit = new Map<string, HadithRecord>();
   private readonly book: Book;
 
   constructor(bundle: ShareBundle, own: StorageAdapter) {

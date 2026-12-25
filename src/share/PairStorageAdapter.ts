@@ -1,4 +1,4 @@
-import type { Block, Book, Entity, MatnSharhLink, QuickTranslation, ReadingPosition, ShareVisitRow, TocNode } from '../types';
+import type { Block, Book, Entity, HadithRecord, MatnSharhLink, QuickTranslation, QulResource, ReadingPosition, ShareVisitRow, TocNode } from '../types';
 import type { PageMeta, SearchHit, StorageAdapter } from '../platform/storage/StorageAdapter';
 import { asChapter, type PairBundle } from './pairBundle';
 import { ShareStorageAdapter } from './ShareStorageAdapter';
@@ -88,6 +88,16 @@ export class PairStorageAdapter extends ShareStorageAdapter {
 
   override async listMatnSharhLinksOfSharh(sharhShamelaId?: number): Promise<MatnSharhLink[]> {
     return sharhShamelaId === this.link.sharhShamelaId ? [this.link] : [];
+  }
+
+  /** Not the ḥadīth collections this device may have: the link's English is the only one shown. */
+  override async listQulResources(): Promise<QulResource[]> {
+    return (await super.listQulResources()).filter((resource) => resource.kind !== 'hadith-json');
+  }
+
+  /** Nor the English this device may have from sunnah.com: only what the sheet looked up during the visit, gradings. */
+  override async getHadith(reference: string): Promise<HadithRecord | undefined> {
+    return this.fetchedThisVisit.get(reference);
   }
 
   // ----------------------------------------------------------------- the visit

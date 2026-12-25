@@ -10,7 +10,8 @@ import type { TranslationResult } from '../../translation/TranslationProvider';
 import { arabicForCoverage, enrichSegments } from '../../retrieval/enrich';
 import { hadithResourceFor } from '../../retrieval/hadithJson';
 import { excerptProviderFor, withHadithExcerpts } from '../../translation/hadithExcerpt';
-import { hadithScopeFor } from './hadithScope';
+import { sealedHadithLookup, type SealedHadith } from '../../retrieval/sealedHadith';
+import { hadithScopeFor } from '../../quran/hadithScope';
 import type { SelectionAnchor } from './selection';
 import {
   hadithInPassage,
@@ -57,6 +58,8 @@ export interface CloudTranslationInput {
   http: HttpClient;
   storage: StorageAdapter;
   passage: ReturnType<typeof passageFor>;
+  /** In a shared matn and sharḥ, the ḥadīth of this book (`SharedPair.hadithOf`): nothing else is searched. */
+  sealedHadith?: SealedHadith;
   /** The segments of the card a retranslation replaces, for its excerpts. */
   replacesSegments: TranslationCard['segments'];
   onChunk: (partial: string) => void;
@@ -109,6 +112,7 @@ export async function translateOnCloud({
   http,
   storage,
   passage,
+  sealedHadith,
   replacesSegments,
   onChunk,
   onRequest,
@@ -159,7 +163,8 @@ export async function translateOnCloud({
     http,
     storage,
     quran,
-    sunnahApiKey: secrets.getSunnahKey(),
+    sunnahApiKey: sealedHadith ? '' : secrets.getSunnahKey(),
+    ...(sealedHadith ? { sealedHadith: sealedHadithLookup(sealedHadith) } : {}),
     // The selection's text and the verses detected in it, so each
     // verse segment is given the verse under its own words
     // (FOUND_ISSUES 119).
@@ -169,7 +174,7 @@ export async function translateOnCloud({
     // The numbered ḥadīth the passage holds or comments on, where a
     // short quotation nothing else identified is looked for
     // (FOUND_ISSUES 136). None for a passage translated on its own.
-    knownHadith: standalone
+    knownHadith: standalone || sealedHadith
       ? []
       : hadithInPassage(
           blocks,

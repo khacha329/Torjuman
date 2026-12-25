@@ -203,6 +203,8 @@ export async function lookupHadith(
     online: boolean;
     /** Progress of a first-use index build (self-heal), for the spinner. */
     onIndexProgress?: (progress: IndexProgress) => void;
+    /** What a shared matn and sharḥ carries for this ḥadīth (`sealedAnswer`): the imported collections are not asked. */
+    sealed?: LocalHadithAnswer;
   },
 ): Promise<HadithLookupResult> {
   const inline = query.matchedBy === 'text';
@@ -212,28 +214,7 @@ export async function lookupHadith(
   // applied to what is RETURNED and never to what is cached: the cache is read
   // by backups and shared chapters, and this text is the user's private import,
   // deletable in Settings. Writing it into `hadiths` would outlive that delete.
-  const byReference = query.reference
-    ? await findLocalHadith(storage, query.reference, query.arabicText)
-    : null;
-  let local: LocalEnglish | null = byReference
-    ? localEnglish(byReference.collection, byReference.entry, byReference.english)
-    : null;
-  let text: TextLookup | undefined;
-  if (!local && query.reference) {
-    // A collection reference whose number did not confirm (a Riyāḍ or Forty
-    // number, say): the same short-quotation search the card runs, so a tap
-    // and a card agree (Q19; docs/plans/hadith-short-quote.md, step 5).
-    const short = await findShortByReference(storage, query.reference, query.arabicText);
-    if (short) {
-      local = short.local;
-      text = short.text;
-    }
-  }
-  if (!local && query.scope && query.arabicText.trim() !== '') {
-    const found = await lookupByText(storage, query.scope, query.arabicText, options.onIndexProgress);
-    local = found.local;
-    text = found.text;
-  }
+  const { local, text } = options.sealed ?? (await localHadith(storage, query, options.onIndexProgress));
   const finish = (record: HadithRecord | null): HadithRecord | null =>
     withLocalEnglish(record, local, query);
   const parsed = query.reference ? parseHadithReference(query.reference) : null;
@@ -384,6 +365,34 @@ export async function lookupHadith(
   return done(record, diagnostics);
 }
 
+/** What the imported collections say of the ḥadīth: by its reference, else by its text. */
+export async function localHadith(
+  storage: StorageAdapter,
+  query: HadithQuery,
+  onIndexProgress?: (progress: IndexProgress) => void,
+): Promise<LocalHadithAnswer> {
+  const byReference = query.reference
+    ? await findLocalHadith(storage, query.reference, query.arabicText)
+    : null;
+  if (byReference) return { local: localEnglish(byReference.collection, byReference.entry, byReference.english) };
+  if (query.reference) {
+    // A collection reference whose number did not confirm (a Riyāḍ or Forty
+    // number, say): the same short-quotation search the card runs, so a tap
+    // and a card agree (Q19; docs/plans/hadith-short-quote.md, step 5).
+    const short = await findShortByReference(storage, query.reference, query.arabicText);
+    if (short) return short;
+  }
+  if (query.scope && query.arabicText.trim() !== '') {
+    return lookupByText(storage, query.scope, query.arabicText, onIndexProgress);
+  }
+  return { local: null };
+}
+
+export interface LocalHadithAnswer {
+  local: LocalEnglish | null;
+  text?: TextLookup;
+}
+
 /** The English laid over a record, from either the reference or the text. */
 interface LocalEnglish {
   english: string;
@@ -391,6 +400,7 @@ interface LocalEnglish {
   citable: boolean;
   /** The dataset's position: never shown as a citation. */
   number: number;
+  entry: HadithJsonEntry;
   /** `hadithCitation`: the number shown and linked; null when not `citable` (plan step 4). */
   citation: HadithCitation | null;
   /** From a file converted from sunnah.com's dump: its attribution, and its grade where it gives one. */
@@ -399,13 +409,14 @@ interface LocalEnglish {
 }
 
 /** The imported English of one entry, as the sheet and the device take it. */
-function localEnglish(collection: string, entry: HadithJsonEntry, english: string): LocalEnglish {
+export function localEnglish(collection: string, entry: HadithJsonEntry, english: string): LocalEnglish {
   const citation = hadithCitation(collection, entry);
   return {
     english,
     collection,
     citable: citation !== null,
     number: entry.number,
+    entry,
     citation,
     ...(fromSunnahDump(entry) ? { fromDump: true as const } : {}),
     ...(fromSunnahDump(entry) && entry.grade ? { sunnahGrade: entry.grade } : {}),

@@ -1169,7 +1169,7 @@ async function enrichAgain(card, excerpt = null) {
       import('/src/retrieval/enrich.ts'),
       import('/src/platform/storage/IdbStorageAdapter.ts'),
       import('/src/platform/http/WebHttpClient.ts'),
-      import('/src/ui/reader/hadithScope.ts'),
+      import('/src/quran/hadithScope.ts'),
       import('/src/ui/reader/translationSteps.ts'),
       import('/src/services/secrets.ts'),
     ]);

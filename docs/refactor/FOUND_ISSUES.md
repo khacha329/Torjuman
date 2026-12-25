@@ -8446,3 +8446,10 @@ keeps the result in their own app. Off by default, and it takes a press on Compi
 The comment above the sheet's footer ("Only this footer spends a key") is untrue for
 the same reason. A shared matn and sharḥ does not offer the tab. To close it here
 too, ask `readOnly` where that line now asks `useSharedPair`.
+
+## 265. The ḥadīth sheet shows an uncertain match as identified (2026-12-25, by reading)
+
+Where the text search finds part of a ḥadīth but is not confident of it,
+`lookupByText` returns the candidates in `choices`. A card offers them to pick
+from; `HadithSheet` ignores them and shows the first one's English as "identified
+by its text". The file of a shared matn and sharḥ leaves such an answer out.

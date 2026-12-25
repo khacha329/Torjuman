@@ -68,7 +68,7 @@ import {
   shortQuotePhrase,
   textMatchIsPart,
 } from '../src/retrieval/hadithShortQuote';
-import { hadithScopeFor } from '../src/ui/reader/hadithScope';
+import { hadithScopeFor } from '../src/quran/hadithScope';
 import { hadithInPassage } from '../src/ui/reader/translationSteps';
 import { confirmationKeysToClear, confirmedChoice, hadithPassageKey, withConfirmationChange, withHadithConfirmations } from '../src/retrieval/hadithChoices';
 import { choiceEntry } from '../src/retrieval/excerptUnits';
