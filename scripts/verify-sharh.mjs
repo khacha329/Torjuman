@@ -725,8 +725,26 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await translation(0).waitFor({ state: 'detached' });
   await choose('Sharh');
   await tap(0);
-  await page.getByText('The sharh has no notes on a heading.').waitFor();
+  await page.getByText('The sharh has no notes on this.').waitFor();
   is('  with the sharḥ alone: said, and it does not open', await shown(0), [0, 0]);
+  // Opened for the sharḥ, then the choice changed: a tap translates, where it would have closed.
+  await openAt(LATER + 17);
+  await tap(LATER + 17);
+  await line(LATER + 17).waitFor();
+  await choose('Both');
+  await page.waitForTimeout(500);
+  is('opened for the sharḥ, then Both: no translation until a tap', await shown(LATER + 17), [0, 1]);
+  await tap(LATER + 17);
+  await translation(LATER + 17).getByText('English number').waitFor();
+  is('  which translates it, and leaves it open', await shown(LATER + 17), [1, 1]);
+  // A heading open with its translation shows nothing once that is put away.
+  await openAt(1);
+  await tap(0);
+  await translation(0).waitFor();
+  await choose('Sharh');
+  await choose('Translation');
+  await tap(0);
+  await translation(0).waitFor({ state: 'detached' });
   await choose('Both');
   await page.evaluate(() => localStorage.removeItem('shamela-reader.gemini-api-key'));
   await openAt(LATER + 15);

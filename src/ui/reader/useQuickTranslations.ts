@@ -136,7 +136,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(reopened === undefined ? [] : [reopened]));
   /**
    * The open paragraphs a tap opened for their sharḥ alone. With translations
-   * shown again, nothing is asked for them until they are tapped.
+   * shown again, a stored one of theirs is not vowelled until they are tapped.
    */
   const sharhOnlyRef = useRef(new Set<string>(translates || reopened === undefined ? [] : [reopened]));
   const [notice, setNotice] = useState<string | null>(null);
@@ -545,8 +545,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * unless its sharḥ has something to say (`showsWithout`). Once
    * what it shows is a translation, the paragraphs after it are translated
    * ahead; after a failure, nothing is. A block with no words opens nothing.
-   * Where a tap shows the sharḥ alone it asks for nothing; a paragraph opened
-   * so, and tapped once translations are shown again, is translated.
+   * Where a tap shows the sharḥ alone it asks for nothing. The choice can
+   * change with paragraphs open, so one that is open and shows nothing, or
+   * only its sharḥ where a tap translates, is opened by the tap, not closed.
    */
   const toggle = useCallback(
     (block: Block) => {
@@ -558,22 +559,25 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
           next.delete(block.id);
           return next;
         });
-      const sharhOnly = sharhOnlyRef.current.delete(block.id);
+      sharhOnlyRef.current.delete(block.id);
       if (!translates) {
-        if (open.has(block.id)) close();
-        else if (showsWithout(block)) {
+        if (!showsWithout(block)) setNotice('The sharh has no notes on this.');
+        else if (open.has(block.id)) close();
+        else {
           sharhOnlyRef.current.add(block.id);
           setOpen((was) => new Set(was).add(block.id));
-        } else setNotice('The sharh has no notes on a heading.');
+        }
         return;
       }
-      if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
+      const shown = shownFor(block);
+      const isOpen = open.has(block.id) && (shown !== undefined || showsWithout(block));
+      const hasKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER) !== '';
+      if (!isOpen && !shown && !hasKey) {
         setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
         if (showsWithout(block)) setOpen((was) => new Set(was).add(block.id));
         return;
       }
-      const untranslated = sharhOnly && !shownFor(block) && secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER) !== '';
-      if (open.has(block.id) && !untranslated) {
+      if (isOpen && (shown || !hasKey)) {
         close();
         return;
       }
@@ -582,7 +586,6 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // a mode switch, leaving the book or another tap while that request is
       // out means no run ahead starts from it.
       const runId = ++aheadRunRef.current;
-      const shown = shownFor(block);
       if (shown) {
         // A card asked for again whose replacement failed or stopped part-way:
         // after a reload only that row is known, and the card is looked up.

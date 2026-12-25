@@ -195,7 +195,7 @@ An answer taken back is stored as `open`: an app older than this cannot read tha
 
 PR 7b as built: the choice opens from Reading, tapped again, because the header has no
 room for a button in portrait. It is there only in a matn with a sharh. Sharh alone sends
-nothing to Gemini, and a heading, which has no notes, says so and does not open. The
+nothing to Gemini, and a heading or footnote, which has no notes, says so and does not open. The
 students' page can use the same choice (`tapShows.ts` holds no key and no store).
 
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
