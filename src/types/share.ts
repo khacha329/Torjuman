@@ -1,6 +1,8 @@
 // Shared chapters.
 // Re-exported by index.ts: outside types/, import them from `types`.
 
+import type { GlossaryEntry, TranslationProfile } from './translation';
+
 /**
  * A chapter this device has published as a shared link.
  *
@@ -100,4 +102,17 @@ export interface ShareRecordRange {
     // last paragraph); a reader that does not know it sees a `by` it does not
     // switch on, and Update reads only the two ids and the count.
     | { kind: 'blocks'; fromLabel: string };
+}
+
+/**
+ * What a visitor's taps translate with, sealed inside the shared file and
+ * nowhere else (CLAUDE.md, Never). In the visitor's app it stays in memory:
+ * never in their localStorage or IndexedDB, a log or an error message.
+ */
+export interface ShareReader {
+  /** The one saved as "Gemini key for shared chapters", not the owner's own. */
+  geminiKey: string;
+  /** The owner's, when sealed. */
+  profile: TranslationProfile;
+  glossary: GlossaryEntry[];
 }

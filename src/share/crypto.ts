@@ -1,4 +1,5 @@
 import { isShareBundle, type ShareBundle } from './bundle';
+import { PAIR_VERSION, pairFile, pairFromFile, type PairBundle } from './pairBundle';
 import { canGunzip, canGzip, gunzipStream, gzipStream } from '../lib/gzip';
 
 // Encrypting a shared chapter, and why a static site still needs to.
@@ -180,10 +181,23 @@ async function gunzip(input: Uint8Array): Promise<Uint8Array> {
 
 /** Serialise, compress, encrypt. Returns the exact bytes of the published file. */
 export async function sealBundle(bundle: ShareBundle, key: Uint8Array): Promise<Uint8Array> {
-  const json = new TextEncoder().encode(JSON.stringify(bundle));
+  return seal(bundle.id, bundle, key);
+}
+
+/**
+ * The same for a matn and its sharḥ. Its file carries the owner's Gemini key,
+ * so it is published through the proxy only, where Withdraw deletes it, and
+ * never offered as a download for the repository.
+ */
+export async function sealPair(pair: PairBundle, key: Uint8Array): Promise<Uint8Array> {
+  return seal(pair.id, pairFile(pair), key);
+}
+
+async function seal(shareId: string, content: object, key: Uint8Array): Promise<Uint8Array> {
+  const json = new TextEncoder().encode(JSON.stringify(content));
   const { bytes: body, compressed } = await gzip(json);
 
-  const id = new TextEncoder().encode(bundle.id);
+  const id = new TextEncoder().encode(shareId);
   if (id.length > 255) throw new Error('Share id is too long to store in the header.');
 
   const iv = randomBytes(IV_BYTES);
@@ -232,6 +246,28 @@ export function readShareId(file: Uint8Array): string | null {
 
 /** The inverse, with every failure mode turned into something a reader can act on. */
 export async function openBundle(file: Uint8Array, key: Uint8Array): Promise<ShareBundle> {
+  return chapterIn(await unseal(file, key));
+}
+
+/** Opens either kind of file: a chapter, or a matn and its sharḥ. */
+export async function openShared(file: Uint8Array, key: Uint8Array): Promise<ShareBundle | PairBundle> {
+  const content = await unseal(file, key);
+  // Told by its version first: a damaged pair still has an empty chapter around
+  // it (`pairFile`), and must be refused, not opened as that.
+  if ((content as { version?: unknown } | null)?.version !== PAIR_VERSION) return chapterIn(content);
+  const pair = pairFromFile(content);
+  if (!pair) throw new Error('This shared matn and sharh could not be read.');
+  return pair;
+}
+
+function chapterIn(content: unknown): ShareBundle {
+  if (!isShareBundle(content)) {
+    throw new Error('This shared chapter is not in a format this app recognises.');
+  }
+  return content;
+}
+
+async function unseal(file: Uint8Array, key: Uint8Array): Promise<unknown> {
   if (file.length < MAGIC.length + 2 + IV_BYTES) {
     throw new Error('This shared file is incomplete.');
   }
@@ -286,14 +322,10 @@ export async function openBundle(file: Uint8Array, key: Uint8Array): Promise<Sha
     throw new Error('This shared chapter could not be read.');
   }
 
-  if (!isShareBundle(parsed)) {
-    throw new Error('This shared chapter is not in a format this app recognises.');
-  }
-
   // The header id is authenticated, so it cannot disagree with the payload
   // without decryption having already failed. Checked anyway: it costs nothing
   // and it is the invariant the filename depends on.
-  if (parsed.id !== new TextDecoder().decode(id)) {
+  if ((parsed as { id?: unknown } | null)?.id !== new TextDecoder().decode(id)) {
     throw new Error('This shared file does not match its own name.');
   }
   return parsed;

@@ -30,7 +30,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rubStarts } from '../src/quran/divisions';
-import { SHARE_MAX_BYTES } from '../src/share/bundle';
 import worker from '../proxy/worker.js';
 import {
   ayahKey,
@@ -59,7 +58,15 @@ import {
   rubsOfParagraphs,
   withinCap,
 } from '../src/share/buildBundle';
-import type { Block, Entity, TocNode } from '../src/types';
+import { buildPair } from '../src/share/buildPair';
+import { isShareBundle, SHARE_MAX_BYTES, type ShareBundle } from '../src/share/bundle';
+import { generateShareKey, openBundle, openShared, readShareId, sealBundle, sealPair } from '../src/share/crypto';
+import { loadShare } from '../src/share/loadShare';
+import { PairStorageAdapter } from '../src/share/PairStorageAdapter';
+import { pairFile, pairFromFile, readerOf, type PairBundle } from '../src/share/pairBundle';
+import { textIdentity } from '../src/retrieval/matnMatches';
+import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
+import type { Block, Book, Entity, MatnSharhLink, ShareReader, TocNode } from '../src/types';
 import {
   genericRows,
   HIZB_IN_RUN,
@@ -961,6 +968,187 @@ const generic = genericRows();
 const genericIdentity = identifyAyat(generic.blocks as unknown as Block[], [], generic.tocNodes as unknown as TocNode[]);
 check('the generic book has no āyāt to go by, and says why',
   genericIdentity.identified ? 'identified' : genericIdentity.reason, NO_AYAH_IDENTITY);
+
+// ---- a matn and its sharḥ in one file (docs/plans/share-matn-sharh.md, PR 2) -------
+//
+// Two invented books of a few words. What is checked is the file's own work:
+// that it carries both books and no more, opens as itself, is refused when
+// damaged, and that the adapter keeps the two apart. That students see the
+// owner's matches in the reader is PR 4's, in the Playwright part.
+
+console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) ===');
+{
+  const FAKE_KEY = 'not-a-real-key-0123456789';
+  const madeBook = (shamelaId: number, title: string, texts: string[]) => {
+    const id = `shamela-${shamelaId}`;
+    return {
+      book: { id, shamelaId, title, author: 'مؤلف', publisher: 'دار', importStatus: 'complete' } as Book,
+      blocks: texts.map((text, i) => ({
+        id: `${id}:p${i + 1}:0`, bookId: id, pageId: `${id}:p${i + 1}`, order: i, type: 'body', text, normalized: text,
+        contentHash: '', hadithNumber: null, tocNodeId: `${id}:t1`, spans: [], anchor: null,
+      })) as Block[],
+      pageMeta: texts.map((_, i) => ({ pageIndex: i + 1, volume: 1, printPage: i + 10 })),
+      tocNodes: [{ id: `${id}:t1`, bookId: id, parentId: null, title, pageIndex: 1, order: 0, depth: 0 }] as TocNode[],
+      entities: [{ id: `${id}:e1`, bookId: id, type: 'quran', reference: '1:1', startBlockId: `${id}:p1:0`, endBlockId: `${id}:p1:0` }] as unknown as Entity[],
+    };
+  };
+  const matn = madeBook(990101, 'متن تجريبي', ['كلام أول', 'كلام ثان']);
+  const sharh = madeBook(990102, 'شرح تجريبي', ['بيان أول', 'بيان ثان', 'بيان ثالث']);
+  const other = madeBook(990103, 'كتاب آخر', ['لا يشارك']);
+  const library = [matn, sharh, other];
+  const from = (id: string) => library.find((made) => made.book.id === id);
+  // Any call buildPair has no business making (cards, marks, quick
+  // translations, the glossary) is not here, and so throws.
+  const owner = {
+    listBooks: async () => library.map((made) => made.book),
+    listBlocks: async (id: string) => from(id)?.blocks ?? [],
+    listPageMeta: async (id: string) => from(id)?.pageMeta ?? [],
+    listTocNodes: async (id: string) => from(id)?.tocNodes ?? [],
+    listEntities: async (id: string) => from(id)?.entities ?? [],
+  } as unknown as StorageAdapter;
+  const identity = ({ blocks, pageMeta, book }: typeof matn) =>
+    textIdentity({ blocks, pages: pageMeta.map(({ pageIndex, volume, printPage }) => ({ id: `${book.id}:p${pageIndex}`, volume, printPage })) });
+  const place = { blockId: matn.blocks[0].id, word: 1 };
+  const link: MatnSharhLink = {
+    matnShamelaId: 990101,
+    sharhShamelaId: 990102,
+    active: true,
+    result: {
+      kind: 'matched',
+      notes: [
+        { blockId: sharh.blocks[0].id, certainty: 'confident', by: 'matn', place, range: null },
+        { blockId: sharh.blocks[1].id, certainty: 'unsure', by: 'words', place, range: null },
+      ],
+      paragraphs: matn.blocks.map(({ id }) => ({ blockId: id, status: 'noted' as const })),
+    },
+    choices: [{ noteBlockId: sharh.blocks[1].id, answer: { kind: 'none', offered: [place] }, matnHash: 'm', noteHash: 'n', stands: true, chosenAt: 5 }],
+    matchedFrom: { matcher: 1, matn: identity(matn), sharh: identity(sharh) },
+    linkedAt: 1,
+    updatedAt: 2,
+  };
+  const reader: ShareReader = {
+    geminiKey: FAKE_KEY,
+    profile: { id: 'p1', name: 'P', version: 3, systemPrompt: 'Translate.', useTransliteration: false, allowExternalLookup: true, providerId: 'gemini', model: 'm' } as ShareReader['profile'],
+    glossary: [{ id: 'g1', arabic: 'كلام', english: 'speech', note: null, addedAt: 1 }],
+  };
+  const refusal = async (attempt: () => Promise<unknown>) => {
+    try {
+      await attempt();
+      return 'not refused';
+    } catch (cause) {
+      return (cause as Error).message;
+    }
+  };
+
+  const pair = await buildPair(owner, { link, reader });
+  check('both whole books are in it, and no other', [pair.matn, pair.sharh].map((book) => [book.sourceBook.shamelaId, book.blocks.length, book.pageMeta.length, book.tocNodes.length, book.entities.length]), [[990101, 2, 2, 1, 1], [990102, 3, 3, 1, 1]]);
+  check('the matches and the choice travel as they are', pair.link, link);
+  check('a first publish is revision 1, with no update time', [pair.revision, pair.updatedAt], [1, undefined]);
+  check('the profile is sealed with outside lookup off, the owner’s own left as it was', [pair.reader?.profile.allowExternalLookup, reader.profile.allowExternalLookup], [false, true]);
+  const update = await buildPair(owner, { link, reader: null, previous: { id: pair.id, createdAt: 7, revision: 2 } });
+  check('an update keeps the id and first date, and counts on', [update.id === pair.id, update.createdAt, update.revision, typeof update.updatedAt], [true, 7, 3, 'number']);
+  check('published without a key, it has no reader part', 'reader' in update, false);
+
+  check('matches made from another text of the sharḥ are refused', await refusal(() => buildPair(owner, { link: { ...link, matchedFrom: { ...link.matchedFrom, sharh: 'x' } }, reader })), 'A book has changed since the two were matched. Open the matn’s Sharh page, then try again.');
+  check('and of the matn', (await refusal(() => buildPair(owner, { link: { ...link, matchedFrom: { ...link.matchedFrom, matn: 'x' } }, reader }))).startsWith('A book has changed'), true);
+  check('two books that do not match are refused', await refusal(() => buildPair(owner, { link: { ...link, result: { kind: 'unsupported-layout' } }, reader })), 'These two books are not matched.');
+  check('a sharḥ not in the library is refused', await refusal(() => buildPair(owner, { link: { ...link, sharhShamelaId: 5 }, reader })), 'Both books must be in the library.');
+  sharh.book.importStatus = 'partial' as Book['importStatus'];
+  check('a half-imported book is refused', await refusal(() => buildPair(owner, { link, reader })), 'Both books must be fully imported.');
+  sharh.book.importStatus = 'complete';
+
+  const key = generateShareKey();
+  const file = await sealPair(pair, key);
+  check('sealed and opened, it is the same pair', await openShared(file, key), JSON.parse(JSON.stringify(pair)));
+  check('the file names itself', readShareId(file), pair.id);
+  const inClear = new TextDecoder('latin1').decode(file);
+  check('neither the Gemini key nor the title is in clear in the file', [inClear.includes(FAKE_KEY), inClear.includes(new TextDecoder('latin1').decode(new TextEncoder().encode(pair.title)))], [false, false]);
+  check('another key does not open it', await refusal(() => openShared(file, generateShareKey())), 'This link could not be opened — it may be incomplete or out of date.');
+  const changed = file.slice();
+  changed[changed.length - 1] ^= 1;
+  check('nor does a file with one byte changed', await refusal(() => openShared(changed, key)), 'This link could not be opened — it may be incomplete or out of date.');
+
+  // What an app from before pairs does, which is what loadShare still does.
+  const loaded = await refusal(() => loadShare({ id: pair.id, key }, { proxyBase: 'https://proxy.test', fetch: (async () => new Response(file as BodyInit)) as typeof fetch }));
+  check('an app that knows only chapters says a newer one made the link', loaded, 'This link was made by a newer version of the app.');
+  const seenAsChapter = await openBundle(file, key);
+  check('and finds an empty chapter in it, not half a book', [seenAsChapter.blocks.length, seenAsChapter.sharh.length, seenAsChapter.sourceBook.title], [0, 0, 'متن تجريبي']);
+
+  // Damaged after sealing cannot happen (AES-GCM); a bug that seals a bad one can.
+  const damaged: [string, (pair: PairBundle) => unknown][] = [
+    ['no sharḥ', (p) => ({ ...p, sharh: undefined })],
+    ['an empty matn', (p) => ({ ...p, matn: { ...p.matn, blocks: [] } })],
+    ['a paragraph without text', (p) => ({ ...p, matn: { ...p.matn, blocks: [{ id: 'x' }] } })],
+    ['no contents list', (p) => ({ ...p, sharh: { ...p.sharh, tocNodes: undefined } })],
+    ['the same book twice', (p) => ({ ...p, sharh: p.matn })],
+    ['no matches', (p) => ({ ...p, link: undefined })],
+    ['matches that failed', (p) => ({ ...p, link: { ...p.link, result: { kind: 'too-long', cells: 1 } } })],
+    ['the matches of another sharḥ', (p) => ({ ...p, link: { ...p.link, sharhShamelaId: 5 } })],
+    ['no choices list', (p) => ({ ...p, link: { ...p.link, choices: undefined } })],
+  ];
+  for (const [what, damage] of damaged) {
+    const bad = await sealPair(damage(pair) as PairBundle, key);
+    check(`refused: ${what}`, await refusal(() => openShared(bad, key)), 'This shared matn and sharh could not be read.');
+  }
+  check('nothing at all is not a pair', [pairFromFile(null), pairFromFile('x'), pairFromFile({ version: 2 })], [null, null, null]);
+
+  const chapter = { ...pairFile(pair), version: 1, id: 'chapter-1' } as unknown as ShareBundle;
+  check('a chapter still opens as a chapter', [isShareBundle(chapter), (await openShared(await sealBundle(chapter, key), key)).version], [true, 1]);
+
+  check('readerOf gives the key, profile and glossary', readerOf(pair)?.geminiKey === FAKE_KEY && readerOf(pair)?.glossary.length, 1);
+  check('a missing or damaged reader part is none, and the books still open', [
+    readerOf({}),
+    readerOf({ reader: null }),
+    readerOf({ reader: { ...reader, geminiKey: '' } }),
+    readerOf({ reader: { ...reader, profile: { id: 'p1' } } }),
+    readerOf({ reader: { ...reader, glossary: [{ arabic: 'x' }] } }),
+    readerOf((await openShared(await sealPair({ ...pair, reader: { geminiKey: 5 } as unknown as ShareReader }, key), key)) as PairBundle),
+  ], [null, null, null, null, null, null]);
+
+  // The visitor's own storage: a book of the same id as the sharḥ, and a link of their own.
+  const visitorWrites: string[] = [];
+  const visitor = new Proxy({}, {
+    get: (_, name: string) => async () => {
+      visitorWrites.push(name);
+      return name === 'getSettings' ? { font: 'theirs' } : [];
+    },
+  }) as unknown as StorageAdapter;
+  const adapter: StorageAdapter = new PairStorageAdapter(pair, visitor);
+  const [matnId, sharhId] = [matn.book.id, sharh.book.id];
+  check('the adapter lists the matn, then the sharḥ, both complete', (await adapter.listBooks()).map((book) => [book.shamelaId, book.title, book.importStatus]), [[990101, 'متن تجريبي', 'complete'], [990102, 'شرح تجريبي', 'complete']]);
+  check('each book by its id, and no other', [(await adapter.getBook(matnId))?.shamelaId, (await adapter.getBook(sharhId))?.shamelaId, await adapter.getBook(other.book.id)], [990101, 990102, undefined]);
+  for (const made of [matn, sharh]) {
+    const id = made.book.id;
+    check(`${made.book.title}: its own paragraphs, pages, contents and entities`, [
+      (await adapter.listBlocks(id)).map((block) => block.id),
+      await adapter.countBlocks(id),
+      await adapter.countPages(id),
+      await adapter.listFetchedPageIndices(id),
+      (await adapter.listTocNodes(id)).map((node) => node.id),
+      await adapter.listBlockTocNodeIds(id),
+      (await adapter.listEntities(id)).map((entity) => entity.id),
+      (await adapter.getBlock(made.blocks[1].id))?.text,
+      (await adapter.listBlocksForPage(made.blocks[1].pageId)).length,
+    ], [made.blocks.map((block) => block.id), made.blocks.length, made.blocks.length, made.pageMeta.map((meta) => meta.pageIndex), [`${id}:t1`], [`${id}:t1`], [`${id}:e1`], made.blocks[1].text, 1]);
+  }
+  check('search stays in the book it is asked of', [
+    (await adapter.searchBlocks(matnId, 'ثان', 9)).map((hit) => hit.block.bookId),
+    (await adapter.searchBlocks(sharhId, 'ثان', 9)).map((hit) => hit.block.bookId),
+    (await adapter.searchBlocksLoose(sharhId, 'بيان', 2)).length,
+  ], [[matnId], [sharhId], 2]);
+  check('the sealed link is found from either book, and from no other', [
+    (await adapter.listMatnSharhLinks(990101)).length, (await adapter.listMatnSharhLinks(990102)).length,
+    (await adapter.listMatnSharhLinksOfSharh(990102)).length, (await adapter.listMatnSharhLinksOfSharh(990101)).length,
+  ], [1, 0, 1, 0]);
+  check('none of this asked the visitor’s own storage', visitorWrites, []);
+  await adapter.putBlocks(other.blocks);
+  await adapter.putMatnSharhLink(link);
+  await adapter.putReadingPosition({} as never);
+  await adapter.putQuickTranslation({} as never);
+  check('writes of the shared books reach no storage', visitorWrites, []);
+  check('the visitor’s own settings are theirs', [await adapter.getSettings(), visitorWrites], [{ font: 'theirs' }, ['getSettings']]);
+  check('the sealed key is nowhere in the adapter', JSON.stringify(adapter).includes(FAKE_KEY), false);
+}
 
 console.log(
   `\n${failures === 0 ? 'PASS' : 'FAIL'} — core: ${checks - failures}/${checks} checks passed, ${((Date.now() - started) / 1000).toFixed(1)} s\n`,

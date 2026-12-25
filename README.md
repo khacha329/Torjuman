@@ -1119,6 +1119,20 @@ translates with it: `translateOnCloud` is given its providers' keys by the
 caller, so a reader's taps can run on the sealed key and on no provider key of
 their own. (A sunnah.com key saved on the device is still read there.)
 
+**A matn and its sharḥ in one file.** The one exception to "never the book",
+for the owner's students. It is a second kind of file (`share/pairBundle.ts`,
+format 2): both whole books, the matches with the owner's choices, and the
+Gemini key, profile and glossary the students' taps will use.
+
+- `buildPair` refuses matches made from any other text than the two books now
+  have, because a student's app never runs the matcher.
+- An empty chapter is sealed around the pair, so an app from before it says
+  "made by a newer version" and not that the link is broken.
+- `PairStorageAdapter` serves both books read-only, each under its own id. It
+  never holds the sealed key.
+
+Nothing makes or opens such a link in the app yet.
+
 ## Structured output
 
 The model is no longer *asked* for JSON — the shape is enforced. Anthropic gets
