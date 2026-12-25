@@ -21,6 +21,7 @@ import { pinnedBlockIds, trackSelectionPins } from './selectionPins';
 import { TYPE_CHROME, settleOn as settleOnBlock, textHeightFor } from './blockLayout';
 import { BlockRow } from './BlockRow';
 import { useKeepPlace } from './useKeepPlace';
+import { useMadhhabNames } from './useMadhhabNames';
 import type { InlineQuick } from './useQuickTranslations';
 import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 
@@ -221,6 +222,7 @@ export function BlockList({
 }: BlockListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const colourNames = useMadhhabNames(blocks[0]?.bookId);
 
   /**
    * The list's distance from the top of the document — everything above it,
@@ -638,6 +640,7 @@ export function BlockList({
                 translated={translatedBlockIds.has(block.id)}
                 flash={flashBlockId === block.id}
                 highlight={match?.blockId === block.id ? match.range : undefined}
+                colourNames={colourNames}
                 fontFamily={fontFamily}
                 fontSize={fontSize}
                 lineHeight={lineHeight}

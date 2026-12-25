@@ -1468,7 +1468,17 @@ async function reopenedKeepsPlace(page, base, context) {
     }
     await page.locator(`[data-index="${order}"]`).waitFor({ timeout: 10_000 });
     await page.waitForTimeout(PAST_SAVE_MS);
-    const after = await savedRow(page, CONTENTS_BOOK);
+    // Then on until the place is saved: each time the paragraphs above are
+    // measured the 900 ms starts again, and on a busy computer the save came
+    // after the look, or over the next place seeded. A slow page also saves the
+    // paragraph above for a second or two (FOUND_ISSUES 263), so what counts is
+    // the place it comes to; one that stays wrong is wrong at the limit too.
+    let after = await savedRow(page, CONTENTS_BOOK);
+    const limit = Date.now() + SAVE_LIMIT_MS;
+    while ((after.updatedAt <= before.updatedAt || after.blockOrder !== order) && Date.now() < limit) {
+      await page.waitForTimeout(100);
+      after = await savedRow(page, CONTENTS_BOOK);
+    }
     return {
       saved: after.updatedAt > before.updatedAt ? after.blockOrder : null,
       top: (await readingPlace(page))?.index ?? null,
@@ -1605,6 +1615,8 @@ const LINK_FIRST = 703;
 const LINK_SECOND = 902;
 /** Past the 900 ms the reader waits before it saves a position. */
 const PAST_SAVE_MS = 1500;
+/** How long a reopened book's place is given to be saved, and to be the right one. */
+const SAVE_LIMIT_MS = 10_000;
 
 /**
  * A link to a block (docs/plans/matn-sharh.md, PR 1): on a fresh load and with
