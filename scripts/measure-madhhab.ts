@@ -94,13 +94,15 @@ const names = JSON.parse(read(`${half}/names.json`)) as Name[];
 const place = (entry: { vol: number; page: number; block: number }) => `${entry.vol}/${entry.page} ¶${entry.block + 1}`;
 
 // The three paragraphs two of the rules came from (the plan, "What came from
-// locked pages"). Checked against what the plan says of them, because a wrong
-// count here would leave out three other paragraphs without a word.
+// locked pages"). All three must be there. Whether each holds the words its rule
+// is about is only reported: the plan does not promise it, and the page is not
+// to be read before the run. Every paragraph's outcome is written down, so the
+// score without them can be made again from the record, with no second run.
 const FROM_LOCKED = new Set(['1/5 ¶4', '5/148 ¶2', '5/148 ¶3']);
 if (locked) {
   for (const entry of labels.filter((label) => FROM_LOCKED.has(place(label)))) {
     const text = blocks.get(entry.id)!.text;
-    if (!(entry.vol === 1 ? /؟\s?؟/ : /قالوا/).test(text)) throw new Error(`${place(entry)} is not the paragraph the plan describes.`);
+    console.log(`${place(entry)}: ${(entry.vol === 1 ? /؟\s?؟/ : /قالوا/).test(text) ? 'has' : 'does NOT have'} the words its rule is about`);
   }
   if (labels.filter((label) => FROM_LOCKED.has(place(label))).length !== 3) throw new Error('The three paragraphs were not found.');
 }
@@ -162,6 +164,7 @@ if (locked) scores.stripsWithout = table('Strips, without the three paragraphs f
 const wrongStrips = labels
   .filter((entry) => !same(strips.get(entry.id) ?? [], Array.isArray(entry.label) ? entry.label : []))
   .map((entry) => ({ at: place(entry), id: entry.id, label: say(entry.label), strip: say(strips.get(entry.id)), why: entry.reason ?? '', text: blocks.get(entry.id)!.text }));
+const outcomes = labels.map((entry) => ({ at: place(entry), stratum: entry.stratum, label: say(entry.label), strip: say(strips.get(entry.id)) }));
 console.log(`\nParagraphs that differ from their label: ${wrongStrips.length}`);
 for (const entry of wrongStrips) console.log(`  ${entry.at}  label ${entry.label}, strip ${entry.strip}  | ${entry.why}\n      ${entry.text.slice(0, 110)}`);
 
@@ -217,4 +220,4 @@ console.log(`\nThe book${locked ? '' : ', its locked pages left out'}: ${blocks.
 const spelled = [...spellings].sort((a, b) => b[1] - a[1]);
 console.log(`Every spelling the names rule colours: ${spelled.map(([written, times]) => `${written} ${times}`).join('; ')}`);
 
-writeFileSync(join(results, `${half}.json`), JSON.stringify({ scores, wrongStrips, names: { ...count, wrong: wrongNames }, spellings: spelled }, null, 1));
+writeFileSync(join(results, `${half}.json`), JSON.stringify({ scores, outcomes, wrongStrips, names: { ...count, wrong: wrongNames }, spellings: spelled }, null, 1));
