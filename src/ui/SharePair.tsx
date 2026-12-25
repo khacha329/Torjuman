@@ -9,6 +9,7 @@ import {
   PROXY_LIVE_TEXT,
   PROXY_SHARES_AVAILABLE,
   proxyPublishBlocker,
+  ShareNotRecordedError,
 } from '../share/proxyShares';
 import { publishPair, recordOfPair, sealBooks, type PairIds, type SealedPair } from '../share/publishPair';
 import { shareLinkFromKeyText } from '../share/shareLink';
@@ -104,7 +105,11 @@ export function SharePair({
     } catch (cause) {
       // Fixed sentences or a storage error's: neither holds a key. Sealed again
       // then, from whatever record there is now.
-      setFailure(cause instanceof Error ? cause.message : 'Nothing was published.');
+      setFailure(
+        cause instanceof ShareNotRecordedError
+          ? 'The update is online under the same link, but this device could not record it. Publish the update again to record it.'
+          : cause instanceof Error ? cause.message : 'Nothing was published.',
+      );
       setAttempt((count) => count + 1);
     }
     setSending(false);

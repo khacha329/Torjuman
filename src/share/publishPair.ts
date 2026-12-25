@@ -25,7 +25,7 @@ export type PairIds = NonNullable<ShareRecord['pair']>;
 export interface SealedPair {
   /** The file, for the proxy. */
   bytes: Uint8Array;
-  /** To store once the proxy has the file. It says that a Gemini key is inside, never which. */
+  /** What this device keeps of it. It says that a Gemini key is inside, never which. */
   record: ShareRecord;
   /** The record it was sealed to replace, or null for a new link. */
   before: ShareRecord | null;
@@ -125,7 +125,8 @@ export function publishPair(storage: StorageAdapter, sealed: SealedPair, options
     try {
       await putShare(record.id, sealed.bytes, options);
     } catch (cause) {
-      if (cause instanceof ProxyShareError && cause.kind !== 'unreachable' && cause.kind !== 'server') {
+      // Not 'refused': it can be the answer to a second try, after a first that was stored.
+      if (cause instanceof ProxyShareError && ['no-proxy', 'no-token', 'too-large', 'refused-token', 'not-set-up'].includes(cause.kind)) {
         await storage.deleteShareRecord(record.id);
         throw cause;
       }
