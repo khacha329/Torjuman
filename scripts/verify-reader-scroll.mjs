@@ -54,7 +54,8 @@
 //     in Study and Reading mode, after a jump, and with a scroll right after;
 //     and the width changed in quick steps (FOUND_ISSUES 252); a link that
 //     opens the book at a block (docs/plans/matn-sharh.md, PR 1); the contents
-//     drawer opening at the current heading, the page behind it still (PR 2)
+//     drawer opening at the current heading, the page behind it still (PR 2);
+//     a book reopened untouched keeping its saved place (FOUND_ISSUES 262)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
@@ -1409,7 +1410,7 @@ async function scenario(browser, base, profile, title, run, seedBook = seed) {
 }
 
 /** The book's saved reading position (its block's order), or null. */
-async function savedPosition(page) {
+async function savedPosition(page, book = BOOK) {
   return within(30_000, 'reading the saved position', page.evaluate(async (book) => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('shamela-reader');
@@ -1425,7 +1426,74 @@ async function savedPosition(page) {
     } finally {
       db.close();
     }
-  }, BOOK));
+  }, book));
+}
+
+const REOPENED = 'a book reopened at its saved place keeps it';
+/** Places in the contents book where the paragraph above the saved one shrinks from its estimate. */
+const REOPENED_PLACES = [40, 183, 300, 427, 555, 702, 848, 963, 1111, 1290, 1444, 1601];
+
+/**
+ * A book opened again and again and not touched (FOUND_ISSUES 262): the saved
+ * place stays the paragraph it was, whether the page is reloaded or the book
+ * is opened from the Library. Before the fix the paragraph above was saved
+ * at some of the places, not the same ones each run, so many are tried. Then a finger's
+ * swipe, which must still save where it ends.
+ */
+async function reopenedKeepsPlace(page, base, context) {
+  const { rows } = contentsBook();
+  await putRows(page, 'seeding the long contents', rows);
+  const hash = `#/read/${encodeURIComponent(CONTENTS_BOOK)}`;
+  const place = (order) => putRows(page, 'seeding the saved place', {
+    positions: [{ bookId: CONTENTS_BOOK, blockOrder: order, updatedAt: 1 }],
+  });
+  const inLibrary = page.getByText(rows.books[0].title).first();
+  /** Open the book, and wait until a place has been saved: the header's block, the place on screen. */
+  const open = async (from, order) => {
+    await page.goto(`${base}#/`);
+    // A fresh page, as when the app is started: with the reader's code already
+    // run once, the Library's openings did not show the fault.
+    await page.reload();
+    await inLibrary.waitFor({ timeout: 10_000 });
+    if (from === 'the Library') await inLibrary.tap();
+    else {
+      await page.goto(`${base}${hash}`);
+      await page.reload();
+    }
+    await page.locator(`[data-index="${order}"]`).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(PAST_SAVE_MS);
+    return { saved: await savedPosition(page, CONTENTS_BOOK), top: (await readingPlace(page))?.index ?? null };
+  };
+
+  for (const from of ['a reload', 'the Library']) {
+    const moved = [];
+    for (const order of REOPENED_PLACES) {
+      await place(order);
+      const { saved, top } = await open(from, order);
+      if (saved !== order || top !== order) moved.push({ order, saved, top });
+    }
+    check(
+      `opened once from ${from} at each of ${REOPENED_PLACES.length} places: the saved place is the same`,
+      moved.length === 0,
+      `moved: ${JSON.stringify(moved)}`,
+    );
+  }
+
+  await place(848);
+  const sequence = [];
+  for (let i = 0; i < 6; i++) sequence.push((await open('a reload', 848)).saved);
+  check('  and reopened six times in a row', sequence.every((saved) => saved === 848), `848 → ${sequence.join(', ')}`);
+
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 520 }] });
+  for (let y = 490; y >= 160; y -= 30) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(PAST_SAVE_MS);
+  const swiped = { saved: await savedPosition(page, CONTENTS_BOOK), top: (await readingPlace(page))?.index ?? null };
+  check('  a swipe then saves the paragraph it ends at', swiped.top > 848 && swiped.saved === swiped.top, JSON.stringify(swiped));
 }
 
 const CONTENTS = 'the contents drawer opens at the current heading, and the page behind it stays';
@@ -2127,6 +2195,7 @@ async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, ROTATION, (page) => rotationKeepsPlace(page, profile), longBook);
   await scenario(browser, base, profile, LINKED, (page) => linkedBlock(page, profile));
   await scenario(browser, base, profile, CONTENTS, (page) => contentsDrawer(page, base));
+  await scenario(browser, base, profile, REOPENED, (page, context) => reopenedKeepsPlace(page, base, context));
   await scenario(browser, base, profile, 'Ctrl+\\ toggles the card panel', async (page) => {
     const before = await panelState(page);
     await page.keyboard.press('Control+Backslash');
@@ -3249,6 +3318,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, ROTATION, (page) => rotationKeepsPlace(page, profile), longBook);
   await scenario(browser, base, profile, LINKED, (page) => linkedBlock(page, profile));
   await scenario(browser, base, profile, CONTENTS, (page) => contentsDrawer(page, base));
+  await scenario(browser, base, profile, REOPENED, (page, context) => reopenedKeepsPlace(page, base, context));
 }
 
 const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';

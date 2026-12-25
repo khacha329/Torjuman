@@ -8392,3 +8392,18 @@ and the range on screen, are written the same way.
 
 To try: report from an effect that runs on every commit and compares with the
 last value sent (a ref), and a check in R that opens a book several times.
+
+**Fixed on `claude/saved-place`** (`useReportChange`, `ui/reader/BlockList.tsx`):
+the four reports to `ReaderScreen` (the top and middle paragraphs, those wholly
+in view, the range on screen) look after every commit and compare with what was
+last told. Measured again in Chromium, on the entry's book, 12 places at the
+five sizes and scales, from a reload and from the Library: before, places fell
+back at 960×600 (both scales, both ways), 893×391 and 533×751, and six openings
+in a row took 300 to 295; after, two rounds, none of 240 openings moved, nor
+any of 240 in rows of six. `verify:reader` opens the book at 12 places both
+ways and six times in a row, then swipes; its landscape run fails on the old
+build, not at the same places each run. On the tablet (Chrome, adb, 533×759 and
+893×399) neither the old build nor the new one moved a place in 40 openings
+each, so the fault was not seen there; a finger's swipe saves the paragraph it
+ends at. DuckDuckGo was not measured. Why React renders twice is still not
+traced.
