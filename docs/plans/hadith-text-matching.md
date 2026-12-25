@@ -402,7 +402,7 @@ Abū Dāwūd «أبي داود», «أبى داود»; Tirmidhī «الترمذ�
 covered).
 
 The scope a caller uses comes from one helper in a new
-`ui/reader/hadithScope.ts`:
+`quran/hadithScope.ts`:
 `hadithScopeFor(book) = book.hadithCollection ?? hadithCollectionFor(book.title) ?? sharhCollectionFor(book)`.
 It lives in `ui/reader` because it needs both `quran/` (for
 `hadithCollectionFor`) and `retrieval/`. `retrieval` importing `quran` would
@@ -520,7 +520,7 @@ anything tappable". For the six books the matn blocks are already tappable
 rules hold" (11). Edges added: **none at directory level.**
 - `retrieval/hadithText.ts` → `lib` (`arabic`, `hash`-style FNV, `delay`),
   `platform/storage` (type) and `types`: all exist.
-- `ui/reader/hadithScope.ts` → `quran` and `retrieval`: both exist
+- `quran/hadithScope.ts` → `quran` and `retrieval`: both exist
   (`ui/reader: quran 5, retrieval 8`).
 - Step 6 `quran` → `retrieval`: exists.
 - **Rule:** `retrieval` must not import `quran`. That would make the
@@ -538,7 +538,7 @@ rules hold" (11). Edges added: **none at directory level.**
 | 1 | Register, measure | done, PRs #18, #22 | | | | |
 | 2 | Pure matcher | CHANGED | new `retrieval/hadithText.ts`, new `scripts/verify-hadith-text.ts`, `package.json` | fold, per-collection index, query with scope, families incl. repetitions, hint rule | T B L H | thresholds R1, hint R15 |
 | 3 | Persist, load, self-heal | CHANGED | `types/qul.ts`, new `retrieval/hadithTextIndex.ts`, `retrieval/hadithJsonImport.ts`, `ui/settings/HadithJsonResources.tsx` | rows in QUL store; chunked build; per-collection lazy load; Settings status + build time | T B L H D U M | R4, R13, R14 |
-| 4a | Recognise the sharḥ's collection | NEW | `retrieval/hadithJson.ts` (`sharhTitles`, `sharhCollectionFor`), new `ui/reader/hadithScope.ts` | the scope function; no caller but H | T B L H | R11 |
+| 4a | Recognise the sharḥ's collection | NEW | `retrieval/hadithJson.ts` (`sharhTitles`, `sharhCollectionFor`), new `quran/hadithScope.ts` | the scope function; no caller but H | T B L H | R11 |
 | 4b | Card path | CHANGED | `retrieval/enrich.ts`, `ui/reader/useTranslator.ts` (pass `hadithScope`), `scripts/verify-translate.mjs` + `phase5/translate.json` | text tiers before reference; reference display rule | T B L H P Q S R V M | R1, R2, R16 |
 | T1 | Sheet: text lookup in the scope | NEW | `retrieval/HadithSource.ts`, `ui/reader/HadithSheet.tsx`, `scripts/verify-markup.mjs` + baseline, `verify-translate.mjs` | scoped text lookup; new sheet states | T B L H P U S R M | R6, R11, R12 |
 | T2 | Offline: scoped lookup | NEW | `ui/reader/useTranslator.ts` (`runOffline`), `verify-translate.mjs` | book-scoped refs found by text | T B L P S R M | R5-offline |
@@ -672,7 +672,7 @@ a tablet holding the index is a tablet check (M).
 
 `sharhTitles` on the six non-citable entries of `HADITH_JSON_COLLECTIONS`
 and `sharhCollectionFor`, in `hadithJson.ts`. `hadithScopeFor` goes in
-`ui/reader/hadithScope.ts`. H gets title cases built from **titles only**
+`quran/hadithScope.ts`. H gets title cases built from **titles only**
 (metadata already committed in `public/catalog.json`, not book text):
 - «فتح الباري بشرح البخاري» with the category gives `bukhari`; the same
   title without the category gives null;

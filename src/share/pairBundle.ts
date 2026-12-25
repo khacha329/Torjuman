@@ -7,6 +7,7 @@ import type {
   TocNode,
 } from '../types';
 import type { PageMeta } from '../platform/storage/StorageAdapter';
+import type { SealedHadith } from '../retrieval/sealedHadith';
 import type { ShareBundle, ShareSource } from './bundle';
 
 // A matn and its sharḥ in one link, for the owner's students
@@ -31,6 +32,8 @@ export interface SharedBook {
   tocNodes: TocNode[];
   /** The āyāt, ḥadīth and names found in it, so that a student's app detects nothing. */
   entities: Entity[];
+  /** The published English of the ḥadīth it quotes. Read it through `hadithIn`. */
+  hadith?: SealedHadith;
 }
 
 export interface PairBundle {
@@ -141,6 +144,20 @@ export function readerOf({ reader }: { reader?: unknown }): ShareReader | null {
     Array.isArray(glossary) &&
     glossary.every((entry: Partial<GlossaryEntry> | null) => typeof entry?.arabic === 'string' && typeof entry.english === 'string');
   return whole ? { geminiKey, profile, glossary } : null;
+}
+
+/** A book's ḥadīth, or undefined when the file has none or a damaged one: then their English is not shown. */
+export function hadithIn({ hadith }: { hadith?: unknown }): SealedHadith | undefined {
+  const { entries, quotations, unsure, marks } = (hadith ?? {}) as Partial<SealedHadith>;
+  const whole =
+    Array.isArray(entries) &&
+    entries.every((one: Partial<SealedHadith['entries'][number]> | null) => typeof one?.collection === 'string' && typeof one.entry?.arabic === 'string') &&
+    Array.isArray(quotations) &&
+    quotations.every((one: Partial<SealedHadith['quotations'][number]> | null) => typeof one?.words === 'string' && typeof one.match?.collection === 'string') &&
+    Array.isArray(unsure) &&
+    typeof marks === 'object' &&
+    marks !== null;
+  return whole ? { entries, quotations, unsure, marks } : undefined;
 }
 
 /** One of the pair as a chapter of its own, for `ShareStorageAdapter`. */

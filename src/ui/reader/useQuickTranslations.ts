@@ -427,6 +427,8 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
           http,
           storage,
           passage,
+          // Empty and not absent where the link has none: then too nothing is searched.
+          ...(pair ? { sealedHadith: pair.hadithOf(bookId) ?? { entries: [], quotations: [], unsure: [], marks: {} } } : {}),
           replacesSegments: replaces?.segments ?? [],
           // Nothing of the reply is shown until it is a translation: the
           // stream is the model's raw JSON, its own wording of a verse or a

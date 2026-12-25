@@ -23,6 +23,7 @@
     "measure:reference-works": "vite build --ssr scripts/measure-reference-works.ts --outDir .verify/reference-works --logLevel warn && node --max-old-space-size=12000 .verify/reference-works/measure-reference-works.js",
     "measure:matn-sharh": "vite build --ssr scripts/measure-matn-sharh.ts --outDir .verify/matn-sharh --logLevel warn && node --expose-gc .verify/matn-sharh/measure-matn-sharh.js",
     "measure:hadith-corpus": "vite build --ssr scripts/measure-hadith-corpus.ts --outDir .verify/corpus --logLevel warn && node .verify/corpus/measure-hadith-corpus.js",
+    "measure:share-hadith": "vite build --ssr scripts/measure-share-hadith.ts --outDir .verify/share-hadith --logLevel warn && node .verify/share-hadith/measure-share-hadith.js",
     "measure:inline-hadith": "vite build --ssr scripts/measure-inline-hadith.ts --outDir .verify/inline-hadith --logLevel warn && node .verify/inline-hadith/measure-inline-hadith.js",
     "verify:selection": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-selection.mjs",
     "verify:reader": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-reader-scroll.mjs",

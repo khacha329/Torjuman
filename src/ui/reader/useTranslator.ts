@@ -28,7 +28,7 @@ import {
 } from '../../translation/offline/segmentSelection';
 import { translateProse } from '../../translation/offline/OfflineProvider';
 import { blocksInRange, type SelectionAnchor } from './selection';
-import { hadithScopeFor } from './hadithScope';
+import { hadithScopeFor } from '../../quran/hadithScope';
 import {
   cacheAnchorFor,
   cardFromQuick,

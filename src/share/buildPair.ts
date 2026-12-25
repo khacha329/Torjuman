@@ -5,6 +5,7 @@ import { textIdentity } from '../retrieval/matnMatches';
 import { MATCHER_VERSION } from '../retrieval/matnSharh';
 import type { MatnSharhLink, ShareReader } from '../types';
 import { PAIR_VERSION, type PairBundle, type SharedBook } from './pairBundle';
+import { sealHadith } from './sealHadith';
 import { generateShareId } from './shareLink';
 
 // Assembling a matn and its sharḥ for one link, out of the owner's library.
@@ -48,7 +49,8 @@ export async function buildPair(storage: StorageAdapter, { link, reader, previou
     // Of the very rows that are sealed, not of a second read.
     if (textIdentity(asMatcherReads(book.id, blocks, pageMeta)) !== matchedFrom) throw new Error(OUT_OF_DATE);
     const { id: bookId, title, author, publisher } = book;
-    return { sourceBook: { bookId, shamelaId, title, author, publisher }, blocks, pageMeta, tocNodes, entities };
+    const hadith = await sealHadith(storage, book, blocks, entities);
+    return { sourceBook: { bookId, shamelaId, title, author, publisher }, blocks, pageMeta, tocNodes, entities, hadith };
   };
   const [matn, sharh] = await Promise.all([
     read(link.matnShamelaId, link.matchedFrom.matn),

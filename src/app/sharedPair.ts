@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Block, ShareReader } from '../types';
+import type { SealedHadith } from '../retrieval/sealedHadith';
 import type { Route } from './router';
 
 // A shared matn and its sharḥ, while a student has them open
@@ -21,6 +22,8 @@ export interface SharedPair {
   reader: ShareReader | null;
   /** One of the two books in this link's address, at its saved place or at a block. */
   routeTo: (bookId: string, blockId?: string) => Route;
+  /** The ḥadīth the owner's app found in one of the two books: the only place their English comes from. */
+  hadithOf: (bookId: string) => SealedHadith | undefined;
   /** What a paragraph's translation is kept under on the student's device. */
   keyFor: (block: Pick<Block, 'id' | 'text'>) => string;
 }

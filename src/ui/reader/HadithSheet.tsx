@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
+import { useSharedPair } from '../../app/sharedPair';
 import { navigate } from '../../app/router';
 import { secrets } from '../../services/secrets';
 import { useOnline } from '../../app/useOnline';
 import { BidiText } from '../../components/BidiText';
 import { lookupHadith, type TextLookup } from '../../retrieval/HadithSource';
+import { sealedAnswer } from '../../retrieval/sealedHadith';
 import { hadithJsonCollection, importedAttribution, sunnahGradeLine } from '../../retrieval/hadithJson';
 import type { IndexProgress } from '../../retrieval/hadithTextIndex';
-import { hadithScopeFor } from './hadithScope';
+import { hadithQueryFor } from '../../quran/hadithScope';
 import { HADITH_QUOTED_IN_PART } from '../../retrieval/enrich';
 import type { DorarDiagnostics } from '../../retrieval/dorar';
 import type {
@@ -77,6 +79,7 @@ export function HadithSheet({
 }) {
   const { http, storage, settings } = useApp();
   const readOnly = useReadOnly();
+  const pair = useSharedPair();
   const online = useOnline();
   const [record, setRecord] = useState<HadithRecord | null>(null);
   const [diagnostics, setDiagnostics] = useState<DorarDiagnostics | null>(null);
@@ -112,26 +115,17 @@ export function HadithSheet({
 
     void (async () => {
       // The scope comes from the book, read here rather than passed down, so
-      // ReaderScreen and ReaderSheets do not change. The printed number — of a
-      // book-scoped reference (`<bookId>#n`) or a collection's (`riyadussalihin:n`)
-      // — is the hint for the text's candidates.
+      // ReaderScreen and ReaderSheets do not change.
       const book = await storage.getBook(entity.bookId).catch(() => undefined);
-      const collection = book ? hadithScopeFor(book) : null;
-      const printed = /#(\d+)$/.exec(entity.reference ?? '')?.[1] ?? /:(\d+)$/.exec(entity.reference ?? '')?.[1];
       const found = await lookupHadith(
         http,
         storage,
+        { ...hadithQueryFor(entity, book, sourceText), contextText },
         {
-          reference: entity.reference,
-          arabicText: sourceText,
-          contextText,
-          scope: collection
-            ? { collection, numberHint: printed !== undefined ? Number(printed) : undefined }
-            : undefined,
-          ...(entity.matchedBy ? { matchedBy: entity.matchedBy } : {}),
-        },
-        {
-          sunnahApiKey: secrets.getSunnahKey(),
+          // In a shared matn and sharḥ the English is the link's, never one the
+          // student's own key or imports would find.
+          sunnahApiKey: pair ? '' : secrets.getSunnahKey(),
+          ...(pair ? { sealed: sealedAnswer(pair.hadithOf(entity.bookId), entity.id) } : {}),
           preferred: settings.hadithSourceId,
           online,
           onIndexProgress: (progress) => {
@@ -153,11 +147,10 @@ export function HadithSheet({
     };
   }, [
     contextText,
-    entity.bookId,
-    entity.matchedBy,
-    entity.reference,
+    entity,
     http,
     online,
+    pair,
     settings.hadithSourceId,
     sourceText,
     storage,

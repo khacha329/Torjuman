@@ -1,6 +1,7 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithChoice, HadithJsonEntry, HadithRecord, PlacedVerse, QuranVerse, TranslatedSegment } from '../types';
+import type { FoundHadith, SealedHadithLookup } from './sealedHadith';
 import { renderTakhrij } from '../lib/takhrij';
 import { fetchVerse, verseKeysOf, type QuranLookupOptions } from './quran';
 import { recordRetrieval } from '../services/retrievalLog';
@@ -133,6 +134,13 @@ export interface EnrichDeps {
    * quotation that nothing else identified is looked for in these.
    */
   knownHadith?: readonly KnownHadith[];
+  /**
+   * In a shared matn and sharḥ: the ḥadīth the owner's app identified in the
+   * two books, by their words (retrieval/sealedHadith.ts). Then nothing is
+   * searched and no service is asked, whatever this device has imported: a
+   * quotation that is not among them is shown with no English.
+   */
+  sealedHadith?: SealedHadithLookup;
 }
 
 /** A ḥadīth the passage holds or comments on (`EnrichDeps.knownHadith`). */
@@ -160,6 +168,10 @@ export const HADITH_UNAVAILABLE =
 
 export const HADITH_NEEDS_KEY =
   'No verified English translation was retrieved: sunnah.com requires an API key, which is not set in Settings. A model-generated translation is deliberately not substituted.';
+
+/** In a shared matn and sharḥ, a quotation the link has no answer for. */
+export const HADITH_NOT_SEALED =
+  'This link has no published English for this ḥadīth, so none is shown. A machine translation is deliberately not substituted.';
 
 export const HADITH_IMPORT_ONLY =
   'No verified English translation was found: for this collection the English comes only from the imported file (Settings), and no imported ḥadīth matched this text. A model-generated translation is deliberately not substituted.';
@@ -1077,10 +1089,55 @@ async function enrichQuran(
   ];
 }
 
+/**
+ * The ḥadīth a card finds these words to be, for a shared matn and sharḥ to
+ * carry (retrieval/sealedHadith.ts). Null unless one was identified with
+ * confidence.
+ */
+export async function identifyHadith(
+  arabic: string,
+  reference: string | undefined,
+  deps: EnrichDeps,
+): Promise<FoundHadith | null> {
+  const shown = await enrichHadith({ type: 'hadith', arabic, english: '', reference }, deps);
+  const found = identifiedAs.get(shown);
+  return found ? { ...found, part: shown.partOf !== undefined } : null;
+}
+
+/** A quotation in a shared matn and sharḥ, from what the link carries and nowhere else. */
+function sealedSegment(segment: TranslatedSegment, lookup: SealedHadithLookup): TranslatedSegment {
+  const cited = segment.reference ? parseHadithReferences(segment.reference).map((ref) => ref.collection) : [];
+  const found = lookup(segment.arabic, [...new Set(cited)]);
+  const english = found ? composeEnglish(found.entry) : '';
+  if (!found || english === '') {
+    return { ...segment, english: '', source: undefined, note: joinNotes(segment.note, HADITH_NOT_SEALED) };
+  }
+  const { collection, entry, part } = found;
+  const citation = hadithCitation(collection, entry);
+  // Labelled as a match by the text is (`enrichHadithByText`). Whether the
+  // model's number is near the entry's is not asked: it is always named as
+  // the model's.
+  const reference = citation ? `${collection}:${citation.number}` : (hadithJsonCollection(collection)?.displayName ?? collection);
+  const notes = [
+    segment.note,
+    citation ? undefined : HADITH_BY_TEXT,
+    !citation && segment.reference ? `The model cited ${segment.reference}.` : undefined,
+  ];
+  return identified(
+    part
+      ? partOfHadith(segment, reference, notes, hadithNameForPart(collection, citation?.number, citation !== null), english)
+      : { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
+    collection,
+    entry,
+  );
+}
+
 async function enrichHadith(
   segment: TranslatedSegment,
   deps: EnrichDeps,
 ): Promise<TranslatedSegment> {
+  if (deps.sealedHadith) return sealedSegment(segment, deps.sealedHadith);
+
   // A takhrīj often names more than one collection ("Bukhārī 1; Muslim 1907").
   // Each is tried in the model's order; the first that yields English wins.
   const references = segment.reference ? parseHadithReferences(segment.reference) : [];
