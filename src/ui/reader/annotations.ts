@@ -1,3 +1,4 @@
+import type { School, SchoolWord } from '../../madhhab/schools';
 import type { Entity, EntityRange, InlineSpan, InlineSpanKind, Mark, MarkRange } from '../../types';
 
 // Flattening every annotation layer over a block into non-overlapping segments.
@@ -13,6 +14,7 @@ import type { Entity, EntityRange, InlineSpan, InlineSpanKind, Mark, MarkRange }
 //   4. a skip mark             (background highlight)
 //   5. a read mark             (underline)
 //   6. the live browser selection
+//   7. a school's name         (madhhab names, in the books that offer them)
 //
 // These overlap arbitrarily — a read span inside a skip block is the *primary*
 // use case, not an edge case — and overlapping ranges simply cannot be
@@ -21,8 +23,9 @@ import type { Entity, EntityRange, InlineSpan, InlineSpanKind, Mark, MarkRange }
 //
 // So every boundary any layer introduces is collected, sorted, and one element
 // is emitted per gap carrying the union of the styles active over it. The DOM
-// stays flat, selection works across the whole block, and adding a seventh
-// layer later is one more field.
+// stays flat, selection works across the whole block, and adding another
+// layer later is one more field. The one exception is a school's name, which
+// gets an element of its own inside its segment's: see `madhhabClassFor`.
 //
 // The rendered characters are never touched. Selection anchors are resolved by
 // counting characters in the block's text nodes, so a segment boundary must
@@ -43,6 +46,8 @@ export interface Segment {
   skip?: Mark;
   read?: Mark;
   highlighted: boolean;
+  /** The school this segment is part of a name of. */
+  school?: School;
 }
 
 export interface AnnotationLayers {
@@ -50,6 +55,8 @@ export interface AnnotationLayers {
   entities: EntityRange[];
   marks: MarkRange[];
   highlight?: [start: number, end: number];
+  /** The school names to colour; absent where the book does not show them. */
+  names?: readonly SchoolWord[];
 }
 
 /** Drop overlaps among the parser's own runs so none renders twice. */
@@ -67,6 +74,12 @@ function flattenSpans(spans: InlineSpan[]): InlineSpan[] {
 
 export function flattenAnnotations(textLength: number, layers: AnnotationLayers): Segment[] {
   const spans = flattenSpans(layers.spans);
+  // A verse keeps its own styling. The names rule leaves out the parser's
+  // Qurʾān runs; a verse found later, by its words, is known only here.
+  const verses = layers.entities.filter((range) => range.entity.type === 'quran');
+  const names = (layers.names ?? []).filter(
+    (name) => !verses.some((verse) => name.start < verse.end && verse.start < name.end),
+  );
 
   const clamp = (value: number) => Math.max(0, Math.min(value, textLength));
 
@@ -86,6 +99,10 @@ export function flattenAnnotations(textLength: number, layers: AnnotationLayers)
   if (layers.highlight) {
     cuts.add(clamp(layers.highlight[0]));
     cuts.add(clamp(layers.highlight[1]));
+  }
+  for (const name of names) {
+    cuts.add(clamp(name.start));
+    cuts.add(clamp(name.end));
   }
 
   const boundaries = [...cuts].sort((a, b) => a - b);
@@ -136,6 +153,7 @@ export function flattenAnnotations(textLength: number, layers: AnnotationLayers)
       highlighted: layers.highlight
         ? layers.highlight[0] <= start && layers.highlight[1] >= end
         : false,
+      school: names.find((name) => name.start <= start && name.end >= end)?.school,
     });
   }
 
@@ -206,4 +224,16 @@ export function classesFor(segment: Segment): string {
   if (segment.read) classes.push('mark-read');
 
   return classes.join(' ');
+}
+
+/**
+ * The classes of a school's name (index.css, "Madhhab names"), or none.
+ *
+ * Kept apart from `classesFor` because it goes on an element inside the
+ * segment's, not beside the other classes. In dark a name is underlined, and
+ * so is a read mark and a narrator: one element has one text-decoration, so on
+ * the same element the name's line and the mark's would replace each other.
+ */
+export function madhhabClassFor(segment: Segment): string | null {
+  return segment.school ? `madhhab-name madhhab-name-${segment.school}` : null;
 }

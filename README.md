@@ -69,6 +69,7 @@ src/
   library/           moving a book or a whole tablet, the relay
   share/             encrypted shared chapters
   catalog/           the recommended books and batch import
+  madhhab/           which words name a school, and which books show it
   ui/                screens; reader/ and settings/ hold most of it
     kit/             the shared pieces every screen uses
 proxy/               the Cloudflare Worker: CORS proxy + transfer relay
@@ -2073,6 +2074,25 @@ Two subtleties worth knowing:
   fragment separately would split one quotation across several isolates and
   change how it resolves, the opposite of the intent.
 
+### The schools' names in colour
+
+In *al-Fiqh ʿalā al-Madhāhib al-Arbaʿa* (9849) the plural names of the four
+schools can be coloured, in every paragraph, footnotes included: Mālikī
+yellow, Ḥanafī green, Ḥanbalī red, Shāfiʿī blue
+(`docs/plans/madhhab-colours.md`). Dark draws a coloured underline and light
+colours the word. The switch is in the book's Library menu, off by default and
+kept per book in localStorage (`madhhab/shownNames.ts`); like the reading
+mode, it travels in a whole-tablet transfer, not in the work backup, and a
+shared chapter shows no colours. It is offered only for turath's copy, the
+text the rule was measured on: 120 of 120 names right, no other word coloured.
+
+A name is one more layer in `annotations.ts`, drawn in an element of its own
+inside the segment's: a read mark underlines too, and one element has one
+underline. It goes round a search hit, so a hit keeps its own text colour, and
+a name inside a verse is not marked. It takes no taps. Checked by
+`npm run verify:madhhab` (the rule and the switch) and
+`npm run verify:madhhab-reader` (the reader and the menu).
+
 ## Dark mode
 
 Settings → Display → **Theme**: System, Light or Dark, kept per device. The
@@ -2176,15 +2196,17 @@ move them.
 `npm run verify:contrast` (`scripts/verify-contrast.mjs`, about 2 s, no
 browser) reads the tokens from `index.css` and computes, in both themes:
 
-- **WCAG contrast** for every listed pair: 54 held to a floor (4.5:1 for
-  text, 3:1 for marks) and six quiet ones reported only (rules, the
-  translated-range strip, the narrator and name underlines, the matn edge,
-  and the hovered marker count, FOUND_ISSUES 205). The
-  tightest is `muted` on the page in light, 4.50 (4.501), shared by takhrīj,
-  footnotes and the ج/ص numbers.
-- **CIEDE2000 distinctness**: at least 10 between the column's text colours
-  and between the markers (madhhab, the skip and read bands, verse, name), at
-  least 3 between tints that sit side by side on the page.
+- **WCAG contrast** for every listed pair: 77 held to a floor (4.5:1 for text,
+  3:1 for marks; a pair only one theme draws is measured in that one) and
+  seven quiet ones reported only (rules, the translated-range strip, the
+  narrator and name underlines, the matn edge, Ḥanbalī's underline on a search
+  hit, and the hovered marker count, FOUND_ISSUES 205). The tightest is
+  `muted` on the page in light, 4.50 (4.501), shared by takhrīj, footnotes and
+  the ج/ص numbers.
+- **CIEDE2000 distinctness**: at least 10 between the column's text colours,
+  between the schools' names as light words, and between the markers (madhhab,
+  the skip and read bands, verse, name), at least 3 between tints that sit
+  side by side on the page.
 - **The sources**: no colour outside `index.css` and no `dark:` variant;
   every colour token with a dark value; `index.html`'s key, default, share
   pattern and theme-color metas against `theme.ts`, `router.ts` and the

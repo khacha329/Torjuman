@@ -40,6 +40,7 @@ export const BlockRow = memo(function BlockRow({
   translated,
   flash,
   highlight,
+  colourNames,
   fontFamily,
   fontSize,
   lineHeight,
@@ -66,6 +67,8 @@ export const BlockRow = memo(function BlockRow({
   translated: boolean;
   flash: boolean;
   highlight: [number, number] | undefined;
+  /** Colour the names of the four schools in it (useMadhhabNames). */
+  colourNames: boolean;
   fontFamily: string;
   fontSize: number;
   lineHeight: number;
@@ -162,7 +165,7 @@ export const BlockRow = memo(function BlockRow({
             overflowClipMargin: '0.75em',
           }}
         >
-          <BlockText block={block} entities={entities} marks={marks} highlight={highlight} />
+          <BlockText block={block} entities={entities} marks={marks} highlight={highlight} colourNames={colourNames} />
         </p>
 
         {/* Reading mode's quick translation, under the paragraph and outside

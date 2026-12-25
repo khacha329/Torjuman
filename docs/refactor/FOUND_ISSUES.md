@@ -8409,3 +8409,31 @@ ends at. DuckDuckGo was not measured. The double render is still not traced. A
 lead from the review, by reading react-dom: a queued state update that turns
 out to change nothing (`setScrollMargin`, `setColumnWidth`) makes React render
 the list, then drop the effects and keep the new dependencies.
+
+## 263. On a slow page, a reopened book saves the paragraph above for a second or two (2026-12-25, by running)
+
+Opened at its saved place and not touched, a book first saves the paragraph
+before it, then the right one 1 to 2.3 s later. Left in that gap, it reopens one
+paragraph higher. Closely related to 262, whose fault left the wrong place for
+good; here the last save was right in all 96 openings measured.
+
+Measured in Chromium with the page slowed (CPU throttling), on check R's contents
+book, opened from the Library at 12 places in both orientations. Slowed twice: 2
+of 24 openings on `main` (7733453), 2 of 24 on PR 109's branch. Three times: 5
+and 6 of 24. For example 555: 554 saved, then 555 1.1 s after. PR 109 did not
+cause it. Not measured on the tablet.
+
+Why, from the times of the timer and the saves: the restore puts the saved
+paragraph under the header, and the ones above it are then measured, which moves
+the page while the top paragraph reads as the one before. `useReadingPosition`
+saves whatever has been on top for 900 ms. When that measuring takes longer than
+900 ms, the paragraph above is saved, and the correction starts the 900 ms again.
+
+To try: save nothing until the restore has settled (`settleOn`,
+`ui/reader/blockLayout.ts`) or the reader has scrolled.
+
+Check R looked for the save 1.5 s after the paragraph was on the page. The save
+came 0.9 to 1.4 s after it, so on a busy computer the check now and then found
+none, or found a late one written over the next place it had seeded (252 of 253,
+on `main` too). It now waits, up to 10 s, for the saved place to be the right one,
+so it does not catch this entry's passing wrong save.

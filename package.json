@@ -36,6 +36,8 @@
     "verify:storage": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-storage.mjs",
     "verify:translate": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-translate.mjs",
     "verify:requests": "vite build --ssr scripts/verify-requests.ts --outDir .verify/requests --logLevel warn && node .verify/requests/verify-requests.js",
+    "verify:madhhab": "vite build --ssr scripts/verify-madhhab.ts --outDir .verify/madhhab --logLevel warn && node .verify/madhhab/verify-madhhab.js",
+    "verify:madhhab-reader": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-madhhab-reader.mjs",
     "verify:hadith-text": "vite build --ssr scripts/verify-hadith-text.ts --outDir .verify/hadith-text --logLevel warn && node .verify/hadith-text/verify-hadith-text.js",
     "repro": "node scripts/repro.mjs",
     "repro:find": "node scripts/repro-find.mjs",

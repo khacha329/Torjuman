@@ -1,14 +1,16 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Book, LibraryFolder } from '../types';
 import { navigate } from '../app/router';
 import { ownSource } from '../ingest/rereadContents';
+import { madhhabNamesOffer, readMadhhabNames, writeMadhhabNames, type NamesOffer } from '../madhhab/shownNames';
 import { RereadContentsStatus } from './RereadContentsStatus';
 import type { RereadResult, RereadRunning } from './useRereadContents';
 
 // The menu a book card opens on a long press, or from its ⋯ button: pin, Move
 // earlier / Move later, the folder it is filed in, its sharḥ (a page of its
-// own, SharhScreen.tsx), and Re-read contents (reference-works plan, step 3). Earlier and later, not
+// own, SharhScreen.tsx), the madhhab names' switch, and Re-read contents
+// (reference-works plan, step 3). Earlier and later, not
 // up and down: in the Library's grid the next book is as often to the right
 // as below. They are the way to reorder without a drag — from a keyboard or a
 // screen reader, or where a drag is awkward. A centred panel over a
@@ -136,6 +138,9 @@ export function LibraryBookMenu({
           </MenuItem>
         </div>
 
+        <p className="mt-4 mb-1 text-xs font-medium text-muted uppercase">Reading</p>
+        <MadhhabNamesSwitch book={book} />
+
         <p className="mt-4 mb-1 text-xs font-medium text-muted uppercase">Contents</p>
         <div className="flex flex-col gap-1">
           {!rereading && (
@@ -160,6 +165,47 @@ export function LibraryBookMenu({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Why a book is not offered the switch, in the reader's words. */
+const NOT_OFFERED: Record<Exclude<NamesOffer, 'offered'>, string> = {
+  'not-tested': 'So far only for al-Fiqh ʿalā al-Madhāhib al-Arbaʿa (Shamela 9849).',
+  'not-from-turath': 'Only for the copy imported from turath.io. This one is from Shamela.',
+};
+
+/**
+ * "Colour madhhab names", on or off for this book on this tablet
+ * (docs/plans/madhhab-colours.md, "The switch"). The menu stays open on a
+ * change, so the switch is seen to move. Where the book is not offered it, the
+ * switch is off and greyed out, with the reason under it.
+ */
+function MadhhabNamesSwitch({ book }: { book: Book }) {
+  const offer = madhhabNamesOffer(book);
+  const [on, setOn] = useState(() => offer === 'offered' && readMadhhabNames(book.id));
+  return (
+    <>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-describedby={offer === 'offered' ? undefined : 'madhhab-names-reason'}
+        disabled={offer !== 'offered'}
+        onClick={() => {
+          writeMadhhabNames(book.id, !on);
+          setOn(!on);
+        }}
+        className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm hover:bg-parchment disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <span>Colour madhhab names</span>
+        <span className={on ? 'font-medium text-accent' : 'text-muted'}>{on ? 'On' : 'Off'}</span>
+      </button>
+      {offer !== 'offered' && (
+        <p id="madhhab-names-reason" className="px-3 text-xs text-muted">
+          {NOT_OFFERED[offer]}
+        </p>
+      )}
+    </>
   );
 }
 

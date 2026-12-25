@@ -22,7 +22,7 @@
       "why": "services imports only lib and types (layer 1; Phase 1 step 1e)"
     },
     {
-      "from": "(shamela|ingest|dictionary|quran|biography|retrieval|qul|translation(/.*)?|library|share|catalog)",
+      "from": "(shamela|ingest|dictionary|quran|biography|retrieval|qul|translation(/.*)?|library|share|catalog|madhhab)",
       "to": "(app|ui(/.*)?|components)",
       "why": "domain code imports neither the composition root nor the UI, shared components included (layer 2; Phase 1 steps 1e, 1f, 1n)"
     },
