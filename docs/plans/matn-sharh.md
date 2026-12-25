@@ -169,7 +169,9 @@ what is stored, or awaits the request still out. An unsure note with only a rang
 under every paragraph of it. "At the printed matn words if the note cannot be placed" has no
 case: every note the matcher returns has its own block. The visit opens in the sharḥ's own
 saved mode until PR 8. The scroll risk below: in desktop Chromium, Back between two entries
-of one open book lands right, because the address names the block and the reader jumps to it.
+of one open book lands right, because the address names the block and the reader jumps to it. So it does
+on the tablet, in Chrome and DuckDuckGo. Chrome's Back passes over an entry that a script
+added with no touch: PR 8's steps must come from taps.
 
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates
