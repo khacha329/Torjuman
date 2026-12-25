@@ -1431,6 +1431,13 @@ still out (`requestsOut`, `useQuickTranslations.ts`), never sending a second.
 Back. The sharḥ's entry records that a note opened it, so the button is there on
 that visit only.
 
+**A note the matcher was not sure of is a question to the owner.** (PR 7.) It offers
+up to three places (`retrieval/matnPlaces.ts`): the matcher's guess, then ends of
+clauses between the certain notes on either side, by the words each shares with the
+note. The same question (`ui/NotePlaces.tsx`) stands under the paragraph and on the
+Sharh page, which alone lists the notes set aside with "None of these". An answer
+taken back is stored as one, or an older backup would bring the first in again.
+
 **The biography sheet and the sharḥ card draw their Arabic as the reader
 does.** Since step 5 the sheet's header, its candidate names and the
 entry's blocks, and the sharḥ card's matn and passages, are set in the

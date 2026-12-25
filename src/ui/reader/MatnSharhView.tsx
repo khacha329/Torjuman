@@ -1,6 +1,8 @@
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import type { ParagraphNote } from '../../retrieval/matnNotes';
+import type { MatnSharhAnswer } from '../../types';
+import { NotePlaces } from '../NotePlaces';
 import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 
 // Under an open paragraph of a matn, after its quick translation: what its
@@ -10,20 +12,67 @@ import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 //
 // Inside the block's row and outside its paragraph, as the quick translation
 // is, so none of its Arabic is counted into a block offset. A note the matcher
-// was unsure of says so; choosing its place is PR 7.
+// was unsure of says so, and asks for its place when tapped to (PR 7).
 
 const count = (notes: number) => `${notes} ${notes === 1 ? 'note' : 'notes'}`;
 
-export const MatnSharhView = memo(function MatnSharhView({
-  blockId,
-  line,
-  actions,
-}: {
+interface Props {
   /** The matn's paragraph. */
   blockId: string;
   line: SharhLine;
   actions: MatnSharhActions;
-}) {
+}
+
+/** A note that left this paragraph by the owner's answer, and the way to have it back. */
+interface Gone {
+  undo: () => Promise<void>;
+  said: string;
+}
+
+export const MatnSharhView = memo(function MatnSharhView(props: Props) {
+  const { blockId, actions } = props;
+  const [gone, setGone] = useState<Gone | null>(null);
+  const [failed, setFailed] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  const answer = async (noteBlockId: string, given: MatnSharhAnswer) => {
+    const { stays, undo } = await actions.answer(blockId, noteBlockId, given);
+    setFailed(false);
+    setGone(stays ? null : { undo, said: given.kind === 'none' ? 'Note set aside' : 'Note moved to another paragraph' });
+    // The question was tall, and it has closed: what is said of the answer, or
+    // the note where it stands, would be above the screen.
+    const show = () => {
+      const top = box.current?.getBoundingClientRect().top;
+      if (top !== undefined && (top < 120 || top > window.innerHeight - 120)) box.current?.scrollIntoView({ block: 'center' });
+    };
+    requestAnimationFrame(show);
+    // Again once the list has measured the shorter row, which can move the page.
+    setTimeout(show, 200);
+  };
+  return (
+    <div ref={box}>
+      {/* It is no longer in the list, so the way to change it is said here;
+          later, on the Library's Sharh page. */}
+      {gone && (
+        <div dir="ltr" data-note-gone className="ltr-isolate mt-1 mb-2 flex items-center justify-between rounded-md border border-rule bg-surface/80 pl-3 text-sm text-muted">
+          <span role="status">{failed ? 'Could not undo. Open the book again.' : gone.said}</span>
+          <button
+            type="button"
+            onClick={() => {
+              gone.undo().then(() => setGone(null), () => setFailed(true));
+            }}
+            className="min-h-11 px-4 text-accent hover:bg-parchment"
+          >
+            Undo
+          </button>
+        </div>
+      )}
+      <Lines {...props} onAnswer={answer} />
+    </div>
+  );
+});
+
+function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBlockId: string, given: MatnSharhAnswer) => Promise<void> }) {
   const [listOpen, setListOpen] = useState(actions.returned === blockId);
   const box = 'ltr-isolate mt-1 mb-4 overflow-hidden rounded-md border border-rule bg-surface/80 text-sm shadow-sm';
   const said = (text: string) => (
@@ -79,14 +128,59 @@ export const MatnSharhView = memo(function MatnSharhView({
         <ul className={single ? '' : 'border-t border-rule'}>
           {notes.map((note) => (
             <li key={note.blockId} className="border-rule not-first:border-t">
-              <Preview note={note} actions={actions} onOpen={() => actions.open(blockId, note.blockId)} />
+              <Note note={note} actions={actions} onOpen={() => actions.open(blockId, note.blockId)} onAnswer={(given) => onAnswer(note.blockId, given)} />
             </li>
           ))}
         </ul>
       )}
     </div>
   );
-});
+}
+
+/**
+ * A note's preview; and under it, for one that is not sure or that the owner
+ * placed, the way to its question, which takes the preview's place: it shows
+ * the same note, and more of it.
+ */
+function Note({
+  note,
+  actions,
+  onOpen,
+  onAnswer,
+}: {
+  note: ParagraphNote;
+  actions: MatnSharhActions;
+  onOpen: () => void;
+  onAnswer: (given: MatnSharhAnswer) => Promise<void>;
+}) {
+  const [asking, setAsking] = useState(false);
+  const question = asking ? actions.question(note.blockId) : null;
+  return (
+    <>
+      {!question && <Preview note={note} actions={actions} onOpen={onOpen} />}
+      {(note.unsure || note.chosen) && (
+        <button
+          type="button"
+          aria-expanded={asking}
+          onClick={() => setAsking(!asking)}
+          className="min-h-11 w-full px-3 py-2 text-left text-muted hover:bg-parchment"
+        >
+          {note.chosen && 'Placed by you · '}
+          <span className="text-accent">{asking ? 'Close' : note.chosen ? 'change' : 'Choose its place'}</span>
+        </button>
+      )}
+      {question && (
+        <NotePlaces
+          question={question}
+          onAnswer={async (given) => {
+            await onAnswer(given);
+            setAsking(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
 
 function Preview({ note, actions, onOpen }: { note: ParagraphNote; actions: MatnSharhActions; onOpen: () => void }) {
   const { settings } = useApp();

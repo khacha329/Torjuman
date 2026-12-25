@@ -14,6 +14,8 @@ export interface ParagraphNote {
   blockId: string;
   /** The matcher could not tell, and the owner has not said. */
   unsure: boolean;
+  /** The owner chose this place. */
+  chosen: boolean;
   /** The matn words it explains, as the matn prints them; null when only a range is known. */
   words: string | null;
 }
@@ -51,9 +53,10 @@ export function notesByParagraph(
   if (result.kind !== 'matched') return shown;
 
   const order = new Map(matn.map((block, index) => [block.id, index]));
-  const placed: { note: MatchedNote; place: MatnPlace; unsure: boolean }[] = [];
-  const under = new Map<string, { note: MatchedNote; place: MatnPlace | null; unsure: boolean }[]>();
-  const add = (blockId: string, entry: { note: MatchedNote; place: MatnPlace | null; unsure: boolean }) =>
+  const placed: { note: MatchedNote; place: MatnPlace }[] = [];
+  type Entry = { note: MatchedNote; place: MatnPlace | null; unsure: boolean; chosen: boolean };
+  const under = new Map<string, Entry[]>();
+  const add = (blockId: string, entry: Entry) =>
     under.set(blockId, [...(under.get(blockId) ?? []), entry]);
 
   for (const note of result.notes) {
@@ -61,10 +64,11 @@ export function notesByParagraph(
     // "None of these": it is about no paragraph.
     if (typeof standing === 'object' && standing.kind === 'none') continue;
     const unsure = standing === 'unsure';
-    const place = typeof standing === 'object' ? standing.place : note.place;
+    const chosen = typeof standing === 'object';
+    const place = chosen ? standing.place : note.place;
     if (place) {
-      placed.push({ note, place, unsure });
-      add(place.blockId, { note, place, unsure });
+      placed.push({ note, place });
+      add(place.blockId, { note, place, unsure, chosen });
     } else if (note.range) {
       // It may be about any of them, so each one says so.
       const { from, to } = note.range;
@@ -72,7 +76,7 @@ export function notesByParagraph(
         const { id, text } = matn[i]!;
         // The range starts after the word the note before it was placed at.
         if (id === from.blockId && id !== to.blockId && from.word >= wordsOf(text).length - 1) continue;
-        add(id, { note, place: null, unsure });
+        add(id, { note, place: null, unsure, chosen });
       }
     }
   }
@@ -87,11 +91,11 @@ export function notesByParagraph(
     const entries = under.get(id);
     if (entries) {
       const ends = entries.flatMap(({ place }) => (place ? [place.word] : []));
-      const notes = entries.map(({ note, place, unsure }): ParagraphNote => {
-        if (!place) return { blockId: note.blockId, unsure, words: null };
+      const notes = entries.map(({ note, place, unsure, chosen }): ParagraphNote => {
+        if (!place) return { blockId: note.blockId, unsure, chosen, words: null };
         const before = Math.max(-1, ...ends.filter((word) => word < place.word));
         const from = Math.max(before + 1, place.word - QUOTED + 1);
-        return { blockId: note.blockId, unsure, words: (from > before + 1 ? '… ' : '') + printedWords(text, from, place.word) };
+        return { blockId: note.blockId, unsure, chosen, words: (from > before + 1 ? '… ' : '') + printedWords(text, from, place.word) };
       });
       shown.set(id, { kind: 'notes', notes });
     } else if (status.get(id) === 'absent') {
@@ -119,7 +123,11 @@ const PREVIEW_LENGTH = 320;
  * length: the matn printed again at the top of each page it runs onto,
  * dividing and dotted lines, headings, and a line that says the same again.
  */
-export function notePreviews(sharh: MatnSharhBook, noteBlockIds: readonly string[]): (noteBlockId: string) => NotePreview | null {
+export function notePreviews(
+  sharh: MatnSharhBook,
+  noteBlockIds: readonly string[],
+  most = PREVIEW_LENGTH,
+): (noteBlockId: string) => NotePreview | null {
   const pages = pagesInPrintedOrder(sharh);
   const opens = new Set(noteBlockIds);
   const pageOf = new Map(pages.flatMap((page, index) => page.blocks.map((block) => [block.id, index] as const)));
@@ -145,7 +153,7 @@ export function notePreviews(sharh: MatnSharhBook, noteBlockIds: readonly string
         if (seen.has(words)) continue;
         seen.add(words);
         sheets.add(sheet);
-        if (length < PREVIEW_LENGTH) lines.push(text.slice(0, PREVIEW_LENGTH));
+        if (length < most) lines.push(text.length > most ? `${text.slice(0, most)}…` : text);
         length += text.length;
       }
     }

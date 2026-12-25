@@ -320,7 +320,10 @@ flowchart TD
   leave["A note tapped: openNote, the way back in the history entries<br/>ui/reader/returnPlace.ts"]
   sharh["The sharḥ, at the note's block"]
   back["Back to matn, or Back: the paragraph, its translation and list open"]
+  settle["A note not sure: noteQuestions, up to 3 places<br/>retrieval/matnPlaces.ts, ui/NotePlaces.tsx"]
+  answer["answerNote: the choice, in matnSharhLinks<br/>retrieval/matnLinking.ts"]
   open --> notes --> tap --> leave --> sharh --> back
+  tap --> settle --> answer --> notes
 ```
 
 ## Layer map

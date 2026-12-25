@@ -515,6 +515,88 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   is('an unsure note: its one preview says so', await line(UNSURE).locator('[data-sharh-note]').count(), 1);
   await shot('15-not-sure');
 
+  // Settled where it stands (PR 7): the question, then "None of these", Undo, another paragraph, and back.
+  const noteId = id(READ_SHARH, 4, 2);
+  const answers = async () => (await idb(page, 'all', 'matnSharhLinks'))[0].choices.map((choice) => [choice.noteBlockId, choice.answer.kind]);
+  const settle = page.locator('[data-note-places]');
+  const offered = settle.locator('button[aria-pressed]');
+  await line(UNSURE).getByRole('button', { name: 'Choose its place' }).tap();
+  await settle.waitFor();
+  is('the question: the note, three places and "None of these"', [
+    await settle.getByText('توضيح لا يعرف موضعه').count(), await offered.count(), await settle.locator('[aria-pressed=true]').count(),
+  ], [1, 4, 0]);
+  await settle.scrollIntoViewIfNeeded();
+  await shot('17-choose-place');
+  await offered.nth(3).tap();
+  const gone = page.locator('[data-note-gone]');
+  await gone.getByText('Note set aside').waitFor();
+  is('"None of these": gone from the paragraph, and stored', [await line(UNSURE).locator('[data-sharh-note]').count(), await answers()], [0, [[noteId, 'none']]]);
+  await page.waitForTimeout(700);
+  is('  said on the screen, with Undo', await gone.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return top >= document.querySelector('header').getBoundingClientRect().bottom && bottom <= innerHeight;
+  }), true);
+  await shot('18-set-aside');
+  await gone.getByRole('button', { name: 'Undo' }).tap();
+  await line(UNSURE).getByText('Not sure', { exact: true }).waitFor();
+  is('  Undo: not sure again, kept as an answer taken back', [await gone.count(), await answers()], [0, [[noteId, 'open']]]);
+  await line(UNSURE).getByRole('button', { name: 'Choose its place' }).tap();
+  await offered.nth(1).tap();
+  await gone.getByText('Note moved to another paragraph').waitFor();
+  is('another paragraph’s place: moved there', [await line(UNSURE).locator('[data-sharh-note]').count(), await answers()], [0, [[noteId, 'place']]]);
+  await gone.getByRole('button', { name: 'Undo' }).tap();
+  await line(UNSURE).getByRole('button', { name: 'Choose its place' }).tap();
+  await offered.first().tap();
+  await line(UNSURE).getByText('Placed by you').waitFor();
+  is('its own paragraph: it stays, no longer "Not sure"', [
+    await gone.count(), await line(UNSURE).locator('[data-sharh-note]').count(), await line(UNSURE).getByText('Not sure', { exact: true }).count(), await settle.count(),
+  ], [0, 1, 0, 0]);
+  await page.reload();
+  await block(matnBlock(UNSURE)).waitFor();
+  await page.waitForTimeout(700);
+  await tap(UNSURE);
+  await line(UNSURE).getByText('Placed by you').waitFor();
+  is('  and after a reload', await answers(), [[noteId, 'place']]);
+  await line(UNSURE).getByRole('button', { name: 'change' }).tap();
+  is('changed later: the choice is marked, and can be taken back', [
+    await offered.first().getAttribute('aria-pressed'), await settle.getByRole('button', { name: 'Take my choice back' }).count(),
+  ], ['true', 1]);
+
+  // The same on the Library's Sharh page.
+  // Undo over a choice that had lapsed puts it back whole, so that it can stand again.
+  const [placedRow] = await idb(page, 'all', 'matnSharhLinks');
+  const lapsed = { ...placedRow.choices[0], stands: false };
+  await idb(page, 'put', 'matnSharhLinks', [{ ...placedRow, choices: [lapsed] }]);
+  await page.reload();
+  await block(matnBlock(UNSURE)).waitFor();
+  await page.waitForTimeout(700);
+  await tap(UNSURE);
+  await line(UNSURE).getByRole('button', { name: 'Choose its place' }).tap();
+  await offered.nth(3).tap();
+  await gone.getByRole('button', { name: 'Undo' }).tap();
+  await line(UNSURE).getByText('Not sure', { exact: true }).waitFor();
+  const [undone] = (await idb(page, 'all', 'matnSharhLinks'))[0].choices;
+  is('Undo over a lapsed choice: it is back, still lapsed', { ...undone, chosenAt: 0 }, { ...lapsed, chosenAt: 0 });
+  await idb(page, 'put', 'matnSharhLinks', [placedRow]);
+
+  await page.goto(`${base}#/sharh/shamela-${READ_MATN}`);
+  await page.getByText('24 of 24 notes matched').waitFor();
+  const settled = page.getByRole('button', { name: '1 note settled by you' });
+  is('the Sharh page: matched, one settled, none not sure', [await settled.count(), await page.getByText('not sure: choose').count()], [1, 0]);
+  await settled.tap();
+  await page.locator(`[data-settle="${noteId}"] > button`).tap();
+  await offered.nth(3).tap();
+  await page.getByText('23 of 24 notes matched').waitFor();
+  is('  "None of these": still listed there, so it can be changed', [await settled.count(), await answers()], [1, [[noteId, 'none']]]);
+  await page.locator(`[data-settle="${noteId}"] > button`).tap();
+  await shot('19-page-settled');
+  await settle.getByRole('button', { name: 'Take my choice back' }).tap();
+  await page.getByRole('button', { name: '1 note not sure: choose the place' }).tap();
+  await page.locator(`[data-settle="${noteId}"] > button`).tap();
+  await settle.waitFor();
+  await shot('20-page-not-sure');
+  is('  taken back: under "not sure" again', await answers(), [[noteId, 'open']]);
+
   // Left while the translation was on its way.
   await openAt(LATER + 5);
   await page.waitForTimeout(500);
