@@ -21,6 +21,7 @@ export function useReadingPosition({
   storage,
   bookId,
   startBlockId,
+  addressBlockId,
   loading,
   blocks,
   visibleBlock,
@@ -30,6 +31,8 @@ export function useReadingPosition({
   storage: ReturnType<typeof useApp>['storage'];
   bookId: string;
   startBlockId: string | undefined;
+  /** The block the address names: another one after Back from the sharḥ (returnPlace.ts). */
+  addressBlockId: string | undefined;
   loading: boolean;
   blocks: Block[];
   visibleBlock: Block | null;
@@ -108,8 +111,8 @@ export function useReadingPosition({
 
   // Read when a position is saved, not a dependency: dropping the link must
   // not save the same position a second time.
-  const linkedRef = useRef(startBlockId);
-  linkedRef.current = startBlockId;
+  const linkedRef = useRef(addressBlockId);
+  linkedRef.current = addressBlockId;
 
   // Persist it as he reads, throttled so scrolling does not thrash IndexedDB.
   useEffect(() => {

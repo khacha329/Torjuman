@@ -124,7 +124,7 @@ export function notePreviews(sharh: MatnSharhBook, noteBlockIds: readonly string
   const opens = new Set(noteBlockIds);
   const pageOf = new Map(pages.flatMap((page, index) => page.blocks.map((block) => [block.id, index] as const)));
 
-  return (noteBlockId) => {
+  const read = (noteBlockId: string): NotePreview | null => {
     const first = pageOf.get(noteBlockId);
     if (first === undefined) return null;
     const lines: string[] = [];
@@ -150,5 +150,11 @@ export function notePreviews(sharh: MatnSharhBook, noteBlockIds: readonly string
       }
     }
     return { text: lines.join(' '), pages: Math.max(1, sheets.size) };
+  };
+  // Kept: the last note runs to the end of the book, and a row draws often.
+  const kept = new Map<string, NotePreview | null>();
+  return (noteBlockId) => {
+    if (!kept.has(noteBlockId)) kept.set(noteBlockId, read(noteBlockId));
+    return kept.get(noteBlockId) ?? null;
   };
 }

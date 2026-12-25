@@ -438,6 +438,7 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   let release = hold();
   await tap(TWO);
   await line(TWO).getByText('· 2 notes').waitFor();
+  await translation(TWO).getByText('Translating…').waitFor();
   is('two notes: one closed line, while the translation is awaited', [
     await translation(TWO).getByText('Translating…').count(), await line(TWO).locator('[data-sharh-note]').count(),
   ], [1, 0]);
@@ -490,6 +491,10 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await page.goBack();
   is('  and Back returns to the paragraph all the same', near(await underHeader(matnBlock(NEXT))), true);
 
+  // The address still named the paragraph the matn was opened at, another one.
+  await page.mouse.wheel(0, 500);
+  is('  scrolled after that: no block is left in the address', await page.waitForFunction(() => !location.hash.includes('%3A')).then(() => true, () => false), true);
+
   await openAt(ABSENT);
   await tap(ABSENT);
   await line(ABSENT).getByText('Not found in the sharh').waitFor();
@@ -511,6 +516,24 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   is('Back while the translation is on its way: awaited, not asked for again', asked.length - sent, 1);
   release();
   await translation(LATER + 5).getByText('English number').waitFor();
+
+  // Machine vowelling on, and discarded: Back must not pay for it again.
+  await openAt(LATER + 8);
+  await idb(page, 'put', 'settings', [{
+    ...(await idb(page, 'all', 'settings'))[0], key: 'app', experimentalFeatures: true, machineVowelling: true, showVowelling: true, translateAhead: 0,
+  }]);
+  await page.reload();
+  await block(matnBlock(LATER + 8)).waitFor();
+  await page.waitForTimeout(700);
+  await tap(LATER + 8);
+  await translation(LATER + 8).getByText('Machine vowelling discarded').waitFor();
+  const vowelled = asked.length;
+  await line(LATER + 8).locator('[data-sharh-note]').tap();
+  await block(id(READ_SHARH, 13, 2)).waitFor();
+  await page.goBack();
+  await translation(LATER + 8).getByText('English number').waitFor();
+  await page.waitForTimeout(700);
+  is('Back asks for no vowelling either', asked.length, vowelled);
 
   // A heading, then no key and no network, then Study.
   await openAt(1);

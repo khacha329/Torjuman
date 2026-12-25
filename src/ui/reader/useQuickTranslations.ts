@@ -268,6 +268,8 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       }
       const anchor = paragraphAnchor(block);
       const cacheKey = keyFor(block);
+      // Taken before the reads below: one that ends during them is still joined.
+      const before = requestsOut.get(cacheKey);
 
       if (!force) {
         const cached = await storage.getQuickTranslationByCacheKey(cacheKey);
@@ -288,7 +290,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // `finally` gives it back) before the next one: a tap and a run ahead
       // reaching the same paragraph send one request.
       if (inFlightRef.current.has(cacheKey)) return null;
-      const out = requestsOut.get(cacheKey);
+      const out = requestsOut.get(cacheKey) ?? before;
       if (out) {
         upsert(out.loading);
         const answer = await out.done;
@@ -413,7 +415,10 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   const keyForRef = useRef(keyFor);
   keyForRef.current = keyFor;
 
-  // Asks for nothing: Back is not a tap, so it spends nothing.
+  // Asks for nothing: Back is not a tap, so it spends nothing. Nor on machine
+  // vowelling, until the paragraph is tapped again: a vowelling discarded, or
+  // still out, before the note was opened is not known to this open.
+  const unvowelledRef = useRef(reopened);
   const reopenedRef = useRef(false);
   useEffect(() => {
     const block = reopenedRef.current ? undefined : blocks.find((candidate) => candidate.id === reopened);
@@ -473,6 +478,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   const toggle = useCallback(
     (block: Block) => {
       if (nothingToTranslate(block)) return;
+      if (unvowelledRef.current === block.id) unvowelledRef.current = undefined;
       if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
         setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
         if (showsWithout(block)) setOpen((was) => new Set(was).add(block.id));
@@ -634,6 +640,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   useEffect(() => {
     if (!vowellingOn || !inReadingMode) return;
     for (const id of open) {
+      if (id === unvowelledRef.current) continue;
       const block = blocks.find((candidate) => candidate.id === id);
       const row = block ? shownFor(block) : undefined;
       // A served card is not a quick row: Reading mode vowels quick rows only

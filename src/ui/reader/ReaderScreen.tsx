@@ -409,7 +409,7 @@ export function ReaderScreen({
   const { flashBlockId, flash, jumpToBlock, jumpToPage, focusCard } =
     useReaderNavigation({ blocks, listRef, setActiveCardId });
 
-  useReadingPosition({ storage, bookId, startBlockId: returned.openAt, loading, blocks, visibleBlock, listRef, jumpToBlock });
+  useReadingPosition({ storage, bookId, startBlockId: returned.openAt, addressBlockId: startBlockId, loading, blocks, visibleBlock, listRef, jumpToBlock });
 
   // ------------------------------------------------------------- selection
 
