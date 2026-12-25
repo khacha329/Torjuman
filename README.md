@@ -1873,6 +1873,12 @@ and the block being read is held under the header, at the same share of its
 length, until they settle or the reader touches the page (`useKeepPlace.ts`,
 FOUND_ISSUES 252).
 
+The contents drawer lies over the page with a list that scrolls on its own. It
+opens with the current heading in the middle of that list, by setting the
+list's `scrollTop`: `scrollIntoView` may scroll the page as well. The list
+contains its overscroll, so a flick past its end does not scroll the text
+behind (`TocDrawer.tsx`).
+
 The endpoint pins (`selectionPins.ts`) stay as a safety net for a selection
 longer than the margin. Checked in Chromium on touch profiles by
 `npm run verify:selection` and `npm run verify:reader`.
