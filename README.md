@@ -908,7 +908,8 @@ Backups are split accordingly, because one monolithic file is impractical —
   bind again only where the same QUL resource ids exist: the same tablet, a
   whole-tablet transfer, or a seeded resource), how the library is arranged
   (pins, the manual order, folders; see *Arranging the library*), the ḥadīth
-  confirmed per passage, Reading mode's quick translations, and settings —
+  confirmed per passage, Reading mode's quick translations, matns linked to
+  their sharḥs, saved masāʾil, and settings —
   every store in
   `WORK_STORES` (`platform/storage/idbBackup.ts`) plus the settings row. A
   share record outlives its book on purpose: removing a book leaves the

@@ -124,7 +124,10 @@ from the book, in DuckDuckGo. STATUS moves with each PR, ARCHITECTURE with 1 to 
 PR 1 as built: version 17. An answer is not an edit: it leaves the row's updated time alone,
 or a review on one tablet would undo a question changed on the other. One answer a day
 counts, the first, so a card both tablets asked on one day moves one step. Left for PR 2:
-naming the cards in the backup's count (`describeWorkBundle`).
+naming the cards in the backup's count (`describeWorkBundle`). For PR 4: a question that
+arrives from Gemini must change only the question of the row as stored, and only while the
+card exists and still has the heading as its question; and it must not count as an edit later
+than the owner's own when two tablets are joined.
 
 After PR 4, use it for two weeks before deciding what comes next.
 
