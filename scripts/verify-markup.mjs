@@ -1627,12 +1627,12 @@ async function readerCaptures(fresh, profile, dir) {
   }
   await capture(page, dir, 'reader-reading-mode-vowelled');
   // "Save masʾala" under it: the sheet, then its line saved, then the card.
-  await tap(page, page.locator('[data-masala]').getByRole('button'));
+  await page.locator('[data-masala]').getByRole('button').tap();
   await capture(page, dir, 'reader-masala-new', dialog(page));
-  await tap(page, dialog(page).getByRole('button', { name: 'Save', exact: true }));
+  await dialog(page).getByRole('button', { name: 'Save', exact: true }).tap();
   await page.locator('[data-masala]').getByText('Saved').waitFor();
   await capture(page, dir, 'reader-masala-line', page.locator('[data-masala]'));
-  await tap(page, page.locator('[data-masala]').getByRole('button'));
+  await page.locator('[data-masala]').getByRole('button').tap();
   await capture(page, dir, 'reader-masala-card', dialog(page));
   await page.context().close();
 
