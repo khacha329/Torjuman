@@ -6,6 +6,8 @@ import type {
   GlossaryEntry,
   HadithConfirmation,
   LibraryFolder,
+  MasalaAnswer,
+  MasalaCard,
   MatnSharhLink,
   ShareVisitKey,
   ShareVisitRow,
@@ -26,7 +28,7 @@ import type { Schema } from './idbSchema';
 // since version 13, the owner's confirmed ḥadīth per quoted passage; since
 // version 14, Reading mode's quick translations; since version 15, matns linked
 // to their sharḥs. And, since version 16, a visitor's reading of a shared matn
-// and sharḥ, which no backup carries.
+// and sharḥ, which no backup carries; since version 17, saved masāʾil.
 // Moved verbatim from IdbStorageAdapter.ts in restructure Phase 4 step 4f
 // (docs/refactor/plans/phase4-storage.md), each method made a function whose
 // first parameter fetches the database handle — a fetcher rather than the
@@ -596,4 +598,85 @@ export async function deleteShareVisit(
   { shareId, kind, id }: ShareVisitKey,
 ): Promise<void> {
   await handle().delete('shareVisits', [shareId, kind, id]);
+}
+
+// Masāʾil the owner saved to be asked about (version 17; see MasalaCard).
+
+export async function listMasalaCards(handle: () => IDBPDatabase<Schema>): Promise<MasalaCard[]> {
+  return handle().getAll('masalaCards');
+}
+
+export async function listMasalaCardsOfBook(
+  handle: () => IDBPDatabase<Schema>,
+  shamelaId: number,
+): Promise<MasalaCard[]> {
+  return handle().getAllFromIndex('masalaCards', 'byBook', shamelaId);
+}
+
+/**
+ * Writes the card with the answers already stored for it as well as its own: a
+ * screen that read the card before a review must not take the review's answers
+ * away by saving an edit.
+ */
+export async function putMasalaCard(
+  handle: () => IDBPDatabase<Schema>,
+  card: MasalaCard,
+): Promise<void> {
+  const tx = handle().transaction('masalaCards', 'readwrite');
+  const stored = await tx.store.get(card.id);
+  await tx.store.put(stored ? { ...card, answers: joinAnswers(stored.answers, card.answers) } : card);
+  await tx.done;
+}
+
+/**
+ * Adds one answer to the card as it is stored, so that nothing else in the row
+ * is written from what a screen last read. A card deleted meanwhile stays
+ * deleted.
+ */
+export async function addMasalaAnswer(
+  handle: () => IDBPDatabase<Schema>,
+  id: string,
+  answer: MasalaAnswer,
+): Promise<void> {
+  const tx = handle().transaction('masalaCards', 'readwrite');
+  const stored = await tx.store.get(id);
+  if (stored) await tx.store.put({ ...stored, answers: joinAnswers(stored.answers, [answer]) });
+  await tx.done;
+}
+
+export async function deleteMasalaCard(
+  handle: () => IDBPDatabase<Schema>,
+  id: string,
+): Promise<void> {
+  await handle().delete('masalaCards', id);
+}
+
+/**
+ * A work backup's masʾala cards joined to the tablet's own, in one transaction.
+ *
+ * Not written over them, because a row holds every answer given: an older
+ * backup would undo the reviews since. Of a card in both, the one edited later
+ * is kept (the file's, when equal), with the answers of both. The next date is
+ * not in the row, so there is none to join: it follows from the answers.
+ */
+export async function mergeMasalaCards(
+  handle: () => IDBPDatabase<Schema>,
+  cards: MasalaCard[],
+): Promise<void> {
+  const tx = handle().transaction('masalaCards', 'readwrite');
+  for (const card of cards) {
+    const own = await tx.store.get(card.id);
+    await tx.store.put(
+      own
+        ? { ...(own.updatedAt > card.updatedAt ? own : card), answers: joinAnswers(own.answers, card.answers) }
+        : card,
+    );
+  }
+  await tx.done;
+}
+
+/** The answers of both, each once, oldest first. The same moment and grade is the same answer. */
+function joinAnswers(a: MasalaAnswer[], b: MasalaAnswer[]): MasalaAnswer[] {
+  const answers = new Map([...a, ...b].map((answer) => [`${answer.at} ${answer.grade}`, answer]));
+  return [...answers.values()].sort((x, y) => x.at - y.at);
 }

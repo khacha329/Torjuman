@@ -260,9 +260,9 @@ file or through the Worker's relay; a chapter can be shared read-only.
 
 ```mermaid
 flowchart LR
-  subgraph idb["IndexedDB, DB_VERSION 16 (platform/storage/idbSchema.ts, STORES)"]
+  subgraph idb["IndexedDB, DB_VERSION 17 (platform/storage/idbSchema.ts, STORES)"]
     book["books, and per book (BOOK_STORES): tocNodes, pages, blocks,<br/>entities, marks, cards, quickTranslations, …"]
-    work["Work (WORK_STORES): cards, explanationCards, sharhCards,<br/>marks, glossary, profiles, positions, matnSharhLinks, …"]
+    work["Work (WORK_STORES): cards, explanationCards, sharhCards,<br/>marks, glossary, profiles, positions, matnSharhLinks, masalaCards, …"]
     visits["shareVisits: a visitor's places and translations in a shared<br/>matn and sharḥ; in no backup or transfer"]
     ref["Caches: quranVerses, hadiths, qulEntries, …"]
   end
@@ -335,7 +335,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-28 directories under `src/`, 157 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+29 directories under `src/`, 158 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -382,6 +382,7 @@ flowchart TB
     ingest["ingest"]
     library["library"]
     madhhab["madhhab"]
+    masala["masala"]
     qul["qul"]
     quran["quran"]
     retrieval["retrieval"]
@@ -534,6 +535,7 @@ flowchart TB
 | `lib` | 0 | types _t_ |
 | `library` | 2 | dictionary, lib, platform/http, platform/storage, quran, services, share, types _t_ |
 | `madhhab` | 2 | lib, types _t_ |
+| `masala` | 2 | types _t_ |
 | `platform/device` | 1 | nothing |
 | `platform/http` | 1 | nothing |
 | `platform/storage` | 1 | lib, types _t_ |

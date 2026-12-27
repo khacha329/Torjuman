@@ -29,7 +29,7 @@
 //      stub page served by page.route at /__dcheck/ builds the old database
 //      with raw IndexedDB if the scenario has one, then the page goes to the
 //      app, which opens it with the real minified `init`; the script polls
-//      (from Node) until the database reports version 16 and the first boot
+//      (from Node) until the database reports version 17 and the first boot
 //      has seeded the bundled matching-ayah resource, then dumps the schema.
 //      Rows are not recorded here: the app seeds profiles, settings and QUL
 //      rows itself. Its uncaught page errors and console errors are, sorted
@@ -77,6 +77,11 @@
 //     derived `entities`, which an upgrade empties;
 //   - a version 14 work backup restores all it holds, and leaves the tablet's
 //     own matn links (version 15) as they were;
+//   - a version 16 work backup restores all it holds, and leaves the tablet's
+//     own masʾala cards (version 17) as they were;
+//   - a restored masʾala card joined to the tablet's own keeps the later edit
+//     and every answer of both once, and is due when those answers say
+//     (JOINED_MASALA);
 //   - a restored link joined to the tablet's own keeps the later row, the later
 //     choice for each note and one active sharḥ for each matn (JOINED_LINKS);
 //   - every refused whole-tablet file left rows and localStorage untouched;
@@ -112,7 +117,10 @@
 //     (a matn linked to its sharḥ, 2026-12-24): every tablet before it;
 //   - v15 is today's schema without shareVisits, the store version 16 added (a
 //     visitor's places and translations in a shared matn and sharḥ, 2026-12-25):
-//     every tablet before it. v16 is today's schema, for the reopen;
+//     every tablet before it;
+//   - v16 is today's schema without masalaCards, the store version 17 added
+//     (saved masāʾil, 2026-12-27): every tablet before it. v17 is today's
+//     schema, for the reopen;
 //   - v1base is not a historical schema: the twelve stores the existing-DB
 //     branch never creates, with today's indexes, at version 1 — the one
 //     database that exercises every guard;
@@ -194,6 +202,7 @@ const TODAY = [
   ['libraryFolders', 'id'],
   ['matnSharhLinks', ['matnShamelaId', 'sharhShamelaId'], [['bySharh', 'sharhShamelaId']]],
   ['shareVisits', ['shareId', 'kind', 'id']],
+  ['masalaCards', 'id', [['byBook', 'shamelaId']]],
   ['wordGlosses', 'word'],
   ['qulResources', 'id'],
   ['qulEntries', 'id', [['byResource', 'resourceId'], ['byResourceKey', ['resourceId', 'key']]]],
@@ -225,22 +234,25 @@ const V14 = ['quickTranslations'];
 const V15 = ['matnSharhLinks'];
 /** The store version 16 added (a visit to a shared matn and sharḥ), absent from every older database. */
 const V16 = ['shareVisits'];
+/** The store version 17 added (saved masāʾil), absent from every older database. */
+const V17 = ['masalaCards'];
 
 const OLD_DATABASES = {
   v1base: { version: 1, stores: TODAY.filter(([name]) => BASE_TWELVE.includes(name)) },
-  v7: { version: 7, stores: without('biographyEntries', 'sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16) },
-  v8: { version: 8, stores: without('sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16) },
-  v9: { version: 9, stores: without('narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16) },
-  v10: { version: 10, stores: without('shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16) },
-  v11: { version: 11, stores: without(...V12, ...V13, ...V14, ...V15, ...V16) },
-  v12: { version: 12, stores: without(...V13, ...V14, ...V15, ...V16) },
-  v13: { version: 13, stores: without(...V14, ...V15, ...V16) },
-  v14: { version: 14, stores: without(...V15, ...V16) },
-  v15: { version: 15, stores: without(...V16) },
-  v16: { version: 16, stores: TODAY },
-  'v10-without-qulResources': { version: 10, stores: without('shareRecords', 'qulResources', ...V12, ...V13, ...V14, ...V15, ...V16) },
-  'v10-without-qulEntries': { version: 10, stores: without('shareRecords', 'qulEntries', ...V12, ...V13, ...V14, ...V15, ...V16) },
-  'v10-without-qulCompilations': { version: 10, stores: without('shareRecords', 'qulCompilations', ...V12, ...V13, ...V14, ...V15, ...V16) },
+  v7: { version: 7, stores: without('biographyEntries', 'sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16, ...V17) },
+  v8: { version: 8, stores: without('sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16, ...V17) },
+  v9: { version: 9, stores: without('narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16, ...V17) },
+  v10: { version: 10, stores: without('shareRecords', ...V12, ...V13, ...V14, ...V15, ...V16, ...V17) },
+  v11: { version: 11, stores: without(...V12, ...V13, ...V14, ...V15, ...V16, ...V17) },
+  v12: { version: 12, stores: without(...V13, ...V14, ...V15, ...V16, ...V17) },
+  v13: { version: 13, stores: without(...V14, ...V15, ...V16, ...V17) },
+  v14: { version: 14, stores: without(...V15, ...V16, ...V17) },
+  v15: { version: 15, stores: without(...V16, ...V17) },
+  v16: { version: 16, stores: without(...V17) },
+  v17: { version: 17, stores: TODAY },
+  'v10-without-qulResources': { version: 10, stores: without('shareRecords', 'qulResources', ...V12, ...V13, ...V14, ...V15, ...V16, ...V17) },
+  'v10-without-qulEntries': { version: 10, stores: without('shareRecords', 'qulEntries', ...V12, ...V13, ...V14, ...V15, ...V16, ...V17) },
+  'v10-without-qulCompilations': { version: 10, stores: without('shareRecords', 'qulCompilations', ...V12, ...V13, ...V14, ...V15, ...V16, ...V17) },
 };
 
 // ------------------------------------------------------------------ in-page helpers
@@ -340,7 +352,7 @@ function installPageHelpers(dbName) {
     },
     async ready(seedId) {
       const known = await indexedDB.databases();
-      if (!known.some((db) => db.name === dbName && db.version === 16)) return false;
+      if (!known.some((db) => db.name === dbName && db.version === 17)) return false;
       const db = await open();
       try {
         if (!db.objectStoreNames.contains('qulResources')) return false;
@@ -374,7 +386,8 @@ const BUNDLE_SCENARIOS = [
   ['upgrade-v13', 'v13'],
   ['upgrade-v14', 'v14'],
   ['upgrade-v15', 'v15'],
-  ['reopen-v16', 'v16'],
+  ['upgrade-v16', 'v16'],
+  ['reopen-v17', 'v17'],
 ];
 
 const storesOf = (old) => OLD_DATABASES[old].stores.map(([name]) => name);
@@ -386,11 +399,11 @@ const storesOf = (old) => OLD_DATABASES[old].stores.map(([name]) => name);
  */
 const HARNESS_SCENARIOS = [
   { id: 'harness/fresh', phases: [{ run: 'open' }] },
-  ...['v1base', 'v7', 'v8', 'v9', 'v10', 'v11', 'v12', 'v13', 'v14', 'v15'].map((old) => ({
+  ...['v1base', 'v7', 'v8', 'v9', 'v10', 'v11', 'v12', 'v13', 'v14', 'v15', 'v16'].map((old) => ({
     id: `harness/upgrade-${old}`,
     phases: [{ run: 'seed-then-open', old, input: { stores: storesOf(old) } }],
   })),
-  { id: 'harness/reopen-v16', phases: [{ run: 'seed-then-open', old: 'v16', input: { stores: storesOf('v16') } }] },
+  { id: 'harness/reopen-v17', phases: [{ run: 'seed-then-open', old: 'v17', input: { stores: storesOf('v17') } }] },
   ...['v10-without-qulResources', 'v10-without-qulEntries', 'v10-without-qulCompilations'].map((old) => ({
     id: `harness/odd-${old}`,
     phases: [{ run: 'seed-then-open', old, input: { stores: storesOf(old) } }],
@@ -398,7 +411,7 @@ const HARNESS_SCENARIOS = [
   { id: 'family/before-init', phases: [{ run: 'before-init' }] },
   ...['books', 'toc', 'toc-replace', 'pages', 'blocks', 'entities-dictionary', 'marks', 'cards', 'profiles', 'glossary',
     'retrieval-cache', 'qul', 'biography', 'crawl-position-settings', 'explanation-sharh', 'narrators',
-    'share-records', 'word-glosses', 'library-arrangement', 'matn-sharh-links', 'share-visits', 'hadith-confirmations', 'quick-translations', 'raw-store-io'].map((family) => ({
+    'share-records', 'word-glosses', 'library-arrangement', 'matn-sharh-links', 'share-visits', 'masala-cards', 'hadith-confirmations', 'quick-translations', 'raw-store-io'].map((family) => ({
     id: `family/${family}`,
     phases: [{ run: `family-${family}` }],
   })),
@@ -416,6 +429,9 @@ const HARNESS_SCENARIOS = [
       // A version 14 file, on a tablet that has links of its own.
       { name: 'import-version-14', run: 'work-import', input: (out) => ({ file: out.export.result.file, asVersion14: true, ownLinks: true }) },
       { name: 'import-joins-links', run: 'work-import', input: (out) => ({ file: out.export.result.file, ownLinks: true }) },
+      // A version 16 file, on a tablet that has masʾala cards of its own.
+      { name: 'import-version-16', run: 'work-import', input: (out) => ({ file: out.export.result.file, asVersion16: true, ownMasala: true }) },
+      { name: 'import-joins-masala', run: 'work-import', input: (out) => ({ file: out.export.result.file, ownMasala: true }) },
       { name: 'import-missing-books', run: 'work-import', input: (out) => ({ file: out.export.result.file, withBook: true, extraReferencedBook: true }) },
       { name: 'import-over-existing', run: 'work-import', input: (out) => ({ file: out.export.result.file, overwrite: true }) },
     ],
@@ -557,7 +573,7 @@ async function buildOld(page, old) {
 async function todaySchema(browser, origin) {
   const { context, page } = await newPage(browser, origin);
   try {
-    await buildOld(page, 'v16');
+    await buildOld(page, 'v17');
     return schemaRecord(await page.evaluate(() => window.__dcheckPage.schema()));
   } finally {
     await context.close();
@@ -577,7 +593,7 @@ async function bundleScenario(browser, origin, base, name, old) {
     await page.goto(base);
     const deadline = Date.now() + BOOT_LIMIT_MS;
     while (!(await page.evaluate(() => window.__dcheckPage.ready('qul-seed-matching-ayah')))) {
-      if (Date.now() > deadline) throw new Error(`bundle/${name}: the app did not open version 16 and seed within ${BOOT_LIMIT_MS / 1000} s (${errors.join('; ')})`);
+      if (Date.now() > deadline) throw new Error(`bundle/${name}: the app did not open version 17 and seed within ${BOOT_LIMIT_MS / 1000} s (${errors.join('; ')})`);
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     const schema = schemaRecord(await page.evaluate(() => window.__dcheckPage.schema()));
@@ -659,6 +675,22 @@ const JOINED_LINKS = [
   // Unlinked here after the file was made: it stays unlinked.
   [990004, 990006, false, 1, ['1', 'place', true]],
   [990004, 990007, false, 1, ['1', 'place', true]],
+];
+
+/**
+ * `import-joins-masala` after the restore, by hand: [card, question, set aside,
+ * [day answered, grade]…], then the days from saving to the next asking.
+ */
+const JOINED_MASALA = [
+  // The file's question; days 1 and 2 from the file, 1 and 5 from here. Forgot,
+  // the second asking of that review, known, known: 7 days after day 5.
+  [['masala-1', 'سؤال الملف', false, [1, 'forgot'], [1.01, 'knew'], [2, 'knew'], [5, 'knew']], 12],
+  // This tablet's later edit. Known on day 1 (the file's), then partly on day 3
+  // (here): the 3-day step again.
+  [['masala-2', 'باب المثال: masala-2', false, [1, 'knew'], [3, 'partly']], 6],
+  // Only in the file, and only here.
+  [['masala-3', 'What is the ruling?', false], 1],
+  [['masala-own', 'باب المثال: masala-own', false, [1, 'knew']], 4],
 ];
 
 let upgradesChecked = 0;
@@ -809,11 +841,36 @@ try {
         'work backup: a version 14 file leaves the links already on the tablet as they were',
         own.length > 0 && JSON.stringify(older.rows.matnSharhLinks) === JSON.stringify(own),
       );
-      const { matnSharhLinks: _file, ...fresh } = outputs['import-fresh'].rows;
-      const { matnSharhLinks: _own, ...restored } = older.rows;
+      const { matnSharhLinks: _file, masalaCards: filed, ...fresh } = outputs['import-fresh'].rows;
+      const { matnSharhLinks: _own, masalaCards: _none, ...restored } = older.rows;
       assert(
         'work backup: a version 14 file restores all it holds, as today’s does',
         JSON.stringify(restored) === JSON.stringify(fresh),
+      );
+      const cards = outputs.export.rows.masalaCards ?? [];
+      assert(
+        'work backup: the masʾala cards restored on a fresh tablet equal the rows they were made from',
+        cards.length > 0 && JSON.stringify(filed) === JSON.stringify(cards),
+      );
+      const v16 = outputs['import-version-16'];
+      const ownCards = v16.result.snapshots.before.masalaCards;
+      assert(
+        'work backup: a version 16 file leaves the masʾala cards already on the tablet as they were',
+        ownCards.length > 0 && JSON.stringify(v16.rows.masalaCards) === JSON.stringify(ownCards),
+      );
+      assert(
+        'work backup: a version 16 file restores all it holds, as today’s does',
+        JSON.stringify({ ...v16.rows, masalaCards: [] }) === JSON.stringify({ ...outputs['import-fresh'].rows, masalaCards: [] }),
+      );
+      const joinedCards = outputs['import-joins-masala'];
+      const dueIn = new Map(joinedCards.result.steps.at(-1)[1].value);
+      const found = joinedCards.rows.masalaCards.map((row) => [
+        [row.id, row.question.text, row.setAside, ...row.answers.map(({ at, grade }) => [(at - row.createdAt) / 86_400_000, grade])],
+        dueIn.get(row.id),
+      ]);
+      assert(
+        `work backup: joined masʾala cards, expected ${JSON.stringify(JOINED_MASALA)}, got ${JSON.stringify(found)}`,
+        JSON.stringify(found) === JSON.stringify(JOINED_MASALA),
       );
     }
     if (scenario.id === 'book-transfer') {

@@ -15,6 +15,8 @@ import type {
   HadithConfirmation,
   HadithRecord,
   LibraryFolder,
+  MasalaAnswer,
+  MasalaCard,
   MatnSharhLink,
   Page,
   QulCompilation,
@@ -130,6 +132,10 @@ import {
   listGlossary,
   listLibraryFolders,
   listMarks,
+  addMasalaAnswer,
+  deleteMasalaCard,
+  listMasalaCards,
+  listMasalaCardsOfBook,
   listMatnSharhLinks,
   listMatnSharhLinksOfSharh,
   listShareVisit,
@@ -145,6 +151,7 @@ import {
   putHadithConfirmation,
   putLibraryFolder,
   putMarks,
+  putMasalaCard,
   putMatnSharhLink,
   putShareVisit,
   deleteShareVisit,
@@ -625,6 +632,28 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async deleteShareVisit(row: ShareVisitKey): Promise<void> {
     return deleteShareVisit(this.lazyHandle, row);
+  }
+
+  // ------------------------------------------------------------- saved masāʾil
+
+  async listMasalaCards(): Promise<MasalaCard[]> {
+    return listMasalaCards(this.lazyHandle);
+  }
+
+  async listMasalaCardsOfBook(shamelaId: number): Promise<MasalaCard[]> {
+    return listMasalaCardsOfBook(this.lazyHandle, shamelaId);
+  }
+
+  async putMasalaCard(card: MasalaCard): Promise<void> {
+    return putMasalaCard(this.lazyHandle, card);
+  }
+
+  async addMasalaAnswer(id: string, answer: MasalaAnswer): Promise<void> {
+    return addMasalaAnswer(this.lazyHandle, id, answer);
+  }
+
+  async deleteMasalaCard(id: string): Promise<void> {
+    return deleteMasalaCard(this.lazyHandle, id);
   }
 
   // ---------------------------------------------- confirmed ḥadīth, per passage
