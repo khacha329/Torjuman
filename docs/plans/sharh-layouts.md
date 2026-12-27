@@ -1,8 +1,7 @@
 # Link a matn to a sharh that quotes it
 
-Status: **draft, not approved.** Q1, Q2, Q3 and Q5 are assumed from Claude's
-suggestions; the owner has not answered them. The pass marks (Q4) are open, and
-nothing is measured until the owner agrees them.
+Status: **waiting for the owner's approval.** The owner answered the five questions
+on 2026-12-27, pass marks included, before anything was measured. No app code yet.
 Base commit: 0bcc6a1   Builds on: `docs/plans/matn-sharh.md`
 
 Goal: al-Wāsiṭiyya (matn 18098) linked to Ibn ʿUthaymīn's sharḥ (11250), as
@@ -40,7 +39,7 @@ measured. The scripts and books are in `local-data/sharh-layouts/` (gitignored).
 
 ## Decisions
 
-### Assumed, for the owner to confirm
+### The owner's, 2026-12-27
 
 - **Q1. One note is one passage,** up to the next passage. The phrases explained
   inside it show after one more tap, and each opens the sharḥ at its own place.
@@ -88,18 +87,18 @@ measured. The scripts and books are in `local-data/sharh-layouts/` (gitignored).
 6. **Too little found:** if fewer than half the matn's paragraphs get a certain note,
    the layout is "not supported yet". This also ends today's 2-note link.
 
-## Pass marks (Q4: open, the owner decides before any measuring)
+## Pass marks (Q4: agreed by the owner on 2026-12-27, before any measuring)
 
 Counted on passages, the same marks for both sharḥs.
 
-| | Proposed | Pair 2's result, for comparison |
+| | Mark | Pair 2's result, for comparison |
 | --- | --- | --- |
-| Wrong but shown as certain, in a random hand check | at most 1 in 60 (first proposed: 1 in 30) | 0 in 30 |
+| Wrong but shown as certain, in a random hand check | at most 1 in 60 | 0 in 30 |
 | Right matn paragraph, of the notes found | at least 95% | 97.8% |
 | Matched with certainty, of the passages counted by hand | at least 80% | 97.8% |
 | Pairs 11126/11257 and 30850/9923 | exactly the same notes as now | – |
 
-Order of the test, once the marks are agreed:
+Order of the test, once the plan is approved:
 1. Count the passages of 11250 by hand, and freeze the count with a checksum.
 2. Save the present results of the two older pairs, to compare note by note.
 3. Build and tune on 11250 only.
