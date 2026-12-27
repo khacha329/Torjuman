@@ -133,6 +133,8 @@ Back from a phrase.
   over the whole book should reject it; the hand count must include such places.
 - **Passages printed without quote marks** are missed. The paragraph then says it has
   no note of its own, although the sharḥ does explain it.
+  *Suggested by Claude, not yet decided by the owner:* for this layout say "No note
+  found" instead. To settle before PR 3.
 - **"Not sure" answers** store only where a passage ends. If its start matters too, PR 2
   must store that as well.
 - **Two books, one matn:** passing both does not show that fiqh books will work.
