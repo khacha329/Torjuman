@@ -14,6 +14,7 @@ export * from './entities';
 export * from './book';
 export * from './library';
 export * from './matnSharh';
+export * from './masala';
 export * from './catalog';
 export * from './cards';
 export * from './qul';

@@ -121,6 +121,11 @@ screen joins `verify:markup`. By adb on the tablet: saving, a review offline, an
 from the book, in DuckDuckGo. STATUS moves with each PR, ARCHITECTURE with 1 to 3. README's
 "What is deliberately not built" still names notes, so PR 2 adds a line there.
 
+PR 1 as built: version 17. An answer is not an edit: it leaves the row's updated time alone,
+or a review on one tablet would undo a question changed on the other. One answer a day
+counts, the first, so a card both tablets asked on one day moves one step. Left for PR 2:
+naming the cards in the backup's count (`describeWorkBundle`).
+
 After PR 4, use it for two weeks before deciding what comes next.
 
 ## Room for the later features

@@ -70,6 +70,7 @@ src/
   share/             encrypted shared chapters
   catalog/           the recommended books and batch import
   madhhab/           which words name a school, and which books show it
+  masala/            when a saved masʾala is asked again
   ui/                screens; reader/ and settings/ hold most of it
     kit/             the shared pieces every screen uses
 proxy/               the Cloudflare Worker: CORS proxy + transfer relay
@@ -2171,6 +2172,29 @@ underline. It goes round a search hit, so a hit keeps its own text colour, and
 a name inside a verse is not marked. It takes no taps. Checked by
 `npm run verify:madhhab` (the rule and the switch) and
 `npm run verify:madhhab-reader` (the reader and the menu).
+
+### Masāʾil saved to be asked again
+
+(`docs/plans/masala-cards.md`, PR 1: the store and the dates. Nothing in the app
+writes a card yet.) `masalaCards` (version 17) holds a question, the paragraphs
+copied from the book, and every answer given. Like a matn's link it is not per
+book: the cards stay when the book is deleted or replaced.
+
+**The next date is not stored.** `dueDay` (`masala/review.ts`) works it out from
+the day the card was saved and its answers, so a restore can join two tablets'
+histories and need not choose between two dates. One answer a day counts, the
+first: the second asking of a forgotten card is marked `again`, and a card two
+tablets both asked in one day was still reviewed once. Days are calendar days
+on the device's clock, turning at 4:00, so a clock change moves nothing.
+
+**An answer does not touch `updatedAt`.** Of two copies of a card a restore keeps
+the one edited later, with the answers of both, each once
+(`mergeMasalaCards`, `idbWork.ts`). Were an answer an edit, reviewing on one
+tablet would undo a question changed on the other. For the same reason
+`addMasalaAnswer` adds to the row as stored, and `putMasalaCard` never drops an
+answer. A card deleted since a backup was made comes back with it, as
+translation cards do. Checked by `npm run verify:masala` (the dates) and
+`npm run verify:storage` (the store and the join).
 
 ## Dark mode
 

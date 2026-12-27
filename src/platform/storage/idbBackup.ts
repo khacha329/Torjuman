@@ -2,7 +2,7 @@ import type { IDBPDatabase } from 'idb';
 import type { WorkBundle, WorkRestoreReport } from './StorageAdapter';
 import { DB_VERSION, type SameUnion, type Schema } from './idbSchema';
 import type { SearchEntry } from './idbLibrary';
-import { mergeMatnSharhLinks, putSettings, SETTINGS_KEY } from './idbWork';
+import { mergeMasalaCards, mergeMatnSharhLinks, putSettings, SETTINGS_KEY } from './idbWork';
 
 // The work backup: export the user's work (and the retrieval cache it leans
 // on) as one bundle, and restore one. Moved verbatim from IdbStorageAdapter.ts
@@ -49,6 +49,9 @@ const WORK_STORES = [
   // After it for the same reason: matns linked to their sharḥs, version 15.
   // Absent on every earlier backup, which leaves the tablet's own untouched.
   'matnSharhLinks',
+  // After it for the same reason: saved masāʾil, version 17. Absent on every
+  // earlier backup, which leaves the tablet's own untouched.
+  'masalaCards',
 ] as const;
 
 type WorkStore = (typeof WORK_STORES)[number];
@@ -121,8 +124,9 @@ export async function importWork(
   };
 
   for (const store of WORK_STORES) {
-    // Joined to the tablet's own rather than put over them; its comment says why.
+    // Two are joined to the tablet's own rather than put over them; their comments say why.
     if (store === 'matnSharhLinks') await mergeMatnSharhLinks(handle, bundle.matnSharhLinks ?? []);
+    else if (store === 'masalaCards') await mergeMasalaCards(handle, bundle.masalaCards ?? []);
     else await write(store, bundle[store]);
   }
   if (bundle.settings) await putSettings(handle, bundle.settings);
