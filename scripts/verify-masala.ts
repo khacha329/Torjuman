@@ -1,0 +1,105 @@
+// When a masʾala card is asked again (src/masala/review.ts), against
+// docs/plans/masala-cards.md, "When a card returns".
+//
+//   npm run verify:masala
+//
+// Runs on Helsinki's clock, for its two clock changes, wherever it is run.
+// Needs no fixture and no network. That a restore joins two tablets' answers is
+// `npm run verify:storage`.
+
+import type { MasalaAnswer, MasalaCard, MasalaGrade } from '../src/types';
+
+process.env.TZ = 'Europe/Helsinki';
+const { cardsToReview, DAILY_LIMIT, dueDay, studyDay } = await import('../src/masala/review');
+
+let failed = 0;
+let passed = 0;
+function check(what: string, found: unknown, wanted: unknown) {
+  if (JSON.stringify(found) === JSON.stringify(wanted)) {
+    passed++;
+    return;
+  }
+  failed++;
+  console.log(`✗ ${what}\n    wanted ${JSON.stringify(wanted)}\n    found  ${JSON.stringify(found)}`);
+}
+
+/** Local time: `at('2027-01-10 21:00')`. */
+const at = (text: string) => new Date(text.replace(' ', 'T')).getTime();
+/** A study day as its date, so that a failure can be read. */
+const date = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10);
+const answer = (text: string, grade: MasalaGrade, again?: true): MasalaAnswer => ({ at: at(text), grade, ...(again && { again }) });
+const due = (created: string, ...answers: MasalaAnswer[]) => date(dueDay({ createdAt: at(created), answers }));
+
+check('the clock is Helsinki’s', [new Date(at('2027-01-10 12:00')).getTimezoneOffset(), new Date(at('2027-07-10 12:00')).getTimezoneOffset()], [-120, -180]);
+
+// --- The steps --------------------------------------------------------------------
+const saved = '2027-01-10 21:00';
+check('first asked the day after it is saved', due(saved), '2027-01-11');
+{
+  const answers: MasalaAnswer[] = [];
+  const gaps: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const day = dueDay({ createdAt: at(saved), answers });
+    answers.push(answer(`${date(day)} 21:00`, 'knew'));
+    gaps.push(dueDay({ createdAt: at(saved), answers }) - day);
+  }
+  check('always known: each step, then every 180 days', gaps, [3, 7, 16, 35, 90, 180, 180, 180, 180]);
+}
+const three = [answer('2027-01-11 21:00', 'knew'), answer('2027-01-14 21:00', 'knew')];
+check('known twice: 7 days', due(saved, ...three), '2027-01-21');
+check('Partly: the same step again', due(saved, ...three, answer('2027-01-21 21:00', 'partly')), '2027-01-28');
+check('Partly, then known: the next step', due(saved, ...three, answer('2027-01-21 21:00', 'partly'), answer('2027-01-28 21:00', 'knew')), '2027-02-13');
+check('Partly the first time: a day', due(saved, answer('2027-01-11 21:00', 'partly')), '2027-01-12');
+check('Forgot: back to one day', due(saved, ...three, answer('2027-01-21 21:00', 'forgot')), '2027-01-22');
+check('Forgot, then known: from the start of the steps', due(saved, ...three, answer('2027-01-21 21:00', 'forgot'), answer('2027-01-22 21:00', 'knew')), '2027-01-25');
+
+// --- One review, one answer ---------------------------------------------------------
+const forgot = answer('2027-01-21 21:00', 'forgot');
+check('the second answer of a review moves no date', due(saved, ...three, forgot, answer('2027-01-21 21:10', 'knew', true)), '2027-01-22');
+check('  nor when 4:00 passes between the two', due(saved, ...three, answer('2027-01-22 03:55', 'forgot'), answer('2027-01-22 04:05', 'knew', true)), '2027-01-22');
+check('two tablets, the same day: the first answer counts', due(saved, ...three, forgot, answer('2027-01-21 22:00', 'knew')), '2027-01-22');
+check('answers out of order are read by their time', due(saved, forgot, three[1], three[0]), '2027-01-22');
+
+// --- The day --------------------------------------------------------------------
+check('saved at 3:59, it belongs to the evening before', due('2027-01-11 03:59'), '2027-01-11');
+check('saved at 4:00, to the new day', due('2027-01-11 04:00'), '2027-01-12');
+check('answered after midnight, counted from the evening before', due(saved, answer('2027-01-12 01:30', 'knew')), '2027-01-14');
+check('a week away: counted from the day it was answered', due(saved, ...three, answer('2027-01-28 21:00', 'knew')), '2027-02-13');
+// 28 March 2027: 3:00 becomes 4:00. 31 October 2027: 4:00 becomes 3:00.
+check('the clocks go forward', due('2027-03-27 23:30'), '2027-03-28');
+check('  and the next day is one day on', studyDay(at('2027-03-29 04:00')) - studyDay(at('2027-03-28 04:00')), 1);
+check('  a step across it', due('2027-03-25 21:00', answer('2027-03-26 23:30', 'knew')), '2027-03-29');
+check('the clocks go back', due('2027-10-30 23:30'), '2027-10-31');
+check('  3:30, both times, is still the day before', [0, 3_600_000].map((later) => date(studyDay(at('2027-10-31 02:30') + 3_600_000 + later))), ['2027-10-30', '2027-10-30']);
+check('  a step across it', due('2027-10-28 21:00', answer('2027-10-29 23:30', 'knew')), '2027-11-01');
+
+// --- The day's cards ----------------------------------------------------------------
+const card = (id: string, created: string, extra: Partial<MasalaCard> = {}): MasalaCard => ({
+  id, question: { text: 'باب المثال', from: 'heading' }, shamelaId: 990001, bookTitle: 'كتاب المثال', chapter: 'باب المثال',
+  volume: 1, printPage: 1, paragraphs: [{ blockId: 'shamela-990001:p1:0', text: 'نص المثال', role: 'ruling' }],
+  answers: [], setAside: false, createdAt: at(created), updatedAt: at(created), ...extra,
+});
+const now = at('2027-02-10 21:00');
+const names = ({ ask, waiting }: ReturnType<typeof cardsToReview>) => [ask.map(({ id }) => id).join(' '), waiting];
+/** Twenty-five cards, saved on 1 to 25 January, listed newest first. */
+const many = Array.from({ length: 25 }, (_, i) => card(`c${25 - i}`, `2027-01-${String(25 - i).padStart(2, '0')} 12:00`));
+const first = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `c${from + i}`).join(' ');
+check('the limit', DAILY_LIMIT, 20);
+check('the 20 most overdue, and 5 wait', names(cardsToReview(many, now)), [first(1, 20), 5]);
+const answered = (upTo: number) => many.map((c) => (Number(c.id.slice(1)) <= upTo ? { ...c, answers: [answer('2027-02-10 20:00', 'knew')] } : c));
+check('eight answered today: 12 are left of the 20', names(cardsToReview(answered(8), now)), [first(9, 20), 5]);
+check('all 20 answered: none today, 5 wait', names(cardsToReview(answered(20), now)), ['', 5]);
+check('  and they are asked the next day', names(cardsToReview(answered(20), at('2027-02-11 04:00'))), [first(21, 25), 0]);
+check('most overdue is by the due day, not by when it was saved', names(cardsToReview([
+  card('old', '2027-01-01 12:00', { answers: [answer('2027-02-05 12:00', 'knew')] }),
+  card('new', '2027-01-20 12:00'),
+], now)), ['new old', 0]);
+check('set aside, or not due yet: neither asked nor waiting', names(cardsToReview([
+  card('aside', '2027-01-01 12:00', { setAside: true }),
+  card('today', '2027-02-10 12:00'),
+  card('yesterday', '2027-02-09 12:00'),
+], now)), ['yesterday', 0]);
+check('no cards', names(cardsToReview([], now)), ['', 0]);
+
+console.log(`${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);

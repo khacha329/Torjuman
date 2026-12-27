@@ -11,6 +11,8 @@ import type {
   SharhCard,
   GlossaryEntry,
   LibraryFolder,
+  MasalaAnswer,
+  MasalaCard,
   MatnSharhLink,
   Mark,
   WordGloss,
@@ -129,6 +131,14 @@ export interface WorkBundle {
    * before version 15, hence optional.
    */
   matnSharhLinks?: MatnSharhLink[];
+  /**
+   * Saved masāʾil with every answer given (version 17), which exist nowhere
+   * else. A restore joins these to the tablet's own rather than writing over
+   * them (`mergeMasalaCards`, idbWork.ts), so an old backup undoes no review; a
+   * card deleted since the backup comes back, as translation cards do. Absent on
+   * a bundle written before version 17, hence optional.
+   */
+  masalaCards?: MasalaCard[];
   settings: AppSettings | null;
 }
 
@@ -375,6 +385,16 @@ export interface StorageAdapter {
   listShareVisit(shareId: string): Promise<ShareVisitRow[]>;
   putShareVisit(row: ShareVisitRow): Promise<void>;
   deleteShareVisit(row: ShareVisitKey): Promise<void>;
+
+  // Masāʾil the owner saved to be asked about, kept apart from their book —
+  // see MasalaCard. When one is next asked is masala/review.ts's to say.
+  listMasalaCards(): Promise<MasalaCard[]>;
+  listMasalaCardsOfBook(shamelaId: number): Promise<MasalaCard[]>;
+  /** Writes a card, or an edit of one. Answers already stored for it stay. */
+  putMasalaCard(card: MasalaCard): Promise<void>;
+  /** Adds one answer; nothing else in the card changes, `updatedAt` included. */
+  addMasalaAnswer(id: string, answer: MasalaAnswer): Promise<void>;
+  deleteMasalaCard(id: string): Promise<void>;
 
   // The owner's confirmed ḥadīth per quoted passage, keyed
   // `${bookId}|${blockId}|${quote}` by the caller — see HadithConfirmation.

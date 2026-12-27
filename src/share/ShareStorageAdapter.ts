@@ -12,6 +12,7 @@ import type {
   HadithConfirmation,
   HadithRecord,
   LibraryFolder,
+  MasalaCard,
   MatnSharhLink,
   Mark,
   Page,
@@ -526,6 +527,21 @@ export class ShareStorageAdapter implements StorageAdapter {
 
   putShareVisit = ignored;
   deleteShareVisit = ignored;
+
+  // ------------------------------------------------------------- saved masāʾil
+
+  /** None: no card travels in a bundle, and a shared view neither shows nor saves the visitor's own. */
+  async listMasalaCards(): Promise<MasalaCard[]> {
+    return [];
+  }
+
+  async listMasalaCardsOfBook(): Promise<MasalaCard[]> {
+    return [];
+  }
+
+  putMasalaCard = ignored;
+  addMasalaAnswer = ignored;
+  deleteMasalaCard = ignored;
 
   // -------------------------------------------- confirmed ḥadīth, per passage
 

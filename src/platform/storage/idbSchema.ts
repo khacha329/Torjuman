@@ -15,6 +15,7 @@ import type {
   HadithConfirmation,
   HadithRecord,
   LibraryFolder,
+  MasalaCard,
   MatnSharhLink,
   Page,
   QulCompilation,
@@ -81,7 +82,10 @@ export const DB_NAME = 'shamela-reader';
 // 16 adds shareVisits: a visitor's places and translations in a matn and sharḥ
 // shared with them. Not per book, not in the work backup, and the one store the
 // whole-tablet transfer passes over — see ShareVisitRow.
-export const DB_VERSION = 16;
+// 17 adds masalaCards: masāʾil the owner saved while reading, with every answer
+// given since. Not per book, like matnSharhLinks, so a card outlives its book,
+// and in the work backup — see MasalaCard.
+export const DB_VERSION = 17;
 
 export interface Schema extends DBSchema {
   books: { key: string; value: Book };
@@ -156,6 +160,7 @@ export interface Schema extends DBSchema {
     indexes: { bySharh: number };
   };
   shareVisits: { key: [string, string, string]; value: ShareVisitRow };
+  masalaCards: { key: string; value: MasalaCard; indexes: { byBook: number } };
   wordGlosses: { key: string; value: WordGloss };
   qulResources: { key: string; value: QulResource };
   qulEntries: {
@@ -341,6 +346,13 @@ const TABLE = {
   // (version 16). The key begins with the share, so a visit is one range of it
   // and needs no index.
   shareVisits: { keyPath: ['shareId', 'kind', 'id'], onUpgrade: 'if-missing', staysOnDevice: true },
+  // Saved masāʾil (version 17). Not per book, so without the flag though it has
+  // a `byBook` index: that one is on the Shamela ID, for the cards of one book.
+  masalaCards: {
+    keyPath: 'id',
+    indexes: [{ name: 'byBook', keyPath: 'shamelaId' }],
+    onUpgrade: 'if-missing',
+  },
   wordGlosses: { keyPath: 'word', onUpgrade: 'if-missing' },
   // One store for all four QUL resource kinds. They share a shape — key
   // in, record out — so a single compound index serves every lookup and

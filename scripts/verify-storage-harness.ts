@@ -42,6 +42,7 @@ import { commitHadithJsonImport } from '../src/retrieval/hadithJsonImport';
 import { hadithJsonCollection } from '../src/retrieval/hadithJson';
 import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 import { letterFold, normalize } from '../src/lib/arabic';
+import { dueDay } from '../src/masala/review';
 import { BOOK_STORES } from '../src/platform/storage/idbSchema';
 
 type Row = Record<string, unknown>;
@@ -175,6 +176,21 @@ function visit(shareId: string, kind: 'place' | 'translation', id: string, extra
     ? { shareId, kind, id, place: { bookId: id, blockOrder: 3, updatedAt: T0 }, ...extra }
     : { shareId, kind, id, translation: quick(id, A, `${id}-cache`), ...extra };
 }
+
+/** A saved masʾala (version 17), and one answer to it, `days` after it was saved. */
+function masala(id: string, shamelaId: number, extra: Row = {}): Row {
+  const block = (row: number) => `shamela-${shamelaId}:p1:${row}`;
+  return {
+    id, question: { text: `باب المثال: ${id}`, from: 'heading' },
+    shamelaId, bookTitle: 'كتاب المثال', chapter: 'باب المثال', volume: 1, printPage: 11,
+    paragraphs: [
+      { blockId: block(0), text: 'حكم المثال كذا.', role: 'ruling' },
+      { blockId: block(1), text: 'ودليله كذا.', role: 'evidence' },
+    ],
+    answers: [], setAside: false, createdAt: T0, updatedAt: T0, ...extra,
+  };
+}
+const answered = (days: number, grade: string, extra: Row = {}): Row => ({ at: T0 + days * 86_400_000, grade, ...extra });
 
 function mark(id: string, bookId: string, startBlockId = `${bookId}:p1:0`): Row {
   return {
@@ -375,6 +391,13 @@ export function syntheticRows(): Rows {
       visit('visit-a', 'translation', 'visit-quick-1'),
       visit('visit-ab', 'place', A),
     ],
+    // Version 17. One reviewed twice, one never and set aside, one of a book
+    // that is not on this tablet with a question the model worded.
+    masalaCards: [
+      masala('masala-1', 990001, { answers: [answered(1, 'forgot'), answered(1.01, 'knew', { again: true }), answered(2, 'knew')] }),
+      masala('masala-2', 990001, { setAside: true }),
+      masala('masala-3', 990009, { question: { text: 'What is the ruling?', from: 'model', model: 'synthetic-quick-model' } }),
+    ],
   };
 }
 
@@ -506,7 +529,7 @@ const ALL_STORES = Object.keys(syntheticRows());
 /** The stores a work backup carries (exportWork's fields, settings included). */
 const WORK_STORES = ['cards', 'explanationCards', 'sharhCards', 'marks', 'glossary', 'profiles', 'positions',
   'wordGlosses', 'quranVerses', 'hadiths', 'shareRecords', 'qulCompilations', 'bookPlacements', 'libraryFolders',
-  'hadithConfirmations', 'quickTranslations', 'matnSharhLinks', 'settings'];
+  'hadithConfirmations', 'quickTranslations', 'matnSharhLinks', 'masalaCards', 'settings'];
 
 const phases: Record<string, Phase> = {
   // -------------------------------------------------- schema and upgrades
@@ -649,6 +672,11 @@ const phases: Record<string, Phase> = {
       ['listShareVisit', 'listShareVisit', () => s.listShareVisit('visit-a')],
       ['putShareVisit', 'putShareVisit', () => s.putShareVisit(r('shareVisits'))],
       ['deleteShareVisit', 'deleteShareVisit', () => s.deleteShareVisit(r('shareVisits'))],
+      ['listMasalaCards', 'listMasalaCards', () => s.listMasalaCards()],
+      ['listMasalaCardsOfBook', 'listMasalaCardsOfBook', () => s.listMasalaCardsOfBook(990001)],
+      ['putMasalaCard', 'putMasalaCard', () => s.putMasalaCard(r('masalaCards'))],
+      ['addMasalaAnswer', 'addMasalaAnswer', () => s.addMasalaAnswer('masala-1', answered(3, 'knew') as never)],
+      ['deleteMasalaCard', 'deleteMasalaCard', () => s.deleteMasalaCard('masala-1')],
       ['getHadithConfirmations', 'getHadithConfirmations', () => s.getHadithConfirmations(A)],
       ['putHadithConfirmation', 'putHadithConfirmation', () => s.putHadithConfirmation(r('hadithConfirmations', 1))],
       ['deleteHadithConfirmation', 'deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
@@ -1156,6 +1184,35 @@ const phases: Record<string, Phase> = {
   },
 
   /**
+   * Saved masāʾil (version 17): listed whole and by book; an answer added
+   * leaves the rest of the row, `updatedAt` too, as it was; an edit saved from a
+   * row read before that answer keeps the answer; an answer to a card that is
+   * gone makes none; and the book deleted, its cards still there.
+   */
+  async 'family-masala-cards'() {
+    const record = new Recorder();
+    const s = await opened(record);
+    await record.step('listMasalaCards (empty)', () => s.listMasalaCards());
+    const before = masala('masala-1', 990001);
+    await record.step('putMasalaCard masala-1', () => s.putMasalaCard(before as never));
+    await record.step('putMasalaCard masala-2, of another book', () => s.putMasalaCard(masala('masala-2', 990002) as never));
+    await record.step('addMasalaAnswer masala-1', () => s.addMasalaAnswer('masala-1', answered(1, 'knew') as never));
+    await record.step('addMasalaAnswer masala-1, the same again', () => s.addMasalaAnswer('masala-1', answered(1, 'knew') as never));
+    await record.step('addMasalaAnswer masala-1, an earlier one', () => s.addMasalaAnswer('masala-1', answered(0.5, 'partly') as never));
+    await record.step('listMasalaCardsOfBook 990001', () => s.listMasalaCardsOfBook(990001));
+    await record.step('putMasalaCard masala-1, edited from the row as first read', () =>
+      s.putMasalaCard({ ...before, question: { text: 'سؤال آخر', from: 'owner' }, updatedAt: T0 + 5 } as never));
+    await record.step('listMasalaCards (the edit and both answers)', () => s.listMasalaCards());
+    await record.step('listMasalaCardsOfBook 990003 (none)', () => s.listMasalaCardsOfBook(990003));
+    await record.step('deleteMasalaCard masala-2', () => s.deleteMasalaCard('masala-2'));
+    await record.step('addMasalaAnswer masala-2, deleted', () => s.addMasalaAnswer('masala-2', answered(2, 'knew') as never));
+    await pageHelpers().put({ books: [book(A, 990001, 'كتاب المثال')] });
+    await record.step('deleteBook, the card’s book', () => s.deleteBook(A));
+    await record.step('listMasalaCards after the book is deleted', () => s.listMasalaCards());
+    return record.result();
+  },
+
+  /**
    * The owner's confirmed ḥadīth per quoted passage (version 13): rows read by
    * book through the index, a passage confirmed again (a different candidate,
    * the same key) replacing its row, a confirmation withdrawn and a missing
@@ -1410,7 +1467,34 @@ const phases: Record<string, Phase> = {
     // The file as version 14 wrote it.
     if (input.asVersion14) {
       delete bundle.matnSharhLinks;
+      delete bundle.masalaCards;
       bundle.version = 14;
+    }
+    // The file as version 16 wrote it.
+    if (input.asVersion16) {
+      delete bundle.masalaCards;
+      bundle.version = 16;
+    }
+    // Cards on this tablet, reviewed on other days than the file's.
+    if (input.ownMasala) {
+      const inFile = bundle.masalaCards as Row[] | undefined;
+      // masala-1: here since the file was made, an answer it lacks (day 5), and
+      // an older question. The file's row is the later edit; it has the answers
+      // of days 1 and 2, and day 1's is on both.
+      const one = inFile?.find((row) => row.id === 'masala-1');
+      if (one) Object.assign(one, { question: { text: 'سؤال الملف', from: 'owner' }, updatedAt: T0 + 9 });
+      // masala-2: edited later here (no longer set aside), reviewed on day 3
+      // here and day 1 in the file.
+      const two = inFile?.find((row) => row.id === 'masala-2');
+      if (two) two.answers = [answered(1, 'knew')];
+      await pageHelpers().put({
+        masalaCards: [
+          masala('masala-1', 990001, { answers: [answered(1, 'forgot'), answered(5, 'knew')] }),
+          masala('masala-2', 990001, { updatedAt: T0 + 9, answers: [answered(3, 'partly')] }),
+          masala('masala-own', 990002, { answers: [answered(1, 'knew')] }),
+        ],
+      });
+      await record.snapshot('before');
     }
     // Links made on this tablet, and what the file brings to each matn.
     if (input.ownLinks) {
@@ -1452,6 +1536,10 @@ const phases: Record<string, Phase> = {
     }
     await record.step('importWork', () => s.importWork(bundle as never));
     await record.step('getSettings', () => s.getSettings());
+    if (input.ownMasala) {
+      await record.step('days from saving to the next asking, by card', async () =>
+        (await s.listMasalaCards()).map((card) => [card.id, dueDay(card) - dueDay({ ...card, answers: [] }) + 1]));
+    }
     return record.result();
   },
 
@@ -1522,6 +1610,8 @@ const phases: Record<string, Phase> = {
         quickTranslations: [quick('quick-kept', A, 'quick-cache-kept')],
         // Its link to a sharḥ (version 15), which a replace must keep.
         matnSharhLinks: [link(990001, 990007)],
+        // A masʾala saved from it (version 17), which a replace must keep.
+        masalaCards: [masala('masala-kept', 990001, { answers: [answered(1, 'knew')] })],
       });
       await record.snapshot('with the book');
       await run('importBookFile A, onConflict false', fileFrom(files[A].base64, `a.hashiya.gz`), false);
@@ -1767,6 +1857,9 @@ const phases: Record<string, Phase> = {
       ['putMatnSharhLink', () => s.putMatnSharhLink(link(990005, 990007) as never)],
       ['putShareVisit', () => s.putShareVisit(visit('visit-share', 'place', A) as never)],
       ['deleteShareVisit', () => s.deleteShareVisit(r('shareVisits'))],
+      ['putMasalaCard', () => s.putMasalaCard(masala('masala-share', 990005) as never)],
+      ['addMasalaAnswer', () => s.addMasalaAnswer('masala-1', answered(9, 'knew') as never)],
+      ['deleteMasalaCard', () => s.deleteMasalaCard('masala-1')],
       ['putHadithConfirmation', () => s.putHadithConfirmation(confirmation('shamela-990005', 'shamela-990005:p1:0', 'نص مشارك', 'Riyāḍ aṣ-Ṣāliḥīn 2') as never)],
       ['deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
       ['rewriteHadithConfirmations', () => s.rewriteHadithConfirmations([{ key: `${A}|${A}:p1:1|الطهاره شرط الصلاه`, expected: r('hadithConfirmations'), next: null }] as never)],
@@ -1819,6 +1912,8 @@ const phases: Record<string, Phase> = {
       ['bundle: listMatnSharhLinks (none; the visitor has two)', () => s.listMatnSharhLinks(990001)],
       ['bundle: listMatnSharhLinksOfSharh (none; the visitor has one)', () => s.listMatnSharhLinksOfSharh(990007)],
       ['bundle: listShareVisit (none; the visitor has two rows)', () => s.listShareVisit('visit-a')],
+      ['bundle: listMasalaCards (none; the visitor has three)', () => s.listMasalaCards()],
+      ['bundle: listMasalaCardsOfBook (none; the visitor has two)', () => s.listMasalaCardsOfBook(990001)],
       ['bundle: getHadithConfirmations shared book (none)', () => s.getHadithConfirmations('shamela-990005')],
       ['bundle: getHadithConfirmations A (none; the visitor has one)', () => s.getHadithConfirmations(A)],
       ['bundle: listHadithConfirmations (none; the visitor has one)', () => s.listHadithConfirmations()],
