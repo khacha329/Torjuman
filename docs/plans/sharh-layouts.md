@@ -1,7 +1,7 @@
 # Link a matn to a sharh that quotes it
 
-Status: **waiting for the owner's approval.** The owner answered the five questions
-on 2026-12-27, pass marks included, before anything was measured. No app code yet.
+Status: **approved by the owner on 2026-12-27**, who had answered the five questions
+the same day, pass marks included, before anything was measured.
 Base commit: 0bcc6a1   Builds on: `docs/plans/matn-sharh.md`
 
 Goal: al-Wāsiṭiyya (matn 18098) linked to Ibn ʿUthaymīn's sharḥ (11250), as
