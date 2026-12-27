@@ -11,7 +11,7 @@ quotes a passage of the matn and then explains it.
 
 ## What the books show (2026-12-27)
 
-Counted by script on turath's files, or read at about 20 places. No match was
+Counted by script on turath's files, or read at about 15 places. No match was
 measured. The scripts and books are in `local-data/sharh-layouts/` (gitignored).
 
 - **The app today** does not refuse 11250. It returns 2 notes, neither certain, so
