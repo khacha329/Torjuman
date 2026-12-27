@@ -120,8 +120,10 @@ export interface UseQuickTranslationsInput {
     requests?: number,
   ) => void;
   /**
-   * Whether an open paragraph shows something with no translation: its sharḥ's
-   * notes, which need no key (docs/plans/matn-sharh.md, PR 6).
+   * Whether an open paragraph shows something with no translation, and so with
+   * no key: its sharḥ's notes (docs/plans/matn-sharh.md, PR 6), or "Save
+   * masʾala" (docs/plans/masala-cards.md, PR 2), which every paragraph of the
+   * owner's own books has.
    */
   showsWithout: (block: Block) => boolean;
   /** The paragraph Back returned to, open again with what is stored for it. */
@@ -159,7 +161,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   /** The paragraphs whose quick translation is open. In memory only (D4). */
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(reopened === undefined ? [] : [reopened]));
   /**
-   * The open paragraphs a tap opened for their sharḥ alone. With translations
+   * The open paragraphs a tap opened while it shows the sharḥ alone. With translations
    * shown again, a stored one of theirs is not vowelled until they are tapped.
    */
   const sharhOnlyRef = useRef(new Set<string>(translates || reopened === undefined ? [] : [reopened]));
@@ -570,9 +572,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * A tap on a paragraph: open its quick translation, translating it if
    * nothing is shown for it yet, or close it. A failed row is shown, not
    * retried: a retry spends a request and is the reader's call (Retry). With
-   * no Gemini key the paragraph does not open — there is nothing to show, and
-   * an open paragraph showing nothing would take the next tap to close —
-   * unless its sharḥ has something to say (`showsWithout`). Once
+   * no Gemini key the notice says so, and the paragraph opens only if it has
+   * something else to show (`showsWithout`): a heading does not, and an open
+   * paragraph showing nothing would take the next tap to close. Once
    * what it shows is a translation, the paragraphs after it are translated
    * ahead; after a failure, nothing is. A block with no words opens nothing.
    * Where a tap shows the sharḥ alone it asks for nothing. The choice can

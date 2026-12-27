@@ -16,7 +16,9 @@ export function askedWhen(card: MasalaCard): string {
   return days === 1 ? 'asked tomorrow' : `asked in ${days} days`;
 }
 
-const LINE = 'block min-h-11 w-full rounded-md px-3 py-2 text-left text-sm text-muted hover:bg-rule/40';
+// As wide as its words, at the left: the sheet's Save stands at the right, so a
+// double tap here cannot land on it.
+const LINE = 'block min-h-11 max-w-full rounded-md px-3 py-2 text-left text-sm text-muted hover:bg-rule/40';
 
 export const MasalaLine = memo(function MasalaLine({
   block,
