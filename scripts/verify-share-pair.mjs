@@ -210,6 +210,7 @@ async function student(browser, base, { name, viewport, colorScheme }) {
   is('a tap: a translation, then the harakāt', asked.map((one) => one.vowels), [false, true]);
   is('  both paid by the sealed key, sent in no address', asked.map((one) => [one.key, one.inUrl]), [[SEALED, false], [SEALED, false]]);
   is('  with the owner’s prompt and glossary', [asked[0].body.includes(reader.profile.systemPrompt), asked[0].body.includes('the sealed palms')], [true, true]);
+  is('  and no "Save masʾala": the cards are the owner’s', await page.locator('[data-masala]').count(), 0);
   await line(TWO).getByRole('button').tap();
   is('  its two notes', await line(TWO).locator('[data-sharh-note]').count(), 2);
   is('  nothing is wider than the screen', await fits(), true);

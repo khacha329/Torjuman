@@ -2176,8 +2176,21 @@ a name inside a verse is not marked. It takes no taps. Checked by
 
 ### Masāʾil saved to be asked again
 
-(`docs/plans/masala-cards.md`, PR 1: the store and the dates. Nothing in the app
-writes a card yet.) `masalaCards` (version 17) holds a question, the paragraphs
+(`docs/plans/masala-cards.md`, PRs 1 and 2. Nothing asks the cards yet: the Review
+screen is PR 3.) In Reading mode the last line under an open paragraph is "Save
+masʾala" (`ui/reader/useMasala.ts`, `MasalaLine.tsx`, `MasalaSheet.tsx`). Its sheet
+holds that paragraph, takes the ones before and after it up to the next heading,
+and says of each whether it is the ruling or its evidence. Nothing is typed and
+nothing is sent: the question is the chapter's heading and the ruling's first
+three words (`masala/draft.ts`). A paragraph opens for this line alone, so it can
+be saved with no key, no network and whatever a tap shows. Headings and footnotes
+offer none, and a shared view never does. Once saved the line says when the card
+is asked, and opens it, to read or delete. The card is found again by its
+paragraph's id and words: a book imported again may number its paragraphs
+differently, so the same words elsewhere are followed, and changed or missing
+words are said on the card, which shows its own copy.
+
+`masalaCards` (version 17) holds a question, the paragraphs
 copied from the book, and every answer given. Like a matn's link it is not per
 book: the cards stay when the book is deleted or replaced.
 
@@ -2194,8 +2207,9 @@ the one edited later, with the answers of both, each once
 tablet would undo a question changed on the other. For the same reason
 `addMasalaAnswer` adds to the row as stored, and `putMasalaCard` never drops an
 answer. A card deleted since a backup was made comes back with it, as
-translation cards do. Checked by `npm run verify:masala` (the dates) and
-`npm run verify:storage` (the store and the join).
+translation cards do. Checked by `npm run verify:masala` (the dates, and what a card
+is made of), `npm run verify:masala-reader` (saving and deleting in the reader)
+and `npm run verify:storage` (the store and the join).
 
 ## Dark mode
 
@@ -3414,7 +3428,9 @@ verification reads those files and stays a local gate. Run it before pushing.
 
 Per the spec's non-goals: highlights, notes, PDF, OCR, external scholarly lookup
 beyond a profile's external lookup and Sources and Explain, multi-user support,
-document export, and full-book batch translation. (This named the per-card "dig
+document export, and full-book batch translation. A saved masʾala is not a note:
+it holds the book's words and never the reader's (the owner's decision,
+2026-12-27). (This named the per-card "dig
 deeper" toggle until fix batch 4; Explain replaced it: FOUND_ISSUES 56.)
 
 `TranslationCard` extends a shared `CardBase` carrying the anchor fields, and the

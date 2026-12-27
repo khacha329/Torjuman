@@ -2,13 +2,14 @@ import {
   memo,
   useRef,
 } from 'react';
-import type { Block, Entity, EntityRange, MarkRange } from '../../types';
+import type { Block, Entity, EntityRange, MarkRange, MasalaCard } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import { toArabicNumerals } from '../../lib/arabic';
 import { isDivider } from '../../shamela/structure';
 import { BlockText } from './BlockText';
 import type { CardMarker } from './cardLayout';
 import { TYPE_CLASS } from './blockLayout';
+import { MasalaLine } from './MasalaLine';
 import { MatnSharhView } from './MatnSharhView';
 import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 import { QuickTranslationView } from './QuickTranslationView';
@@ -54,6 +55,8 @@ export const BlockRow = memo(function BlockRow({
   onQuickEntity,
   sharh,
   sharhActions,
+  masala,
+  onMasala,
 }: {
   index: number;
   block: Block;
@@ -86,6 +89,10 @@ export const BlockRow = memo(function BlockRow({
   /** Reading mode: what the linked sharḥ has on the paragraph, when it is open. */
   sharh?: SharhLine;
   sharhActions?: MatnSharhActions;
+  /** Reading mode: the masʾala cards an open paragraph is in, when it can be saved as one. */
+  masala?: readonly MasalaCard[];
+  /** Save the paragraph as a masʾala, or open a card it is in. */
+  onMasala: (block: Block, card: MasalaCard | null, anchor: HTMLElement) => void;
 }) {
   return (
     <div
@@ -177,6 +184,7 @@ export const BlockRow = memo(function BlockRow({
           <QuickTranslationView key={quick.row.id} quick={quick} onRetry={onQuickRetry} entities={entities} onOpenEntity={onQuickEntity} />
         )}
         {sharh && sharhActions && <MatnSharhView blockId={block.id} line={sharh} actions={sharhActions} />}
+        {masala && <MasalaLine block={block} cards={masala} onOpen={onMasala} />}
       </div>
     </div>
   );

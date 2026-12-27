@@ -129,6 +129,13 @@ arrives from Gemini must change only the question of the row as stored, and only
 card exists and still has the heading as its question; and it must not count as an edit later
 than the owner's own when two tablets are joined.
 
+PR 2 as built: a card needs at least one Ruling, so a verse saved alone must first be marked
+so. "Add" passes over footnotes and dividers and stops at a heading; an added paragraph can
+be removed from either end. A paragraph can be in more than one card, and has a line for each.
+The heading is the nearest one printed above in the same section of the contents, or that
+section's title. For PR 3: `placesOf` (`masala/draft.ts`) already says where a card's
+paragraphs stand in the book now, for "Open in the book".
+
 After PR 4, use it for two weeks before deciding what comes next.
 
 ## Room for the later features

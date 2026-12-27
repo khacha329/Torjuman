@@ -3,14 +3,17 @@
 //
 //   npm run verify:masala
 //
+// And what a card is made of when it is saved (src/masala/draft.ts).
+//
 // Runs on Helsinki's clock, for its two clock changes, wherever it is run.
 // Needs no fixture and no network. That a restore joins two tablets' answers is
 // `npm run verify:storage`.
 
-import type { MasalaAnswer, MasalaCard, MasalaGrade } from '../src/types';
+import type { Block, Entity, MasalaAnswer, MasalaCard, MasalaGrade, TocNode } from '../src/types';
 
 process.env.TZ = 'Europe/Helsinki';
 const { cardsToReview, DAILY_LIMIT, dueDay, studyDay } = await import('../src/masala/review');
+const { canSave, chapterOf, headingQuestion, neighbour, placesOf, startingRole } = await import('../src/masala/draft');
 
 let failed = 0;
 let passed = 0;
@@ -100,6 +103,44 @@ check('set aside, or not due yet: neither asked nor waiting', names(cardsToRevie
   card('yesterday', '2027-02-09 12:00'),
 ], now)), ['yesterday', 0]);
 check('no cards', names(cardsToReview([], now)), ['', 0]);
+
+// --- What a card is made of -----------------------------------------------------------
+/** An invented book: [type, text, section of the contents]. */
+const book = (rows: [Block['type'], string, string?][]): Block[] => rows.map(([type, text, section], n) => ({
+  id: `b${n}`, bookId: 'x', pageId: 'x:p1', order: n, type, text, normalized: text, contentHash: `${n}`, hadithNumber: null,
+  tocNodeId: section ?? null, spans: [], anchor: null,
+}));
+const garden = book([
+  ['chapter_title', 'باب السقي:', 's1'], ['body', '١ - يسقى النخل كل يوم', 's1'], ['footnote', '(١) حاشية', 's1'], ['body', '* * *', 's1'],
+  ['body', 'ولا يسقى بعد المطر', 's1'], ['chapter_title', 'باب الحصاد', 's2'], ['body', 'يجمع الثمر', 's2'], ['body', 'في قسم بلا عنوان مطبوع', 's3'],
+]);
+const toc = [{ id: 's3', title: 'قسم من الفهرس' }] as TocNode[];
+check('saved: paragraphs, not headings, notes or dividers', garden.filter(canSave).map(({ id }) => id), ['b1', 'b4', 'b6', 'b7']);
+check('the next paragraph passes over a note and a divider', neighbour(garden, 'b1', 1)?.id, 'b4');
+check('  and the one before it', neighbour(garden, 'b4', -1)?.id, 'b1');
+check('a heading, and the ends of the book, end a masʾala', [neighbour(garden, 'b1', -1), neighbour(garden, 'b4', 1), neighbour(garden, 'b7', 1), neighbour(garden, 'nowhere', 1)], [null, null, null, null]);
+check('the heading above; or the contents’ title; or none', ['b4', 'b6', 'b7'].map((id) => chapterOf(garden, id, toc)), ['باب السقي:', 'باب الحصاد', 'قسم من الفهرس']);
+check('  none', chapterOf(garden, 'b7', []), null);
+const ruling = (text: string) => ({ blockId: 'b', text, role: 'ruling' as const });
+check('the question: heading and three words, no number', headingQuestion('باب السقي:', [ruling('١ - يسقى النخل كل يوم')]), { text: 'باب السقي: يسقى النخل كل…', from: 'heading' });
+check('  of the ruling, where evidence comes first', headingQuestion(null, [{ ...ruling('دليل من الكتاب هنا'), role: 'evidence' }, ruling('يسقى النخل')]).text, 'يسقى النخل');
+
+const orders = new Map(garden.map((block) => [block.id, block.order]));
+const quoting = (text: string, start: number, end: number): Block => ({ ...garden[1], text, spans: [{ start, end, kind: 'quran' }] });
+check('half its letters a verse: evidence', startingRole(quoting('ابجد ابجد', 5, 9), orders, []), 'evidence');
+check('  less than half: ruling', startingRole(quoting('ابجد ابجد', 6, 9), orders, []), 'ruling');
+check('  counted once where two marks overlap', startingRole({ ...garden[1], text: 'ابجد ابجد', spans: [{ start: 6, end: 9, kind: 'quran' }, { start: 6, end: 9, kind: 'quote' }] }, orders, []), 'ruling');
+const hadith = { id: 'e', type: 'hadith', startBlockId: 'b1', startOffset: 0, endBlockId: 'b6', endOffset: 2 } as Entity;
+check('inside a ḥadīth that runs over several paragraphs: evidence', startingRole(garden[4], orders, [hadith]), 'evidence');
+check('typed as a ḥadīth: evidence', startingRole({ ...garden[4], type: 'hadith_matn' }, orders, []), 'evidence');
+
+/** Where a card's one paragraph, saved as `text` from block `id`, stands in the garden. */
+const place = (id: string, text: string, blocks = garden) => [...placesOf([card('c', saved, { paragraphs: [{ blockId: id, text, role: 'ruling' }] })], blocks).values()][0];
+check('where it was', place('b4', garden[4].text), { blockId: 'b4', changed: false });
+check('the book numbers it differently now', place('b6', garden[4].text), { blockId: 'b4', changed: false });
+check('its words changed', place('b4', 'كلام آخر'), { blockId: 'b4', changed: true });
+check('gone', place('b99', 'كلام آخر'), null);
+check('the same words in two other places: neither is chosen', place('b99', 'يجمع الثمر', [...garden, { ...garden[6], id: 'b8' }]), null);
 
 console.log(`${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

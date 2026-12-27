@@ -13,7 +13,7 @@ import {
   useWindowVirtualizer,
   type Range as VirtualRange,
 } from '@tanstack/react-virtual';
-import type { Block, Entity, EntityRange, MarkRange } from '../../types';
+import type { Block, Entity, EntityRange, MarkRange, MasalaCard } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import * as selectionLog from '../../services/selectionLog';
 import type { CardMarker, VisibleRange } from './cardLayout';
@@ -114,6 +114,9 @@ interface BlockListProps {
   sharhByBlock?: ReadonlyMap<string, SharhLine>;
   /** Held stable by its hook: every row takes it. */
   sharhActions?: MatnSharhActions;
+  /** Reading mode: the open paragraphs that can be saved as a masʾala, with the cards each is in. */
+  masalaByBlock?: ReadonlyMap<string, readonly MasalaCard[]>;
+  onMasala?: (block: Block, card: MasalaCard | null, anchor: HTMLElement) => void;
   /** Retry a failed quick translation. */
   onQuickRetry?: (row: InlineQuick['row']) => void;
   /** Block to flash, e.g. after tapping a card or a search result. */
@@ -206,6 +209,8 @@ export function BlockList({
   quickByBlock,
   sharhByBlock,
   sharhActions,
+  masalaByBlock,
+  onMasala,
   onQuickRetry,
   flashBlockId,
   match,
@@ -574,8 +579,8 @@ export function BlockList({
   // and there are OVERSCAN of them either side of the screen. These always
   // call the latest handler, so nothing is lost by keeping their identity
   // fixed.
-  const latest = useRef({ onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry, onEntityTap });
-  latest.current = { onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry, onEntityTap };
+  const latest = useRef({ onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry, onEntityTap, onMasala });
+  latest.current = { onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry, onEntityTap, onMasala };
   const stableMarginTap = useCallback((block: Block) => latest.current.onMarginTap?.(block), []);
   const stableMarginHold = useCallback(
     (block: Block, anchor: HTMLElement) => latest.current.onMarginHold?.(block, anchor),
@@ -591,6 +596,10 @@ export function BlockList({
   );
   const stableQuickRetry = useCallback(
     (row: InlineQuick['row']) => latest.current.onQuickRetry?.(row),
+    [],
+  );
+  const stableMasala = useCallback(
+    (block: Block, card: MasalaCard | null, anchor: HTMLElement) => latest.current.onMasala?.(block, card, anchor),
     [],
   );
   const stableEntityOpen = useCallback(
@@ -654,6 +663,8 @@ export function BlockList({
                 onQuickEntity={stableEntityOpen}
                 sharh={sharhByBlock?.get(block.id)}
                 sharhActions={sharhActions}
+                masala={masalaByBlock?.get(block.id)}
+                onMasala={stableMasala}
               />
             );
           })}
