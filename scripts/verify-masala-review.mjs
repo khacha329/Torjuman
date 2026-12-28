@@ -245,6 +245,20 @@ async function run(browser, base, name, viewport, colorScheme) {
   await context.setOffline(true);
   is('  and after a reload', await asLeft(), ['watering', true, []]);
 
+  // The clock put on by a day: the tab came back, or was opened again.
+  await page.clock.install({ time: Date.now() + DAY });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await button('Show answer').waitFor();
+  is('left open overnight: the new day begins with a question, its answer closed', [await cardNow(), await words()], ['watering', [WATERING]]);
+  await reveal();
+  await page.clock.setSystemTime(Date.now());
+  await context.setOffline(false);
+  await page.reload();
+  await until('watering');
+  await context.setOffline(true);
+  is('  and a card left open on another day is a question again', [await button('Show answer').count(), await grade('Forgot').count()], [1, 0]);
+  await reveal();
+
   // Forgot, by a double tap; then leave half-way.
   await settle();
   await grade('Forgot').dblclick();

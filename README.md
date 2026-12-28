@@ -2196,11 +2196,12 @@ evidence, each when tapped, then Forgot, Partly or Knew it with the next date on
 each. It asks no key and no network: a translation is offered only where one is
 stored. Every answer is stored as it is given, and what is left to ask is read
 from the answers (`reviewQueue`), so leaving half-way loses nothing; a card
-forgotten today comes once more at the end. New buttons take no tap for 0.4 s,
-because they stand where the last ones did: a double tap on "Show answer" would
-grade the card. "Open in the book" keeps the card, as far as it was open, in
-Review's own history entry, so Android's Back and the reader's "Back to review"
-return to it, and Review opened from the Library starts with a question.
+forgotten today comes once more at the end. "Show answer", "Show evidence" and
+the grades take no tap for their first 0.4 s, because they stand where the last
+ones did: a double tap on "Show answer" would grade the card. "Open in the book"
+keeps the card, as far as it was open, in Review's own history entry, so
+Android's Back and the reader's "Back to review" return to it. Opened from the
+Library, or on a later day, Review starts with a question.
 
 `masalaCards` (version 17) holds a question, the paragraphs
 copied from the book, and every answer given. Like a matn's link it is not per

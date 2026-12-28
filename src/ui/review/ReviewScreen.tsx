@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { hrefFor } from '../../app/router';
 import { placesOf } from '../../masala/draft';
-import { daysAfter, reviewQueue, type Asking } from '../../masala/review';
+import { daysAfter, reviewQueue, studyDay, type Asking } from '../../masala/review';
 import type { Block, Book, MasalaCard, MasalaGrade, MasalaParagraph, TranslationCard } from '../../types';
 import { Button, LinkButton, TopBar } from '../kit';
 import { inDays } from '../reader/MasalaLine';
@@ -32,15 +32,19 @@ const KEY = 'masalaReview';
 function keep(shown: Shown | null): void {
   // Review was left while an answer was being stored: the entry is another screen's now.
   if (window.location.hash !== hrefFor({ name: 'review' })) return;
-  const kept = shown && { id: shown.card.id, again: shown.again, step: shown.step };
+  const kept = shown && { id: shown.card.id, again: shown.again, step: shown.step, day: studyDay(Date.now()) };
   window.history.replaceState({ ...window.history.state, [KEY]: kept }, '');
 }
 
-/** The first card to ask, or the one this history entry was left on, if it is still to be asked. */
+/**
+ * The first card to ask, or the one this history entry was left on, if it is
+ * still to be asked. Only on the same day: later the answer must not be the
+ * first thing seen.
+ */
 function opening(ask: readonly Asking[]): Shown | null {
-  const kept = (window.history.state as Record<string, unknown> | null)?.[KEY] as { id: string; again: boolean; step: Step } | null | undefined;
-  const left = kept && ask.find(({ card, again }) => card.id === kept.id && again === kept.again);
-  if (left) return { ...left, step: kept.step };
+  const kept = (window.history.state as Record<string, unknown> | null)?.[KEY] as { id: string; again: boolean; step: Step; day: number } | null | undefined;
+  const left = kept?.day === studyDay(Date.now()) && ask.find(({ card, again }) => card.id === kept.id && again === kept.again);
+  if (kept && left) return { ...left, step: kept.step };
   return ask.length > 0 ? { ...ask[0], step: 'question' } : null;
 }
 
@@ -67,17 +71,28 @@ export function ReviewScreen() {
 
   useEffect(() => {
     let live = true;
-    Promise.all([storage.listMasalaCards(), storage.listBooks()]).then(
-      ([stored, library]) => {
-        if (!live) return;
-        setBooks(library);
-        setCards(stored);
-        setShown(opening(reviewQueue(stored, Date.now()).ask));
-      },
-      (cause: unknown) => live && setFailed(problem('Could not read the saved masāʾil', cause)),
-    );
+    let day = NaN;
+    // Read again when the app comes back to the front on a later day: a tablet
+    // left on Review overnight has a new day's cards.
+    const read = () => {
+      const today = studyDay(Date.now());
+      if (document.visibilityState !== 'visible' || today === day) return;
+      day = today;
+      Promise.all([storage.listMasalaCards(), storage.listBooks()]).then(
+        ([stored, library]) => {
+          if (!live) return;
+          setBooks(library);
+          setCards(stored);
+          setShown(opening(reviewQueue(stored, Date.now()).ask));
+        },
+        (cause: unknown) => live && setFailed(problem('Could not read the saved masāʾil', cause)),
+      );
+    };
+    read();
+    document.addEventListener('visibilitychange', read);
     return () => {
       live = false;
+      document.removeEventListener('visibilitychange', read);
     };
   }, [storage]);
 
