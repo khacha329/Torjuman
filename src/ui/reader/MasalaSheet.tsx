@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useApp } from '../../app/AppContext';
-import { toArabicNumerals } from '../../lib/arabic';
 import type { Block, MasalaCard, MasalaParagraph } from '../../types';
 import { Button } from '../kit';
 import { AnchoredPanel } from './AnchoredPanel';
 import { askedWhen } from './MasalaLine';
+import { MasalaWords, printedPlace, SavedWordsNotice } from './MasalaWords';
 import type { Masala } from './useMasala';
 
 // The sheet a masʾala is saved from, and the one its card opens in
@@ -106,7 +105,7 @@ function NewMasala({ masala, block, anchor }: { masala: Masala; block: Block; an
                   </button>
                 )}
               </div>
-              <Words text={paragraph.text} />
+              <MasalaWords text={paragraph.text} />
             </li>
           ))}
         </ul>
@@ -120,10 +119,7 @@ function SavedMasala({ masala, card, anchor }: { masala: Masala; card: MasalaCar
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const place = [
-    card.volume !== null && `ج${toArabicNumerals(card.volume)}`,
-    card.printPage !== null && `ص${toArabicNumerals(card.printPage)}`,
-  ].filter(Boolean);
+  const place = printedPlace(card);
 
   const remove = async () => {
     setBusy(true);
@@ -176,26 +172,22 @@ function SavedMasala({ masala, card, anchor }: { masala: Masala; card: MasalaCar
     >
       <div className="mx-auto max-w-2xl px-3 py-3">
         <p className="text-xs font-medium text-muted">Question</p>
-        <Words text={card.question.text} strong />
+        <MasalaWords text={card.question.text} strong />
         <ul className="mt-2 flex flex-col gap-2">
           {card.paragraphs.map((paragraph) => {
             const found = masala.placeOf(paragraph);
             return (
               <li key={paragraph.blockId} className="rounded-md border border-rule bg-parchment/40">
                 <p className="px-3 pt-2 text-xs font-medium text-muted">{paragraph.role === 'ruling' ? 'Ruling' : 'Evidence'}</p>
-                {(!found || found.changed) && (
-                  <p className="mx-3 mt-1 rounded border border-notice-edge bg-notice px-2 py-1 text-xs text-notice-ink">
-                    {found ? 'The book’s words here have changed since. These are the ones saved.' : 'No longer found in the book. These are the words saved.'}
-                  </p>
-                )}
-                <Words text={paragraph.text} />
+                {(!found || found.changed) && <SavedWordsNotice changed={found !== null} />}
+                <MasalaWords text={paragraph.text} />
               </li>
             );
           })}
         </ul>
-        {place.length > 0 && (
+        {place && (
           <p dir="rtl" className="mt-2 text-xs text-muted">
-            {place.join(' ')}
+            {place}
           </p>
         )}
       </div>
@@ -231,19 +223,5 @@ function Add({ onClick, children }: { onClick: () => void; children: string }) {
     >
       {children}
     </button>
-  );
-}
-
-function Words({ text, strong = false }: { text: string; strong?: boolean }) {
-  const { settings } = useApp();
-  return (
-    <p
-      dir="rtl"
-      lang="ar"
-      style={{ fontFamily: `'${settings.fontFamily}', 'Amiri', serif` }}
-      className={`arabic px-3 pb-2 text-right text-lg leading-loose ${strong ? 'font-semibold' : ''}`}
-    >
-      {text}
-    </p>
   );
 }

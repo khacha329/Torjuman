@@ -10,7 +10,7 @@ import type { BlockListHandle } from './BlockList';
 import type { useHeaderHeight } from './useHeaderHeight';
 import type { ReadingMode } from './readingMode';
 import type { TapShows } from './tapShows';
-import { backToMatn } from './returnPlace';
+import { goBack } from './returnPlace';
 
 // The reader's sticky header: the way back to the library, the book and
 // section titles, the ج/ص of the visible block (a button that opens Search),
@@ -30,6 +30,7 @@ export function ReaderHeader({
   pair,
   switchBook,
   openedFromMatn,
+  openedFromReview,
   book,
   activeTocTitle,
   currentMeta,
@@ -60,6 +61,7 @@ export function ReaderHeader({
   switchBook: (bookId: string) => void;
   /** This sharḥ was opened from a note under its matn (returnPlace.ts). */
   openedFromMatn: boolean;
+  openedFromReview: boolean;
   book: Book;
   activeTocTitle: string | undefined;
   currentMeta: PageMeta | undefined;
@@ -96,16 +98,16 @@ export function ReaderHeader({
           shows what was shared and stops there. Note this hides the
           affordance, not the route — the app is client-side, so anyone who
           edits the URL still lands on their own (empty) library. */}
-      {!readOnly && !openedFromMatn && (
+      {!readOnly && !openedFromMatn && !openedFromReview && (
         <LinkButton to={{ name: 'library' }} variant="ghost">
           ← Library
         </LinkButton>
       )}
       {/* In the Library button's place: with both, the header takes a second
           line in portrait. The Library is one step further, from the matn. */}
-      {openedFromMatn && (
-        <Button variant="primary" onClick={backToMatn}>
-          Back to matn
+      {(openedFromMatn || openedFromReview) && (
+        <Button variant="primary" onClick={goBack}>
+          {openedFromMatn ? 'Back to matn' : 'Back to review'}
         </Button>
       )}
       {pair && !openedFromMatn && (

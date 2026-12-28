@@ -126,6 +126,11 @@ flowchart TD
   masala["Save masʾala: useMasala, MasalaSheet (ui/reader/)<br/>the book's words, nothing typed or sent: masala/draft.ts"]
   masalaStore["storage.putMasalaCard: masalaCards store"]
   tap -- "a paragraph, with or without a key" --> masala --> masalaStore
+  review["Library: Review · n, ReviewScreen (ui/review/)<br/>which cards, in what order: reviewQueue, dueDay (masala/review.ts)"]
+  answered["storage.addMasalaAnswer: masalaCards store"]
+  inBook["Open in the book: openFromReview (ui/reader/returnPlace.ts),<br/>Back to review, or Back"]
+  masalaStore -- "the day after" --> review -- "Forgot, Partly, Knew it" --> answered --> review
+  review --> inBook --> review
   subgraph vowels["Machine vowelling (Experimental features, Machine vowelling, Show vowelling)"]
     pieces["tashkilEligible, tashkilPieces: scripture left as printed<br/>translation/tashkil.ts"]
     req["requestTashkil (Gemini)"]
@@ -349,7 +354,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-29 directories under `src/`, 160 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+30 directories under `src/`, 168 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -383,6 +388,7 @@ flowchart TB
     ui["ui"]
     ui_kit["ui/kit"]
     ui_reader["ui/reader"]
+    ui_review["ui/review"]
     ui_settings["ui/settings"]
     ui_share["ui/share"]
   end
@@ -421,6 +427,7 @@ flowchart TB
   root --> services
   root --> ui
   root --> ui_reader
+  root --> ui_review
   root --> ui_settings
   root --> ui_share
   app --> catalog
@@ -488,6 +495,7 @@ flowchart TB
   ui --> ingest
   ui --> library
   ui --> madhhab
+  ui --> masala
   ui --> platform_http
   ui -.-> platform_storage
   ui --> retrieval
@@ -516,6 +524,11 @@ flowchart TB
   ui_reader --> translation_providers
   ui_reader --> ui
   ui_reader --> ui_kit
+  ui_review --> app
+  ui_review --> masala
+  ui_review --> translation
+  ui_review --> ui_kit
+  ui_review --> ui_reader
   ui_settings --> app
   ui_settings --> biography
   ui_settings --> components
@@ -541,7 +554,7 @@ flowchart TB
 
 | Directory | Layer | Imports (_t_: types only) |
 | --- | --- | --- |
-| `(root)` | 4 | app, services, ui, ui/reader, ui/settings, ui/share |
+| `(root)` | 4 | app, services, ui, ui/reader, ui/review, ui/settings, ui/share |
 | `app` | 3 | catalog, ingest, lib, platform/device, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
 | `biography` | 2 | platform/storage _t_, retrieval, services, types _t_ |
 | `catalog` | 2 | ingest, platform/http _t_, platform/storage _t_, services, types _t_ |
@@ -565,9 +578,10 @@ flowchart TB
 | `translation/offline` | 2 | lib, quran, retrieval, translation, types _t_ |
 | `translation/providers` | 2 | lib, translation, types _t_ |
 | `types` | 0 | nothing |
-| `ui` | 4 | app, biography, catalog, dictionary, ingest, lib, library, madhhab, platform/http, platform/storage _t_, retrieval, services, shamela, share, translation/providers, types _t_, ui/kit |
+| `ui` | 4 | app, biography, catalog, dictionary, ingest, lib, library, madhhab, masala, platform/http, platform/storage _t_, retrieval, services, shamela, share, translation/providers, types _t_, ui/kit |
 | `ui/kit` | 4 | app |
 | `ui/reader` | 4 | app, biography, components, dictionary, lib, madhhab, masala, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
+| `ui/review` | 4 | app, masala, translation, types _t_, ui/kit, ui/reader |
 | `ui/settings` | 4 | app, biography, components, dictionary, ingest, lib, library, platform/http, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/share` | 4 | app, share, ui/kit, ui/reader |
 

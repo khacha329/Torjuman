@@ -1,4 +1,4 @@
-import type { MasalaAnswer, MasalaCard } from '../types';
+import type { MasalaAnswer, MasalaCard, MasalaGrade } from '../types';
 
 // When a masʾala card is asked again (docs/plans/masala-cards.md, "When a card
 // returns"). Pure: the date is worked out from the card's answers every time
@@ -63,4 +63,37 @@ export function cardsToReview(cards: readonly MasalaCard[], now: number): { ask:
     .sort((a, b) => a.day - b.day || a.card.createdAt - b.card.createdAt)
     .map(({ card }) => card);
   return { ask: due.slice(0, left), waiting: Math.max(0, due.length - left) };
+}
+
+/** One asking of a card. `again`: the second, of a card forgotten earlier in the same day. */
+export interface Asking {
+  card: MasalaCard;
+  again: boolean;
+}
+
+/**
+ * What a review opened now asks, in order: the day's cards, and after them each
+ * card forgotten today that has not been asked its second time. Read from the
+ * answers alone, so a review left half-way goes on from where it was.
+ */
+export function reviewQueue(cards: readonly MasalaCard[], now: number): { ask: Asking[]; waiting: number } {
+  const today = studyDay(now);
+  const { ask, waiting } = cardsToReview(cards, now);
+  const forgotten = cards.flatMap((card) => {
+    if (card.setAside) return [];
+    const given = card.answers.filter((answer) => studyDay(answer.at) === today).sort((a, b) => a.at - b.at);
+    // The first is the one that counted (`dueDay`): another tablet may have asked it later.
+    const counted = given.find((answer) => !answer.again);
+    return counted?.grade === 'forgot' && !given.some((answer) => answer.again) ? [{ card, at: counted.at }] : [];
+  });
+  forgotten.sort((a, b) => a.at - b.at);
+  return {
+    ask: [...ask.map((card) => ({ card, again: false })), ...forgotten.map(({ card }) => ({ card, again: true }))],
+    waiting,
+  };
+}
+
+/** Days until a card is asked again, if it is answered so now. */
+export function daysAfter(card: Pick<MasalaCard, 'createdAt' | 'answers'>, grade: MasalaGrade, now: number): number {
+  return dueDay({ createdAt: card.createdAt, answers: [...card.answers, { at: now, grade }] }) - studyDay(now);
 }

@@ -17,6 +17,8 @@ export type Route =
   | { name: 'reader'; bookId: string; blockId?: string }
   /** The sharḥ a matn is linked to, from the Library's book menu (docs/plans/matn-sharh.md, PR 5). */
   | { name: 'sharh'; bookId: string }
+  /** The masāʾil due today, asked one at a time (docs/plans/masala-cards.md, PR 3). */
+  | { name: 'review' }
   /**
    * A shared chapter someone was sent a link to.
    *
@@ -70,6 +72,8 @@ export function hrefFor(route: Route): string {
         : `#/read/${encodeURIComponent(route.bookId)}/${encodeURIComponent(route.blockId)}`;
     case 'sharh':
       return `#/sharh/${encodeURIComponent(route.bookId)}`;
+    case 'review':
+      return '#/review';
     case 'share':
       return (
         `#/share/${route.id}/${route.key}` +
@@ -114,6 +118,7 @@ function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '');
   if (path === '/import') return { name: 'import' };
   if (path === '/catalog') return { name: 'catalog' };
+  if (path === '/review') return { name: 'review' };
   if (path === '/settings') return { name: 'settings' };
   // An unknown tab still opens Settings, on the last tab, rather than
   // dropping the visitor on the library: a link from an older build that

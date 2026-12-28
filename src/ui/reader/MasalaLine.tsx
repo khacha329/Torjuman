@@ -8,12 +8,15 @@ import type { Block, MasalaCard } from '../../types';
 // (docs/plans/masala-cards.md, PR 2). Inside the block's row and outside its
 // paragraph, as the quick translation is.
 
+/** "tomorrow", "in 3 days". */
+export const inDays = (days: number) => (days === 1 ? 'tomorrow' : `in ${days} days`);
+
 /** "asked tomorrow": when a card comes back, as its line and its sheet say it. */
 export function askedWhen(card: MasalaCard): string {
   if (card.setAside) return 'set aside';
   const days = dueDay(card) - studyDay(Date.now());
   if (days <= 0) return 'asked today';
-  return days === 1 ? 'asked tomorrow' : `asked in ${days} days`;
+  return `asked ${inDays(days)}`;
 }
 
 // As wide as its words, at the left: the sheet's Save stands at the right, so a
