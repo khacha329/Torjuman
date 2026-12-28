@@ -96,7 +96,8 @@ export interface MatnSharhOrigin {
  * matches (docs/plans/sharh-layouts.md, Q3). It is said of one set of matches
  * and holds only while the link's `matchedFrom` equals `of`: other texts, or
  * another matcher, are to be looked at again. So nothing has to be turned off
- * at a rebuild, and it holds again when the same matches are back.
+ * at a rebuild, and it holds again when the same matches are back, unless a
+ * later word has replaced it: a link keeps one.
  */
 export interface MatnSharhApproval {
   /**

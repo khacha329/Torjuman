@@ -64,7 +64,11 @@ Found by reading the code, after it was frozen, so left as they are here.
 - A far-off quotation needs four agreeing words to be certain; the comment says three.
 - No size limit: a very repetitive or unrelated large matn could take long.
 
-## For PR 3 (found while building PR 2)
+## For PRs 3 and 4 (found while building PR 2)
+
+- An approval is stored only on a link just refreshed, never with matcher 0 (PR 4).
+- `buildPair` must refuse to share such a pair, as the plan says; nothing does yet.
+- Fix FOUND_ISSUES 266 (Unlink writes back an old row) before PR 4.
 
 - A choice is tied to its note's text "up to the next note" (`matnChoices.ts`), and a
   phrase counts as a next note. A passage's note must run to the next passage (Q1).

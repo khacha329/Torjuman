@@ -43,10 +43,12 @@ function hashesIn({ matn, sharh, result }: MatchedBooks) {
   return {
     matn(answer: MatnSharhAnswer): string | null {
       if (answer.kind === 'place' && answer.from) {
-        // A passage explains the paragraphs between its ends too.
+        // A passage explains the paragraphs between its ends too. Not the
+        // footnotes there, which are the matn's editor's and never matched.
         const [first, last] = [order.get(answer.from.blockId), order.get(answer.place.blockId)];
-        if (first === undefined || last === undefined || first > last) return null;
-        return hashOf(matn.blocks.slice(first, last + 1).map((block) => block.text));
+        if (first === undefined || last === undefined || first > last || (first === last && answer.from.word > answer.place.word)) return null;
+        const explained = matn.blocks.slice(first, last + 1).filter((block) => block.type !== 'footnote');
+        return hashOf(explained.map((block) => block.text));
       }
       const places = answer.kind === 'place' ? [answer.place] : answer.kind === 'none' ? answer.offered : [];
       const texts = [...new Set(places.map((place) => place.blockId))].map((id) => paragraphs.get(id));

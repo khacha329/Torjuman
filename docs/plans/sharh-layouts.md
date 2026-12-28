@@ -137,7 +137,7 @@ Back from a phrase.
   *Suggested by Claude, not yet decided by the owner:* for this layout say "No note
   found" instead. To settle before PR 3.
 - **"Not sure" answers** stored only where a passage ends. Its start matters, since a
-  passage stands under each paragraph it covers: PR 2 stores both.
+  passage stands under each paragraph it covers: PR 2 stores both for a place chosen. "None of these" keeps only the ends.
 - **Two books, one matn:** passing both does not show that fiqh books will work.
 
 ## Left out
