@@ -12,7 +12,7 @@
 import type { Block, Entity, MasalaAnswer, MasalaCard, MasalaGrade, TocNode } from '../src/types';
 
 process.env.TZ = 'Europe/Helsinki';
-const { cardsToReview, DAILY_LIMIT, dueDay, studyDay } = await import('../src/masala/review');
+const { cardsToReview, DAILY_LIMIT, daysAfter, dueDay, reviewQueue, studyDay } = await import('../src/masala/review');
 const { canSave, chapterOf, headingQuestion, neighbour, placesOf, startingRole } = await import('../src/masala/draft');
 
 let failed = 0;
@@ -103,6 +103,22 @@ check('set aside, or not due yet: neither asked nor waiting', names(cardsToRevie
   card('yesterday', '2027-02-09 12:00'),
 ], now)), ['yesterday', 0]);
 check('no cards', names(cardsToReview([], now)), ['', 0]);
+
+// --- The order of a review -------------------------------------------------------------
+/** What is asked now: a card's name, with * when it is its second asking. */
+const queue = (cards: MasalaCard[], when = now) => reviewQueue(cards, when).ask.map(({ card: { id }, again }) => id + (again ? '*' : '')).join(' ');
+const today = (text: string, grade: MasalaGrade, again?: true) => answer(`2027-02-10 ${text}`, grade, again);
+const [one, two, late] = [card('one', '2027-01-01 12:00'), card('two', '2027-01-02 12:00'), card('late', '2027-01-03 12:00')];
+check('a review: most overdue first', queue([late, two, one]), 'one two late');
+check('forgotten: asked again, after the others', queue([{ ...one, answers: [today('20:00', 'forgot')] }, two, late]), 'two late one*');
+check('  two of them, in the order they were forgotten', queue([{ ...one, answers: [today('20:05', 'forgot')] }, { ...two, answers: [today('20:00', 'forgot')] }]), 'two* one*');
+check('  once only, however that went', queue([{ ...one, answers: [today('20:00', 'forgot'), today('20:10', 'forgot', true)] }]), '');
+check('  not when only partly known', queue([{ ...one, answers: [today('20:00', 'partly')] }]), '');
+check('  not when another tablet had it known first', queue([{ ...one, answers: [today('20:00', 'knew'), today('20:10', 'forgot')] }]), '');
+check('  the next day it is simply due', queue([{ ...one, answers: [today('20:00', 'forgot')] }], at('2027-02-11 20:00')), 'one');
+check('  set aside: not asked again', queue([{ ...one, setAside: true, answers: [today('20:00', 'forgot')] }]), '');
+check('the date on each button', (['forgot', 'partly', 'knew'] as const).map((grade) => daysAfter({ createdAt: at(saved), answers: three }, grade, now)), [1, 7, 16]);
+check('  of a card never asked', (['forgot', 'partly', 'knew'] as const).map((grade) => daysAfter(one, grade, now)), [1, 1, 3]);
 
 // --- What a card is made of -----------------------------------------------------------
 /** An invented book: [type, text, section of the contents]. */

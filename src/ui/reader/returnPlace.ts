@@ -13,6 +13,8 @@ import { navigate, type Route } from '../../app/router';
 const KEY = 'matnReturn';
 /** On the sharḥ's entry: the sharḥ's book, opened from a note, so the entry before it is the matn. */
 const VISIT = 'matnVisit';
+/** On a book's entry: the book, opened from a card in Review, so the entry before it is Review. */
+const REVIEW = 'reviewVisit';
 
 function stored(key: string): string | undefined {
   const state: unknown = window.history.state;
@@ -29,6 +31,12 @@ export function openNote(from: string, sharhId: string, note: Route): void {
   window.history.replaceState({ [VISIT]: sharhId }, '');
 }
 
+/** From a card in Review to its paragraph in the book. What Review showed is kept on its own entry (ReviewScreen.tsx). */
+export function openFromReview(bookId: string, blockId: string): void {
+  navigate({ name: 'reader', bookId, blockId });
+  window.history.replaceState({ [REVIEW]: bookId }, '');
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener('hashchange', onChange);
   return () => window.removeEventListener('hashchange', onChange);
@@ -42,10 +50,15 @@ export function useOpenedFromMatn(bookId: string): boolean {
   return useSyncExternalStore(subscribe, () => stored(VISIT) === bookId);
 }
 
+/** The same, for a book opened from a card in Review: "Back to review". */
+export function useOpenedFromReview(bookId: string): boolean {
+  return useSyncExternalStore(subscribe, () => stored(REVIEW) === bookId);
+}
+
 let leaving = false;
 
-/** The browser's Back, once: a second tap before the matn is there would go back past it. */
-export function backToMatn(): void {
+/** The browser's Back, once: a second tap before the matn, or Review, is there would go back past it. */
+export function goBack(): void {
   if (leaving) return;
   leaving = true;
   window.addEventListener('hashchange', () => { leaving = false; }, { once: true });
