@@ -46,6 +46,7 @@ import { SearchPanel, type SearchResult } from './SearchPanel';
 import type { SelectionAnchor } from './selection';
 import { useReadingMode, type ReadingMode } from './readingMode';
 import { useQuickTranslations } from './useQuickTranslations';
+import { useMasala } from './useMasala';
 import { useMatnSharh } from './useMatnSharh';
 import { useTapShows, type TapShows } from './tapShows';
 import { useOpenedFromMatn, useReturnPlace } from './returnPlace';
@@ -239,6 +240,8 @@ export function ReaderScreen({
   const batch = useBatchTranslate(translator.translate);
   // Reading mode: what the linked sharḥ has on each paragraph.
   const matnSharh = useMatnSharh({ book, blocks, wanted: inReadingMode, returned: returned.blockId });
+  // Reading mode: "Save masʾala" under an open paragraph. Never in a shared view.
+  const masala = useMasala({ book, blocks, entities, tocNodes, pageMeta, offered: !readOnly });
   // What a tap shows, in a matn with a sharḥ (tapShows.ts). The stored choice
   // holds until the link has been looked for, so that a tap in that moment asks
   // for no translation the reader chose not to have.
@@ -248,10 +251,12 @@ export function ReaderScreen({
   const tapShows = pair || matnSharh.unlinked ? 'both' : storedTapShows;
   const showsWithout = useCallback(
     (block: Block) => {
+      // It can be saved whatever a tap shows, and with no key.
+      if (masala.offers(block)) return true;
       if (tapShows === 'translation') return false;
       return matnSharh.shows(block) || (tapShows === 'sharh' && !matnSharh.linked);
     },
-    [matnSharh.linked, matnSharh.shows, tapShows],
+    [masala.offers, matnSharh.linked, matnSharh.shows, tapShows],
   );
   // Reading mode's quick translations, counted in the translator's session
   // totals (docs/plans/lecture-mode.md).
@@ -270,6 +275,7 @@ export function ReaderScreen({
     () => (tapShows === 'translation' ? undefined : matnSharh.linesFor(quick.open)),
     [matnSharh.linesFor, quick.open, tapShows],
   );
+  const masalaLines = useMemo(() => masala.linesFor(quick.open), [masala.linesFor, quick.open]);
   const singleTap = useSingleTap();
 
   /**
@@ -942,6 +948,8 @@ export function ReaderScreen({
               quickByBlock={inReadingMode && tapShows !== 'sharh' ? quick.inline : undefined}
               sharhByBlock={inReadingMode ? sharhLines : undefined}
               sharhActions={matnSharh.actions}
+              masalaByBlock={inReadingMode ? masalaLines : undefined}
+              onMasala={masala.open}
               onQuickRetry={(row) => void quick.retry(row)}
               marksByBlock={marks.byBlock}
               // The author's marks still render in the margin; the margin just
@@ -1128,6 +1136,7 @@ export function ReaderScreen({
         showToc={showToc}
         setShowToc={setShowToc}
         jumpToPage={jumpToPage}
+        masala={masala}
       />
     </div>
   );

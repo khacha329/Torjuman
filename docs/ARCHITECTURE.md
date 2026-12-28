@@ -123,6 +123,9 @@ flowchart TD
   cached -- "not found" --> cloud --> quick --> view
   ahead --> cloud
   view --> keep --> cards
+  masala["Save masʾala: useMasala, MasalaSheet (ui/reader/)<br/>the book's words, nothing typed or sent: masala/draft.ts"]
+  masalaStore["storage.putMasalaCard: masalaCards store"]
+  tap -- "a paragraph, with or without a key" --> masala --> masalaStore
   subgraph vowels["Machine vowelling (Experimental features, Machine vowelling, Show vowelling)"]
     pieces["tashkilEligible, tashkilPieces: scripture left as printed<br/>translation/tashkil.ts"]
     req["requestTashkil (Gemini)"]
@@ -335,7 +338,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-29 directories under `src/`, 158 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+29 directories under `src/`, 160 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -441,6 +444,7 @@ flowchart TB
   library --> quran
   library --> services
   library --> share
+  masala --> translation
   qul -.-> platform_storage
   qul -.-> quran
   qul --> services
@@ -487,6 +491,7 @@ flowchart TB
   ui_reader --> components
   ui_reader --> dictionary
   ui_reader --> madhhab
+  ui_reader --> masala
   ui_reader -.-> platform_http
   ui_reader -.-> platform_storage
   ui_reader --> qul
@@ -535,7 +540,7 @@ flowchart TB
 | `lib` | 0 | types _t_ |
 | `library` | 2 | dictionary, lib, platform/http, platform/storage, quran, services, share, types _t_ |
 | `madhhab` | 2 | lib, types _t_ |
-| `masala` | 2 | types _t_ |
+| `masala` | 2 | translation, types _t_ |
 | `platform/device` | 1 | nothing |
 | `platform/http` | 1 | nothing |
 | `platform/storage` | 1 | lib, types _t_ |
@@ -551,7 +556,7 @@ flowchart TB
 | `types` | 0 | nothing |
 | `ui` | 4 | app, biography, catalog, dictionary, ingest, lib, library, madhhab, platform/http, platform/storage _t_, retrieval, services, shamela, share, translation/providers, types _t_, ui/kit |
 | `ui/kit` | 4 | app |
-| `ui/reader` | 4 | app, biography, components, dictionary, lib, madhhab, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
+| `ui/reader` | 4 | app, biography, components, dictionary, lib, madhhab, masala, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/settings` | 4 | app, biography, components, dictionary, ingest, lib, library, platform/http, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/share` | 4 | app, share, ui/kit, ui/reader |
 

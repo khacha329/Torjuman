@@ -8,6 +8,8 @@ import type {
 } from '../../types';
 import type { useMarks } from './useMarks';
 import type { useSources } from './useSources';
+import type { Masala } from './useMasala';
+import { MasalaSheet } from './MasalaSheet';
 import { MarginMenu } from './MarginMenu';
 import { DictionarySheet } from './DictionarySheet';
 import { BiographySheet } from './BiographySheet';
@@ -79,6 +81,7 @@ export function ReaderSheets({
   showToc,
   setShowToc,
   jumpToPage,
+  masala,
 }: {
   selection: {
     active: boolean;
@@ -128,6 +131,7 @@ export function ReaderSheets({
   showToc: boolean;
   setShowToc: Dispatch<SetStateAction<boolean>>;
   jumpToPage: ReturnType<typeof useReaderNavigation>['jumpToPage'];
+  masala: Masala;
 }) {
   const meaningAvailable = useMeaningAvailable(selection.text, selection.singleWord);
   // The rail's actions: which are offered (actionsFor, selectionActions.ts)
@@ -286,6 +290,8 @@ export function ReaderSheets({
           onTranslateAll={() => proposeBatch(entitySheet.entity.startBlockId)}
         />
       )}
+
+      <MasalaSheet masala={masala} />
 
       {popover && (
         <CardPopover

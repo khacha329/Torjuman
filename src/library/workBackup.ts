@@ -76,6 +76,7 @@ const COUNTED: [field: keyof WorkBundle, one: string, many: string][] = [
   ['wordGlosses', 'word gloss', 'word glosses'],
   ['qulCompilations', 'compiled verse view', 'compiled verse views'],
   ['matnSharhLinks', 'sharh link', 'sharh links'],
+  ['masalaCards', 'saved masʾala', 'saved masāʾil'],
 ];
 
 /** "3 translation cards, 1 explanation, …" — every counted field, zeros included. */

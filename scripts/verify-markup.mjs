@@ -112,6 +112,9 @@
 //   - reader-reading-mode-vowelled: reader-reading-mode with machine vowelling on, its
 //     vowelling of block 0 (a canned answer the letter check accepts) above
 //     the English;
+//   - reader-masala-new, reader-masala-line, reader-masala-card: then "Save
+//     masʾala" under block 0 (docs/plans/masala-cards.md, PR 2) — the sheet, the
+//     line once it is saved, and the card that line opens;
 //   - reader-card-vowels: a translation card with its vowelling stored
 //     (seedVowelCards, docs/plans/reading-vowels.md), Experimental features
 //     and Machine vowelling on: the Vowels button shown pressed (a card with
@@ -1623,6 +1626,14 @@ async function readerCaptures(fresh, profile, dir) {
     await page.locator('[data-machine-vowelling]').waitFor();
   }
   await capture(page, dir, 'reader-reading-mode-vowelled');
+  // "Save masʾala" under it: the sheet, then its line saved, then the card.
+  await page.locator('[data-masala]').getByRole('button').tap();
+  await capture(page, dir, 'reader-masala-new', dialog(page));
+  await dialog(page).getByRole('button', { name: 'Save', exact: true }).tap();
+  await page.locator('[data-masala]').getByText('Saved').waitFor();
+  await capture(page, dir, 'reader-masala-line', page.locator('[data-masala]'));
+  await page.locator('[data-masala]').getByRole('button').tap();
+  await capture(page, dir, 'reader-masala-card', dialog(page));
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)

@@ -2042,10 +2042,12 @@ async function readingInline(page) {
   await settle(page, 600);
   const after = await rowHeight();
   const inline = shown ? await under.evaluate((element) => element.getBoundingClientRect().height) : 0;
+  // "Save masʾala", the row's last line (docs/plans/masala-cards.md, PR 2): it is measured with the row too.
+  const line = await page.locator(`[data-masala="${blockId(QUICK_BLOCK)}"]`).evaluate((element) => element.getBoundingClientRect().height);
   check(
     'Reading mode: a tapped paragraph shows its quick translation under it, and its row is measured again',
-    shown && after - before > 100 && Math.abs(after - before - inline) < 40,
-    `row ${Math.round(before)} → ${Math.round(after)} px, the translation ${Math.round(inline)} px`,
+    shown && line >= 44 && after - before > 100 && Math.abs(after - before - inline - line) < 40,
+    `row ${Math.round(before)} → ${Math.round(after)} px, the translation ${Math.round(inline)} px, the masʾala line ${Math.round(line)} px`,
   );
   const joined = await contiguity(page);
   check('  the rows on screen still sit edge to edge', joined.worst <= 1.5, JSON.stringify(joined));
