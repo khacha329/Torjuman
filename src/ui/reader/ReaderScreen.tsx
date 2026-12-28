@@ -49,7 +49,7 @@ import { useQuickTranslations } from './useQuickTranslations';
 import { useMasala } from './useMasala';
 import { useMatnSharh } from './useMatnSharh';
 import { useTapShows, type TapShows } from './tapShows';
-import { useOpenedFromMatn, useReturnPlace } from './returnPlace';
+import { useOpenedFromMatn, useOpenedFromReview, useReturnPlace } from './returnPlace';
 import { useSingleTap } from './readingTap';
 import { useDebounced } from './useAnimatedList';
 import { useTranslator } from './useTranslator';
@@ -124,6 +124,7 @@ export function ReaderScreen({
   // Back from a note of the sharḥ: the paragraph it was opened from.
   const returned = useReturnPlace(startBlockId);
   const openedFromMatn = useOpenedFromMatn(bookId);
+  const openedFromReview = useOpenedFromReview(bookId);
 
   const [book, setBook] = useState<Book | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -798,6 +799,7 @@ export function ReaderScreen({
         pair={pair}
         switchBook={switchBook}
         openedFromMatn={openedFromMatn}
+        openedFromReview={openedFromReview}
         book={book}
         activeTocTitle={activeTocTitle}
         currentMeta={currentMeta}

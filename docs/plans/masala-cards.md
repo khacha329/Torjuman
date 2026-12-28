@@ -136,6 +136,14 @@ The heading is the nearest one printed above in the same section of the contents
 section's title. For PR 3: `placesOf` (`masala/draft.ts`) already says where a card's
 paragraphs stand in the book now, for "Open in the book".
 
+PR 3 as built: what is left to ask is read from the answers, so a card forgotten today is
+asked its second time even if the review was left and opened again, and counts in "Review · n".
+That second time its buttons show no date, since none can change. "Open in the book" goes to the first of
+the card's paragraphs the book still has. New buttons take no tap for 0.4 s, against a double
+tap. A wrong tap on a grade cannot be taken back. Left for PR 4, with the questions: editing
+one by hand. With nothing due there is no "Review" in the Library, so PR 5 must give All
+cards a way in of its own.
+
 After PR 4, use it for two weeks before deciding what comes next.
 
 ## Room for the later features

@@ -41,6 +41,7 @@ The owner is on a small plan.
 | `npm run verify:share` | shared chapters, the shared matn and sharḥ, Reading mode's translations, `quran/divisions.ts` |
 | `npm run verify:madhhab` | `madhhab/`: which words name a school, the switch |
 | `npm run verify:masala` | `masala/`: when a saved masʾala is asked again, what a card is made of |
+| `npm run verify:masala-review` | Review, its button in the Library, "Open in the book" and back (~1 min) |
 | `npm run verify:masala-reader` | "Save masʾala" in Reading mode: the line, the sheet, delete (~1 min) |
 | `npm run verify:madhhab-reader` | the schools' names in the reader, their switch in the Library menu (~1.5 min) |
 | `npm run verify:markup` | shared UI pieces (~13 min) |

@@ -72,6 +72,7 @@ src/
   madhhab/           which words name a school, and which books show it
   masala/            when a saved masʾala is asked again
   ui/                screens; reader/ and settings/ hold most of it
+    review/          the masāʾil due today, one at a time
     kit/             the shared pieces every screen uses
 proxy/               the Cloudflare Worker: CORS proxy + transfer relay
 scripts/             verify-*, check-layers, build tools
@@ -2176,8 +2177,7 @@ a name inside a verse is not marked. It takes no taps. Checked by
 
 ### Masāʾil saved to be asked again
 
-(`docs/plans/masala-cards.md`, PRs 1 and 2. Nothing asks the cards yet: the Review
-screen is PR 3.) In Reading mode the last line under an open paragraph is "Save
+(`docs/plans/masala-cards.md`, PRs 1 to 3.) In Reading mode the last line under an open paragraph is "Save
 masʾala" (`ui/reader/useMasala.ts`, `MasalaLine.tsx`, `MasalaSheet.tsx`). Its sheet
 holds that paragraph, takes the ones before and after it up to the next heading,
 and says of each whether it is the ruling or its evidence. Nothing is typed and
@@ -2189,6 +2189,18 @@ is asked, and opens it, to read or delete. The card is found again by its
 paragraph's id and words: a book imported again may number its paragraphs
 differently, so the same words elsewhere are followed, and changed or missing
 words are said on the card, which shows its own copy.
+
+**Review** (`ui/review/ReviewScreen.tsx`) is the Library's "Review · n", there only
+when a card is due. One card at a time: the question, then the ruling, then the
+evidence, each when tapped, then Forgot, Partly or Knew it with the next date on
+each. It asks no key and no network: a translation is offered only where one is
+stored. Every answer is stored as it is given, and what is left to ask is read
+from the answers (`reviewQueue`), so leaving half-way loses nothing; a card
+forgotten today comes once more at the end. New buttons take no tap for 0.4 s,
+because they stand where the last ones did: a double tap on "Show answer" would
+grade the card. "Open in the book" keeps the card, as far as it was open, in
+Review's own history entry, so Android's Back and the reader's "Back to review"
+return to it, and Review opened from the Library starts with a question.
 
 `masalaCards` (version 17) holds a question, the paragraphs
 copied from the book, and every answer given. Like a matn's link it is not per
@@ -2208,7 +2220,8 @@ tablet would undo a question changed on the other. For the same reason
 `addMasalaAnswer` adds to the row as stored, and `putMasalaCard` never drops an
 answer. A card deleted since a backup was made comes back with it, as
 translation cards do. Checked by `npm run verify:masala` (the dates, and what a card
-is made of), `npm run verify:masala-reader` (saving and deleting in the reader)
+is made of), `npm run verify:masala-reader` (saving and deleting in the reader),
+`npm run verify:masala-review` (Review)
 and `npm run verify:storage` (the store and the join).
 
 ## Dark mode

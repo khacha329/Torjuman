@@ -115,6 +115,10 @@
 //   - reader-masala-new, reader-masala-line, reader-masala-card: then "Save
 //     masʾala" under block 0 (docs/plans/masala-cards.md, PR 2) — the sheet, the
 //     line once it is saved, and the card that line opens;
+//   - library-review, review-question, review-answer, review-done: one saved
+//     masʾala due (docs/plans/masala-cards.md, PR 3) — "Review · 1" in the
+//     Library's bar, then Review: its question, its answer with the evidence
+//     open, and nothing left once it is answered;
 //   - reader-card-vowels: a translation card with its vowelling stored
 //     (seedVowelCards, docs/plans/reading-vowels.md), Experimental features
 //     and Machine vowelling on: the Vowels button shown pressed (a card with
@@ -1634,6 +1638,49 @@ async function readerCaptures(fresh, profile, dir) {
   await capture(page, dir, 'reader-masala-line', page.locator('[data-masala]'));
   await page.locator('[data-masala]').getByRole('button').tap();
   await capture(page, dir, 'reader-masala-card', dialog(page));
+  await page.context().close();
+
+  // Review, from the Library: one card, due since the day before.
+  page = await newPage(browser, base, profile);
+  await page.evaluate(async (row) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('shamela-reader');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('masalaCards', 'readwrite');
+      tx.objectStore('masalaCards').put(row);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, {
+    id: 'masala-u', question: { text: 'باب المثال: هذا نص تجريبي…', from: 'heading' }, shamelaId: 900001, bookTitle: 'كتاب المثال', chapter: 'باب المثال',
+    volume: 1, printPage: 1, answers: [], setAside: false, createdAt: FIXED_NOW - 2 * 86_400_000, updatedAt: FIXED_NOW - 2 * 86_400_000,
+    paragraphs: [
+      { blockId: `${BOOK}:p1:0`, text: READER_BLOCK0, role: 'ruling' },
+      { blockId: `${BOOK}:p99:0`, text: 'سطر تجريبي في موضع الدليل، وليس من كتاب حقيقي.', role: 'evidence' },
+    ],
+  });
+  await go(page, '#/');
+  await page.getByRole('link', { name: 'Review · 1' }).waitFor();
+  await capture(page, dir, 'library-review', page.locator('header').first());
+  await page.getByRole('link', { name: 'Review · 1' }).tap();
+  await page.getByRole('button', { name: 'Show answer' }).waitFor();
+  await capture(page, dir, 'review-question');
+  // The new buttons take no tap at first (SETTLE_MS, ReviewScreen.tsx).
+  const tapSettled = async (name) => {
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name }).tap();
+  };
+  await tapSettled('Show answer');
+  await tapSettled('Show evidence');
+  await page.getByText('No longer found in the book').waitFor();
+  await capture(page, dir, 'review-answer');
+  await tapSettled('Knew it');
+  await page.getByText('Nothing left to ask today').waitFor();
+  await capture(page, dir, 'review-done');
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)

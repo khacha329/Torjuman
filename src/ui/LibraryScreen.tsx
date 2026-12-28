@@ -13,6 +13,7 @@ import {
   type SectionKey,
 } from '../library/arrangement';
 import { newId } from '../lib/id';
+import { reviewQueue } from '../masala/review';
 import { ownSource } from '../ingest/rereadContents';
 import { Button, LinkButton, TopBar } from './kit';
 import { useCrawlProgress } from './useCrawlProgress';
@@ -53,6 +54,7 @@ export function LibraryScreen() {
   const [error, setError] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
+  const [due, setDue] = useState(0);
   const progress = useCrawlProgress();
   // A catalog import runs at app level now, so it keeps going while you read.
   // This is where it stays visible once you have left the catalog screen —
@@ -88,6 +90,26 @@ export function LibraryScreen() {
   useEffect(() => {
     void refreshArrangement();
   }, [refreshArrangement]);
+
+  // The masāʾil to ask today. Counted again when the app comes back to the
+  // front: a tablet left on the Library overnight has a new day's cards.
+  useEffect(() => {
+    if (!arranging) return;
+    let live = true;
+    const count = () => {
+      if (document.visibilityState !== 'visible') return;
+      storage.listMasalaCards().then(
+        (cards) => live && setDue(reviewQueue(cards, Date.now()).ask.length),
+        (cause: unknown) => console.warn('The saved masāʾil could not be read', cause),
+      );
+    };
+    count();
+    document.addEventListener('visibilitychange', count);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', count);
+    };
+  }, [storage, arranging]);
 
   // Stable, because the menu's Escape listener is keyed on it.
   // Re-read contents from the book menu (reference-works plan, step 3; the
@@ -286,6 +308,7 @@ export function LibraryScreen() {
   return (
     <div dir="ltr" className="ltr-isolate flex h-full flex-col">
       <TopBar title="Library" subtitle="Shamela reader & translation study tool">
+        {due > 0 && <LinkButton to={{ name: 'review' }}>Review · {due}</LinkButton>}
         <LinkButton to={{ name: 'settings' }} variant="ghost">
           Settings
         </LinkButton>
