@@ -205,6 +205,11 @@ export async function regenerateEntities(
   }
   const entities = withInlineHadith(detected, inline);
 
+  // The stamps go before the marks do and come back after them, each write being
+  // its own: a book whose stamps are current has all its marks, whoever reads
+  // it meanwhile (`entitiesIfCurrent`) and if the app is closed half-way.
+  const { hadithIndexStamp: _previous, nameIndexSize: _size, ...rest } = book;
+  await storage.putBook(rest);
   await storage.clearEntities(book.id);
   await storage.putEntities(entities);
 
@@ -213,7 +218,6 @@ export async function regenerateEntities(
   // The ḥadīth stamp only when a collection is imported: with none the
   // row is written exactly as before step 3c (check D's book rows), and a
   // stamp left from collections since removed goes.
-  const { hadithIndexStamp: _previous, ...rest } = book;
   await storage.putBook({
     ...rest,
     nameIndexSize: people.length,
@@ -227,18 +231,11 @@ export async function regenerateEntities(
 }
 
 /**
- * Entities for a book, detecting them once if they are not there yet.
- *
- * Books imported before entities existed, and books restored from an older
- * backup, land here with nothing stored and get built on first open.
+ * A book's entities, or null when `ensureEntities` would build them again: none
+ * are there, or what they were built with has changed since. For a caller that
+ * must know where the scripture is and is not the one to look for it.
  */
-export async function ensureEntities(
-  storage: StorageAdapter,
-  book: Book,
-): Promise<Entity[]> {
-  const blocks = await storage.countBlocks(book.id);
-  if (blocks === 0) return [];
-
+export async function entitiesIfCurrent(storage: StorageAdapter, book: Book): Promise<Entity[] | null> {
   const existing = await storage.listEntities(book.id);
 
   // "Present" is not "current".
@@ -255,7 +252,24 @@ export async function ensureEntities(
   // current while there are none, and is not re-detected on every open.
   const stamp = book.role === 'dictionary' ? '' : hadithIndexStamp(await storage.listQulResources());
   const current = existing.length > 0 && book.nameIndexSize === indexSize && (book.hadithIndexStamp ?? '') === stamp;
-  if (current) return existing;
+  return current ? existing : null;
+}
+
+/**
+ * Entities for a book, detecting them once if they are not there yet.
+ *
+ * Books imported before entities existed, and books restored from an older
+ * backup, land here with nothing stored and get built on first open.
+ */
+export async function ensureEntities(
+  storage: StorageAdapter,
+  book: Book,
+): Promise<Entity[]> {
+  const blocks = await storage.countBlocks(book.id);
+  if (blocks === 0) return [];
+
+  const existing = await entitiesIfCurrent(storage, book);
+  if (existing) return existing;
 
   await regenerateEntities(storage, book);
   return storage.listEntities(book.id);

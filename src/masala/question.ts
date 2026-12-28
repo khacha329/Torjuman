@@ -22,18 +22,51 @@ const COPIED_WORDS = 4;
 /** Far more than the twenty words asked for: past it, it is not a question to answer at a glance. */
 const LONGEST = 240;
 
+/** Every pair a verse, a ḥadīth or another quotation is printed in; parentheses only with a verse's sūra after them. */
+const QUOTED =
+  /﴿[^﴿﴾]*﴾|﴾[^﴿﴾]*﴿|\(\([^()]*\)\)|\{[^{}]*\}|«[^«»]*»|“[^“”]*”|"[^"]*"|\([^()]*\)(?=\s*[[(][^\])]*[\d٠-٩]\s*[\])])/gu;
+/** One of those marks left without its pair. */
+const UNPAIRED = /[﴿﴾{}«»“”"]|\(\(|\)\)/u;
+
+const quotations = (text: string) =>
+  [...text.matchAll(QUOTED)].map((match) => ({ start: match.index, end: match.index + match[0].length }));
+
+const unpaired = (text: string) => UNPAIRED.test(text.replace(QUOTED, ''));
+
 /**
- * What stands in quotation marks. Many books print a ḥadīth so and with no other
- * mark, and one the reader has not marked would otherwise be sent; a question
- * needs no quotation. A mark without its pair, for a quotation can run over a
- * page, does not say which side of it is quoted: then it is the whole paragraph.
+ * What to cut out of a paragraph beside the scripture that is marked: whatever
+ * is in quotation marks. Many books print a ḥadīth so and with no other mark,
+ * and one the reader has not marked would otherwise be sent; a question needs no
+ * quotation. A mark without its pair, for a quotation can run on into the next
+ * paragraph, does not say which side of it is quoted: then it is all of it.
  */
-function quotations(text: string): { start: number; end: number }[] {
-  const whole = [{ start: 0, end: text.length }];
-  if ((text.match(/"/g)?.length ?? 0) % 2 === 1) return whole;
-  const found = [...text.matchAll(/"[^"]*"|“[^”]*”|«[^»]*»/gu)].map((match) => ({ start: match.index, end: match.index + match[0].length }));
-  const rest = found.reduceRight((left, { start, end }) => left.slice(0, start) + left.slice(end), text);
-  return /[“”«»]/u.test(rest) ? whole : found;
+function quoted(blocks: readonly Block[], at: number): { start: number; end: number }[] {
+  const { text } = blocks[at];
+  return unpaired(text) || insideQuotation(blocks, at) ? [{ start: 0, end: text.length }] : quotations(text);
+}
+
+/** How many paragraphs a quotation is followed over. A stray mark must not silence the rest of a chapter. */
+const RUNS_OVER = 6;
+
+/** Whether a quotation opened in a paragraph above, under the same heading, is still open where this one begins. */
+function insideQuotation(blocks: readonly Block[], at: number): boolean {
+  const above: string[] = [];
+  for (let before = at - 1; before >= 0 && above.length < RUNS_OVER && blocks[before].type !== 'chapter_title'; before--) {
+    if (blocks[before].type !== 'footnote') above.unshift(blocks[before].text);
+  }
+  return unpaired(above.join('\n'));
+}
+
+/**
+ * The heading as it is sent, or null. It is a copy too, with no marks of its
+ * own, so everything in parentheses goes as well; and one that brings in a verse
+ * or a ḥadīth in plain words («باب قول الله تعالى …») is left out.
+ */
+export function headingToSend(chapter: string | null): string | null {
+  if (chapter === null || unpaired(chapter)) return null;
+  if (/(^| )[وفبل]?قول(ه|ه تعالي)?( |$)|(^| )(قال|يقول)( |$)|(^| )حديث( |$)/u.test(normalize(searchLetters(chapter)))) return null;
+  const heading = chapter.replace(QUOTED, CUT).replace(/\([^()]*\)/gu, CUT).replace(/\s+/g, ' ').trim();
+  return /\p{L}/u.test(heading) ? heading : null;
 }
 
 export type Prose = { text: string } | { missing: string };
@@ -46,20 +79,21 @@ export type Prose = { text: string } | { missing: string };
  */
 export function proseOf(card: MasalaCard, blocks: readonly Block[], entities: readonly Entity[]): Prose {
   const places = placesOf([card], blocks);
-  const byId = new Map(blocks.map((block) => [block.id, block]));
+  const indexOf = new Map(blocks.map((block, index) => [block.id, index]));
   const orderOf = new Map(blocks.map((block) => [block.id, block.order]));
   const parts: string[] = [];
   for (const paragraph of card.paragraphs) {
     const place = places.get(paragraph);
-    const block = place && !place.changed ? byId.get(place.blockId) : undefined;
-    if (!block) return { missing: 'the book’s words have changed since the card was saved' };
+    const at = place && !place.changed ? indexOf.get(place.blockId) : undefined;
+    if (at === undefined) return { missing: 'the book’s words have changed since the card was saved' };
+    const block = blocks[at];
     if (!tashkilEligible(block.type)) continue;
-    const pieces = tashkilPieces(block.text, [...blockScriptureRanges(block, orderOf, entities), ...quotations(block.text)]);
+    const pieces = tashkilPieces(block.text, [...blockScriptureRanges(block, orderOf, entities), ...quoted(blocks, at)]);
     if (tashkilRequestTexts(pieces).every((text) => !/\p{L}/u.test(text))) continue;
     const prose = pieces.map((piece) => (piece.scripture ? ` ${CUT} ` : piece.text)).join('').replace(/\s+/g, ' ').trim();
     parts.push(`${paragraph.role === 'ruling' ? 'Ruling' : 'Evidence'}: ${prose}`);
   }
-  return parts.length > 0 ? { text: parts.join('\n\n') } : { missing: 'its paragraphs are all verse or ḥadīth, which are not sent' };
+  return parts.length > 0 ? { text: parts.join('\n\n') } : { missing: 'its paragraphs are all verse, ḥadīth or quotation, which are not sent' };
 }
 
 /** The Arabic words of a text, folded, in the runs that other words or a cut leave whole. */
@@ -128,8 +162,7 @@ export async function askQuestion({
   prose: string;
   before?: string;
 }): Promise<AskedQuestion> {
-  // A verse printed in a heading is cut too.
-  const heading = card.chapter?.replace(/﴿[^﴾]*﴾?/gu, CUT);
+  const heading = headingToSend(card.chapter);
   const user = [
     heading && `Heading: ${heading}`,
     prose,

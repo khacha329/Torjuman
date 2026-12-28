@@ -15,7 +15,7 @@ import type { Block, Entity, MasalaAnswer, MasalaCard, MasalaGrade, TocNode } fr
 process.env.TZ = 'Europe/Helsinki';
 const { cardsToReview, DAILY_LIMIT, daysAfter, dueDay, reviewQueue, studyDay } = await import('../src/masala/review');
 const { canSave, chapterOf, headingQuestion, neighbour, placesOf, startingRole } = await import('../src/masala/draft');
-const { proseOf, questionProblem } = await import('../src/masala/question');
+const { headingToSend, proseOf, questionProblem } = await import('../src/masala/question');
 
 let failed = 0;
 let passed = 0;
@@ -179,6 +179,25 @@ const speaks = (text: string) => {
 };
 check('  what is in quotation marks, whichever they are', ['قال: "كلام منقول" رواه فلان', 'قال: «كلام منقول» رواه فلان', 'قال: “كلام منقول” رواه فلان'].map(speaks), Array(3).fill('Ruling: قال: […] رواه فلان'));
 check('  one left open, or closed only: nothing of that paragraph', ['قال: "كلام يتم', 'تمام الكلام" رواه فلان', 'قال: «كلام يتم', 'تمام الكلام» رواه فلان'].map(speaks), [null, null, null, null]);
+check('  a verse or a ḥadīth in any other brackets, though nothing marks it', [
+  'قال: ﴿كلام منقول﴾ فدل', 'قال: ((كلام منقول)) فدل', 'قال: {كلام منقول} فدل', 'قال: (كلام منقول) [سورة: ٣] فدل',
+].map(speaks), ['Ruling: قال: […] فدل', 'Ruling: قال: […] فدل', 'Ruling: قال: […] فدل', 'Ruling: قال: […] [سورة: ٣] فدل']);
+check('  common brackets stay', speaks('يسقى (وقيل يترك) النخل'), 'Ruling: يسقى (وقيل يترك) النخل');
+const over = (...texts: string[]) => {
+  const pages = book([['chapter_title', 'باب', 's1'], ...texts.map((text): [Block['type'], string, string] => [text.startsWith('(١)') ? 'footnote' : 'body', text, 's1'])]);
+  return pages.slice(1).map((_, n) => {
+    const found = proseOf(cardOf(pages, n + 1), pages, []);
+    return 'text' in found;
+  });
+};
+check('  a quotation over three paragraphs and a note: none of them', over('يسقى النخل', 'قال: "كلام', '(١) حاشية', 'وسطه', 'وآخره" رواه فلان', 'ثم يقطع'), [true, false, false, false, false, true]);
+check('  one closed and another opened in one paragraph', over('قال: "كلام', 'آخره" رواه فلان، وقال: "كلام'), [false, false]);
+check('  the heading: brackets and quotations cut out of it', ['باب السقي:', 'باب السقي ﴿آية﴾', 'فصل [في السقي]', 'باب في معنى «كلام»', 'باب السقي (كلام) [سورة: ٥]'].map(headingToSend), [
+  'باب السقي:', 'باب السقي […]', 'فصل [في السقي]', 'باب في معنى […]', 'باب السقي […] [سورة: ٥]',
+]);
+check('  not sent when it brings in a verse or a ḥadīth in plain words, or is cut off', [
+  'بَابُ قَوْلِ اللهِ تعالى كلام', 'باب قوله تعالى كلام', 'باب قول النبي ﷺ كلام', 'باب «كلام', '﴿كلام﴾', null,
+].map(headingToSend), [null, null, null, null, null, null]);
 check('  nothing but scripture: nothing is sent', Object.keys(proseOf(cardOf(printed, 3), printed, [])), ['missing']);
 check('  the words changed, or the book gone: nothing, for nothing says where the scripture is', [
   proseOf(cardOf(printed, 1), printed.map((block) => ({ ...block, text: `${block.text} زيادة` })), []), proseOf(cardOf(printed, 1), [], []),

@@ -126,9 +126,11 @@ export function ReviewScreen() {
     const given = { at: Date.now(), grade, ...(shown.again && { again: true as const }) };
     try {
       await storage.addMasalaAnswer(shown.card.id, given);
-      const next = cards.map((card) => (card.id === shown.card.id ? { ...card, answers: [...card.answers, given] } : card));
-      const [first] = reviewQueue(next, given.at).ask;
-      setCards(next);
+      const answered = (list: readonly MasalaCard[]) =>
+        list.map((card) => (card.id === shown.card.id ? { ...card, answers: [...card.answers, given] } : card));
+      const [first] = reviewQueue(answered(cards), given.at).ask;
+      // Not over a question that came while the answer was being stored.
+      setCards((was) => was && answered(was));
       show(first ? { ...first, step: 'question' } : null);
       box.current?.scrollTo(0, 0);
     } catch (cause) {

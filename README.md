@@ -2219,12 +2219,16 @@ Library, or on a later day, Review starts with a question.
 is open and online with a Gemini key, on any screen but a shared one, the cards that
 still ask with the heading are sent one at a time to the quick model: the heading and
 the paragraphs' prose. Verses, ḥadīth and whatever stands in quotation marks are cut out
-first, for many books print a ḥadīth with no other mark. Where they are is read from the
-book as it stands, so of a card whose book is gone, or whose words have changed, nothing
-is sent. What comes back must be one question in English that repeats no four words of the
+first, for many books print a ḥadīth with no other mark; of a paragraph that a quotation
+runs into or out of, nothing is sent, and a heading that brings in a verse or a ḥadīth is
+left out. Where the marks are is read from the book as it stands, so nothing is sent of a
+card whose book is gone, has changed there, or has still to be looked through for them
+(`entitiesIfCurrent`, `quran/entityService.ts`). The limit: a ḥadīth the book quotes in
+plain words, and nobody has marked, is prose to the app. And a book in which no verse, ḥadīth or
+name at all was found counts as not looked through: its cards keep the heading. What comes back must be one question in English that repeats no four words of the
 passage in a row. Otherwise the heading stays, marked `refused`, so that the card is not
 asked for again at every opening. A lost network, a rejected key or a busy model marks
-nothing and is tried again at the next opening or save. Nobody has read the question
+nothing and is tried again at the next opening, return to the app or save. Nobody has read the question
 before it is asked, so it says "Question by Gemini". "Another question", under a shown
 answer in Review, asks for a different one; "Edit question", there and on the card in the
 reader, is the owner's own wording, and never needed.

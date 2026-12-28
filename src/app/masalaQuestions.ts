@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import { askQuestion, proseOf, type Prose } from '../masala/question';
+import { entitiesIfCurrent } from '../quran/entityService';
 import { secrets } from '../services/secrets';
 import { QUICK_TRANSLATION_PROVIDER } from '../translation/models';
 import { TranslationError } from '../translation/TranslationProvider';
@@ -53,9 +54,11 @@ function reader(storage: StorageAdapter): (card: MasalaCard) => Promise<Prose> {
     if (last?.shamelaId !== card.shamelaId) {
       const book = (await storage.listBooks()).find(({ shamelaId }) => shamelaId === card.shamelaId);
       if (!book) return { missing: 'the book is not in the library' };
-      // Never looked through for its verses and ḥadīth: opening it does that.
-      if (book.nameIndexSize === undefined) return { missing: 'its verses and ḥadīth have not been found yet, which opening the book does' };
-      const [blocks, entities] = await Promise.all([storage.listBlocks(book.id), storage.listEntities(book.id)]);
+      const entities = await entitiesIfCurrent(storage, book);
+      if (!entities) return { missing: 'its verses and ḥadīth have still to be found, which opening the book does' };
+      const blocks = await storage.listBlocks(book.id);
+      // Looked through again since the row was read, the marks may have been half written: the stamp goes first.
+      if ((await storage.getBook(book.id))?.nameIndexSize === undefined) return { missing: 'its verses and ḥadīth are being looked for' };
       last = { shamelaId: card.shamelaId, blocks, entities };
     }
     return proseOf(card, last.blocks, last.entities);
@@ -106,17 +109,16 @@ export function MasalaQuestions() {
         return;
       }
       run.current = { again: false };
-      let failed = false;
       try {
         await askForAll(storage, () => !live);
       } catch (cause) {
-        // The key, the network or Gemini itself. The next opening tries again.
-        failed = true;
+        // The key, the network or Gemini itself. Tried again when next woken.
         console.warn('No question from Gemini', cause);
       }
       const { again } = run.current;
       run.current = null;
-      if (again && !failed) wake?.();
+      // Woken from outside meanwhile, by a new key it may be: once more, never by itself.
+      if (again) wake?.();
     };
     const go = () => void start();
     wake = go;

@@ -63,7 +63,12 @@ const ROWS = {
   books: [{
     id: BOOK, shamelaId: NUMBER, title: TITLE, author: 'مؤلف تجريبي', publisher: '', edition: '', volumeCount: 1, category: '',
     structureProfile: 'generic', importedAt: T0, importStatus: 'complete', totalPages: 3, fetchedPages: 3, volumeStarts: [1],
-    hadithCollection: null, role: 'reading',
+    hadithCollection: null, role: 'reading', nameIndexSize: 0,
+  }],
+  // One found and not placed, so that the book counts as looked through: of one with none, nothing is sent.
+  entities: [{
+    id: `${BOOK}:e1`, bookId: BOOK, type: 'quran', startBlockId: idOf(VERSE), startOffset: verse.indexOf('('), endBlockId: idOf(VERSE), endOffset: verse.length,
+    text: verse.slice(verse.indexOf('(')), matchQuality: 'unresolved', reference: null,
   }],
   pages: [1, 2, 3].map((n) => ({ id: `${BOOK}:p${n}`, bookId: BOOK, pageIndex: n, volume: 1, printPage: 40 + n, rawHtml: '', fetchedAt: T0 })),
   blocks: PARAGRAPHS.map(([type, text, page], n) => ({

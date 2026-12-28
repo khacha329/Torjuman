@@ -341,6 +341,10 @@ async function run(browser, base, name, viewport, colorScheme) {
   await idb(page, 'put', 'masalaCards', [CARDS[0]]);
   // Looked through for its verses, as a book opened with the network on is. Until then nothing of it is sent.
   await idb(page, 'put', 'books', [{ ...bookRow, nameIndexSize: 0 }]);
+  await idb(page, 'put', 'entities', [{
+    id: `${BOOK}:e1`, bookId: BOOK, type: 'quran', startBlockId: idOf(VERSE), startOffset: 9, endBlockId: idOf(VERSE), endOffset: TEXTS[VERSE].length,
+    text: TEXTS[VERSE].slice(9), matchQuality: 'unresolved', reference: null,
+  }]);
   wording = 'What if يسقى النخل مرة كل يوم?';
   asked.length = 0;
   await context.setOffline(false);
