@@ -134,5 +134,13 @@ export function approvalOf({ result, approval, matchedFrom }: Pick<MatnSharhLink
 /** The matches as the owner's word leaves them: called wrong, none of them is certain. */
 export function asJudged(link: MatnSharhLink): MatnSharhLink {
   if (link.result.kind !== 'matched' || approvalOf(link) !== 'wrong') return link;
-  return { ...link, result: { ...link.result, notes: link.result.notes.map((note) => ({ ...note, certainty: 'unsure' as const })) } };
+  const { notes, paragraphs } = link.result;
+  return {
+    ...link,
+    result: {
+      ...link.result,
+      notes: notes.map((note) => ({ ...note, certainty: 'unsure' as const })),
+      paragraphs: paragraphs.map((paragraph) => (paragraph.status === 'noted' ? { ...paragraph, status: 'unsure' as const } : paragraph)),
+    },
+  };
 }

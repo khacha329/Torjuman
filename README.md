@@ -1495,7 +1495,9 @@ every note is "Not sure". A paragraph with no passage says "No note found".
 
 Which reader a sharḥ gets is decided by `matchBooks` (PR 4,
 `retrieval/matnMatches.ts`): the numbered one first, and the quoting one when
-that places under half its notes with certainty. The owner approves such a sharḥ
+that places under half its notes with certainty. When neither works, numbered
+notes are kept with the page's warning only at one or more for every ten pages;
+fewer are stray numbers, and the layout is "not supported yet". The owner approves such a sharḥ
 once, on its Sharh page (`ui/SharhSamples.tsx`): ten certain passages, one from
 each tenth of the book, drawn by a hash of the two texts (`samplesOf`). Ten
 called right approve it, one called wrong makes every note "Not sure", and either

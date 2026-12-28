@@ -74,8 +74,19 @@ const MARKS: readonly [open: RegExp, close: string][] = [
   [/\((?!\s*[٠-٩\d]+\s*\))/, ')'],
   [/\[(?![^\]]*[٠-٩\d]\s*\])/, ']'],
 ];
-/** Between round brackets, a prayer for the one who is named, and no quotation. */
-const PRAYS = new RegExp(`\\(\\s*(?:${anyOf('رحمه', 'رحمهم', 'رضي', 'حفظه', 'صلى', 'عليه', 'عز', 'جل', 'سبحانه', 'تعالى')}[^()]{0,40}|ﷺ|ﷻ|﷿|﵀|﵁)\\)`, 'gu');
+/**
+ * Between round brackets, a prayer for the one who is named, and no quotation.
+ * By its first two words: a verse may begin with «عزيز» or «عليه» alone.
+ */
+const PRAYER = [
+  `${anyOf('رحمه', 'رحمهم', 'رضي', 'حفظه', 'صلى')}\\s+${anyOf('الله')}[^()]{0,40}`,
+  `${anyOf('عليه')}\\s+${anyOf('السلام', 'الصلاة')}[^()]{0,40}`,
+  `${anyOf('عز')}\\s+${anyOf('وجل')}`,
+  `${anyOf('سبحانه')}\\s+${anyOf('وتعالى')}`,
+  `${anyOf('تعالى')}`,
+  '[ﷺﷻ﷿﵀﵁]',
+].join('|');
+const PRAYS = new RegExp(`\\(\\s*(?:${PRAYER})\\s*\\)`, 'gu');
 /** How many letters may stand before the quotation, and how many paragraphs it may run over. */
 const LONGEST_LEAD = 90;
 const LONGEST_RUN = 4;

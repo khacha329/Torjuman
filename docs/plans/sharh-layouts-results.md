@@ -63,7 +63,7 @@ identical, byte for byte. These are no longer figures of an unseen book.
 | --- | --- |
 | Any word after "the ḥadīth" that starts with «ال» counted as a number | the numbers are named |
 | «(رحمه الله)» before a quotation hid it | a prayer in brackets is passed over |
-| A bracket closed at a footnote number or verse reference inside it | the same mark inside is counted |
+| A bracket closed at a footnote number or verse reference inside it | the same mark inside is counted, where the quotation closes in its own paragraph; one that runs on still closes at the inner mark |
 | The comment said three agreeing words, the code wants four | the comment is right |
 | No size limit | "too long" at ten times the work of the plan's books |
 | A short quotation in an introduction was certain | the first passage needs three agreeing words |

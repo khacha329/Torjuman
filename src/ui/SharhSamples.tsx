@@ -80,7 +80,7 @@ export function SharhSamples({
         <>
           <p className="font-medium">{said === 'right' ? 'You checked these matches: right' : 'You marked a match wrong'}</p>
           <p className="mt-1 text-muted">
-            {said === 'right' ? 'Its notes are shown without a warning.' : 'Every note of this sharh now says “Not sure”.'}
+            {said === 'right' ? 'Its notes are shown without a warning.' : 'Every note you have not placed yourself now says “Not sure”.'}
           </p>
           <div className="mt-3">
             <Button onClick={() => void judge('open')} disabled={busy}>
@@ -92,8 +92,8 @@ export function SharhSamples({
         <>
           <p className="font-medium">Not checked yet</p>
           <p className="mt-1 text-muted">
-            This sharh has no numbered notes, so its matches need your word once. Look at {samples.length} of them, from the
-            whole book. If one is wrong, every note will say “Not sure”.
+            This sharh is matched by the words it quotes, so its matches need your word once. Look at {samples.length} of
+            them, from the whole book. If one is wrong, every note will say “Not sure”.
           </p>
           <div className="mt-3">
             <Button variant="primary" onClick={() => setAt(0)} disabled={samples.length === 0}>
@@ -103,11 +103,18 @@ export function SharhSamples({
         </>
       ) : (
         <div data-sample={sample.blockId}>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between [&>button]:min-h-11">
             <p className="font-medium">
               Match {at + 1} of {samples.length}
             </p>
-            <Button variant="ghost" onClick={() => setAt(null)} disabled={busy}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setAt(null);
+                setFailed(null);
+              }}
+              disabled={busy}
+            >
               Close
             </Button>
           </div>
@@ -121,10 +128,11 @@ export function SharhSamples({
               {preview(sample.blockId)?.text}
             </p>
           ) : (
-            <Spinner label="Reading the sharh…" />
+            !failed && <Spinner label="Reading the sharh…" />
           )}
           <p className="mt-3">Does the sharh explain these words here?</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          {/* Apart, and as large as a finger: Wrong is stored at once. */}
+          <div className="mt-2 flex flex-wrap gap-4 [&>button]:min-h-11 [&>button]:min-w-24">
             <Button
               variant="primary"
               onClick={() => (at + 1 < samples.length ? setAt(at + 1) : void judge('right'))}

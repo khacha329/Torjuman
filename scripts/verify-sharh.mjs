@@ -416,6 +416,8 @@ async function runQuoting(browser, base, name, viewport, colorScheme) {
   };
   await button('Check 10 matches').tap();
   await asked.getByText('Match 1 of 10').waitFor();
+  // The sharḥ is read when the first match is asked for.
+  await asked.locator('[lang=ar]').nth(1).waitFor();
   const [matnWords, sharhWords] = await asked.locator('[lang=ar]').allTextContents();
   is('a match: the matn’s words, and the sharḥ quoting them', sharhWords.replace(/[^ء-ي ]/g, '').includes(matnWords.replace(/[^ء-ي ]/g, '')), true);
   await button('Right').tap();

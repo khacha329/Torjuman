@@ -11533,6 +11533,9 @@ console.log('\n=== What the reader shows of a sharḥ that quotes its matn (docs
   ].map(approvalOf), ['unchecked', 'right', 'wrong', 'unchecked', 'unchecked']);
   const numbered = { ...link, result: { ...result, notes: result.notes.map(({ from: _from, within: _within, ...note }) => note) } } as Link;
   check('  a sharḥ with numbered notes is not asked about', approvalOf(numbered), null);
+  const { summarise: summed } = await import('../src/retrieval/matnMatches');
+  const wrongly = summed(asJudged(approve('wrong')), matn.blocks as never)!;
+  check('called wrong: no note is matched, and no paragraph said to have one', [wrongly.matched, wrongly.unsureParagraphs + wrongly.notFound.length], [0, matn.blocks.length - 1]);
   check('called wrong: every note is not sure', list(CROWDED, asJudged(approve('wrong'))).map((note) => note.unsure), [true, true, true, true]);
   check('  called right, or not yet: as matched', [approve('right'), link].map((of) => list(CROWDED, asJudged(of)).some((note) => note.unsure)), [false, false]);
 
@@ -11595,6 +11598,9 @@ console.log('\n=== What the reader shows of a sharḥ that quotes its matn (docs
   const both = [['s0.0', 'confident', 0, lastOf(whole)], ['s0.2', 'confident', 0, lastOf(next)]];
   check('a footnote’s number inside round brackets does not close them', opened(`قوله: (${whole})`, 'بيان ذلك.', `قوله: (${next})`, 'بيانه.').slice(0, 1), both.slice(0, 1));
   check('a prayer in brackets before the quotation is passed over', opened(`قال المؤلف (رحمه الله): «${whole}»`, 'بيان ذلك.', `قال المؤلف (حفظه الله): «${next}»`, 'بيانه.'), both);
+  const strong = 'عزيز القوم من زرع أرضه بيده ثم أطعم جاره';
+  const verse2 = matchQuotedMatn(bookOf('m', [[strong]]), bookOf('s', [[`قوله: (${strong})`, 'بيانه.']]));
+  check('  but not a quotation that only begins like one', verse2.kind === 'matched' && verse2.notes.map((note) => note.certainty), ['confident']);
   check('a short quotation before any passage is not certain', opened('قوله: «اغسل السلال»', 'بيان ذلك.', `قوله: «${next}»`, 'بيانه.')[0]?.[1] ?? null, 'unsure');
 
   const own = { ...link, matchedFrom: rebuildMatches(matn, sharh, null)!.matchedFrom } as Link;
