@@ -24,9 +24,9 @@ const LONGEST = 240;
 
 /** Every pair a verse, a ḥadīth or another quotation is printed in; parentheses only with a verse's sūra after them. */
 const QUOTED =
-  /﴿[^﴿﴾]*﴾|﴾[^﴿﴾]*﴿|\(\([^()]*\)\)|\{[^{}]*\}|«[^«»]*»|“[^“”]*”|"[^"]*"|\([^()]*\)(?=\s*[[(][^\])]*[\d٠-٩]\s*[\])])/gu;
+  /﴿[^﴿﴾]*﴾|﴾[^﴿﴾]*﴿|\(\([^()]*\)\)|\{[^{}]*\}|«[^«»]*»|“[^“”]*”|⟨[^⟨⟩]*⟩|《[^《》]*》|「[^「」]*」|"[^"]*"|\([^()]*\)(?=\s*[[(][^\])]*[\d٠-٩]\s*[\])])/gu;
 /** One of those marks left without its pair. */
-const UNPAIRED = /[﴿﴾{}«»“”"]|\(\(|\)\)/u;
+const UNPAIRED = /[﴿﴾{}«»“”⟨⟩《》「」"]|\(\(|\)\)/u;
 
 const quotations = (text: string) =>
   [...text.matchAll(QUOTED)].map((match) => ({ start: match.index, end: match.index + match[0].length }));
@@ -57,6 +57,9 @@ function insideQuotation(blocks: readonly Block[], at: number): boolean {
   return unpaired(above.join('\n'));
 }
 
+/** Saying, a ḥadīth or the Prophet named, in a heading, with whatever is joined on in front: «وقال», «كقوله», «للحديث». */
+const BRINGS_IN = /(^| )[وفبكل]{0,2}(قول|قوله|قولها|قولهم|قال|قالت|قالوا|يقول|تقول|(ال|ل)?حديث|(ال|ل)?احاديث|(ال|ل)?نبي|(ال|ل)?رسول)( |$)/u;
+
 /**
  * The heading as it is sent, or null. It is a copy too, with no marks of its
  * own, so everything in parentheses goes as well; and one that brings in a verse
@@ -64,7 +67,7 @@ function insideQuotation(blocks: readonly Block[], at: number): boolean {
  */
 export function headingToSend(chapter: string | null): string | null {
   if (chapter === null || unpaired(chapter)) return null;
-  if (/(^| )[وفبل]?قول(ه|ه تعالي)?( |$)|(^| )(قال|يقول)( |$)|(^| )حديث( |$)/u.test(normalize(searchLetters(chapter)))) return null;
+  if (BRINGS_IN.test(normalize(searchLetters(chapter)))) return null;
   const heading = chapter.replace(QUOTED, CUT).replace(/\([^()]*\)/gu, CUT).replace(/\s+/g, ' ').trim();
   return /\p{L}/u.test(heading) ? heading : null;
 }

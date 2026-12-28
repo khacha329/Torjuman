@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import { askQuestion, proseOf, type Prose } from '../masala/question';
-import { entitiesIfCurrent } from '../quran/entityService';
+import { entitiesAreCurrent } from '../quran/entityService';
 import { secrets } from '../services/secrets';
 import { QUICK_TRANSLATION_PROVIDER } from '../translation/models';
 import { TranslationError } from '../translation/TranslationProvider';
@@ -54,11 +54,13 @@ function reader(storage: StorageAdapter): (card: MasalaCard) => Promise<Prose> {
     if (last?.shamelaId !== card.shamelaId) {
       const book = (await storage.listBooks()).find(({ shamelaId }) => shamelaId === card.shamelaId);
       if (!book) return { missing: 'the book is not in the library' };
-      const entities = await entitiesIfCurrent(storage, book);
-      if (!entities) return { missing: 'its verses and ḥadīth have still to be found, which opening the book does' };
       const blocks = await storage.listBlocks(book.id);
-      // Looked through again since the row was read, the marks may have been half written: the stamp goes first.
-      if ((await storage.getBook(book.id))?.nameIndexSize === undefined) return { missing: 'its verses and ḥadīth are being looked for' };
+      const entities = await storage.listEntities(book.id);
+      // The row right after the marks and before anything slow, so that marks half written are not taken for all of them.
+      const row = await storage.getBook(book.id);
+      // Opened half-way through its import, a book has marks for the pages it had then, and none on those that came later.
+      if (row?.importStatus !== 'complete') return { missing: 'its import has not finished' };
+      if (!(await entitiesAreCurrent(storage, row, entities))) return { missing: 'its verses and ḥadīth have still to be found, which opening the book does' };
       last = { shamelaId: card.shamelaId, blocks, entities };
     }
     return proseOf(card, last.blocks, last.entities);

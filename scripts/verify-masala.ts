@@ -196,8 +196,9 @@ check('  the heading: brackets and quotations cut out of it', ['باب السق�
   'باب السقي:', 'باب السقي […]', 'فصل [في السقي]', 'باب في معنى […]', 'باب السقي […] [سورة: ٥]',
 ]);
 check('  not sent when it brings in a verse or a ḥadīth in plain words, or is cut off', [
+  'باب السقي وقال الله تعالى كلام', 'باب السقي فقالت كلام', 'باب السقي كقوله كلام', 'باب السقي للحديث كلام', 'باب أمر النبي بكلام',
   'بَابُ قَوْلِ اللهِ تعالى كلام', 'باب قوله تعالى كلام', 'باب قول النبي ﷺ كلام', 'باب «كلام', '﴿كلام﴾', null,
-].map(headingToSend), [null, null, null, null, null, null]);
+].map(headingToSend), Array(11).fill(null));
 check('  nothing but scripture: nothing is sent', Object.keys(proseOf(cardOf(printed, 3), printed, [])), ['missing']);
 check('  the words changed, or the book gone: nothing, for nothing says where the scripture is', [
   proseOf(cardOf(printed, 1), printed.map((block) => ({ ...block, text: `${block.text} زيادة` })), []), proseOf(cardOf(printed, 1), [], []),

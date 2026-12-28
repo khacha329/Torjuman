@@ -339,8 +339,8 @@ async function run(browser, base, name, viewport, colorScheme) {
   await library();
   await idb(page, 'clear', 'masalaCards');
   await idb(page, 'put', 'masalaCards', [CARDS[0]]);
-  // Looked through for its verses, as a book opened with the network on is. Until then nothing of it is sent.
-  await idb(page, 'put', 'books', [{ ...bookRow, nameIndexSize: 0 }]);
+  // Looked through for its verses when half of it was there, as a book opened during its import is. Until all of it is, nothing is sent.
+  await idb(page, 'put', 'books', [{ ...bookRow, nameIndexSize: 0, importStatus: 'in-progress' }]);
   await idb(page, 'put', 'entities', [{
     id: `${BOOK}:e1`, bookId: BOOK, type: 'quran', startBlockId: idOf(VERSE), startOffset: 9, endBlockId: idOf(VERSE), endOffset: TEXTS[VERSE].length,
     text: TEXTS[VERSE].slice(9), matchQuality: 'unresolved', reference: null,
@@ -355,6 +355,11 @@ async function run(browser, base, name, viewport, colorScheme) {
   await page.waitForTimeout(1500);
   is('in a shared chapter: nothing is asked of Gemini', asked.filter((url) => url.includes('generativelanguage')), []);
   await page.goto(`${base}#/review`);
+  await until('watering');
+  await page.waitForTimeout(1500);
+  is('a book whose import has not finished: nothing of it is sent', asked.filter((url) => url.includes('generativelanguage')), []);
+  await idb(page, 'put', 'books', [{ ...bookRow, nameIndexSize: 0 }]);
+  await page.reload();
   await until('watering');
   await waiting((row) => row.question.refused);
   is('a question that copies the book: refused, the heading stays', (await watering()).question, { text: WATERING, from: 'heading', refused: true });

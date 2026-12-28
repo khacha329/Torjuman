@@ -2223,8 +2223,9 @@ first, for many books print a ḥadīth with no other mark; of a paragraph that 
 runs into or out of, nothing is sent, and a heading that brings in a verse or a ḥadīth is
 left out. Where the marks are is read from the book as it stands, so nothing is sent of a
 card whose book is gone, has changed there, or has still to be looked through for them
-(`entitiesIfCurrent`, `quran/entityService.ts`). The limit: a ḥadīth the book quotes in
-plain words, and nobody has marked, is prose to the app. And a book in which no verse, ḥadīth or
+(`entitiesAreCurrent`, `quran/entityService.ts`), or whose import has not finished. The
+limits: a ḥadīth the book quotes in plain words, and nobody has marked, is prose to the app,
+and a quotation is followed over six paragraphs. And a book in which no verse, ḥadīth or
 name at all was found counts as not looked through: its cards keep the heading. What comes back must be one question in English that repeats no four words of the
 passage in a row. Otherwise the heading stays, marked `refused`, so that the card is not
 asked for again at every opening. A lost network, a rejected key or a busy model marks

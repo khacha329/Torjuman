@@ -171,6 +171,19 @@ async function run(browser, base, name, viewport, colorScheme) {
     await page.waitForTimeout(700);
   };
 
+  // The last touches, for a run that stops: a tap the reader refused as held, moved or doubled shows here.
+  await page.addInitScript(() => {
+    window.touches = [];
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'scroll']) {
+      document.addEventListener(type, (event) => {
+        const where = event.target.closest?.('[data-block-id]')?.getAttribute('data-block-id') ?? event.target.nodeName;
+        window.touches.push(`${type} ${where} t=${Math.round(event.timeStamp)} seen=${Math.round(performance.now())} y=${Math.round(scrollY)}`);
+      }, true);
+    }
+  });
+  stops.set(name, async () => [
+    page.url(), await page.evaluate(() => [...window.touches.slice(-8), `selected: ${getSelection().toString().length}`]).catch((error) => error.message),
+  ]);
   await page.goto(base);
   await page.evaluate((book) => {
     localStorage.setItem('shamela-reader.onboarded', '1');
@@ -351,6 +364,8 @@ async function run(browser, base, name, viewport, colorScheme) {
   await context.close();
 }
 
+/** What each run can still say of its page when it stops. */
+const stops = new Map();
 const own = process.env.VERIFY_URL
   ? null
   : await preview({ preview: { port: 4183, strictPort: false }, logLevel: 'warn' });
@@ -359,7 +374,10 @@ const browser = await chromium.launch();
 try {
   await Promise.all([['960x600', { width: 960, height: 600 }], ['600x960', { width: 600, height: 960 }]]
     .flatMap(([size, viewport]) => ['light', 'dark'].map((theme) =>
-      run(browser, base, `${size}-${theme}`, viewport, theme).catch((error) => check(`${size}-${theme}`, 'ran to its end', error.message, null)))));
+      run(browser, base, `${size}-${theme}`, viewport, theme).catch(async (error) => {
+        check(`${size}-${theme}`, 'ran to its end', error.message, null);
+        console.log('        last touches', JSON.stringify(await stops.get(`${size}-${theme}`)?.(), null, 1));
+      }))));
 } finally {
   await browser.close();
   await own?.close();

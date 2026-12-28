@@ -206,8 +206,8 @@ export async function regenerateEntities(
   const entities = withInlineHadith(detected, inline);
 
   // The stamps go before the marks do and come back after them, each write being
-  // its own: a book whose stamps are current has all its marks, whoever reads
-  // it meanwhile (`entitiesIfCurrent`) and if the app is closed half-way.
+  // its own: marks half written stand beside a row without stamps, for whoever
+  // reads them meanwhile (`entitiesAreCurrent`) and if the app is closed there.
   const { hadithIndexStamp: _previous, nameIndexSize: _size, ...rest } = book;
   await storage.putBook(rest);
   await storage.clearEntities(book.id);
@@ -231,13 +231,12 @@ export async function regenerateEntities(
 }
 
 /**
- * A book's entities, or null when `ensureEntities` would build them again: none
- * are there, or what they were built with has changed since. For a caller that
- * must know where the scripture is and is not the one to look for it.
+ * Whether these are all of a book's entities, or `ensureEntities` would build
+ * them again: there are none, or what they were built with has changed since.
+ * A caller that is not the one to build them reads the row after the entities:
+ * read while they were being written, they come with a row that has no stamps.
  */
-export async function entitiesIfCurrent(storage: StorageAdapter, book: Book): Promise<Entity[] | null> {
-  const existing = await storage.listEntities(book.id);
-
+export async function entitiesAreCurrent(storage: StorageAdapter, book: Book, existing: readonly Entity[]): Promise<boolean> {
   // "Present" is not "current".
   //
   // The marked-name layer is derived from the imported biographical works, so
@@ -251,8 +250,7 @@ export async function entitiesIfCurrent(storage: StorageAdapter, book: Book): Pr
   // An absent stamp is "none imported", so a book detected with none is
   // current while there are none, and is not re-detected on every open.
   const stamp = book.role === 'dictionary' ? '' : hadithIndexStamp(await storage.listQulResources());
-  const current = existing.length > 0 && book.nameIndexSize === indexSize && (book.hadithIndexStamp ?? '') === stamp;
-  return current ? existing : null;
+  return existing.length > 0 && book.nameIndexSize === indexSize && (book.hadithIndexStamp ?? '') === stamp;
 }
 
 /**
@@ -268,8 +266,8 @@ export async function ensureEntities(
   const blocks = await storage.countBlocks(book.id);
   if (blocks === 0) return [];
 
-  const existing = await entitiesIfCurrent(storage, book);
-  if (existing) return existing;
+  const existing = await storage.listEntities(book.id);
+  if (await entitiesAreCurrent(storage, book, existing)) return existing;
 
   await regenerateEntities(storage, book);
   return storage.listEntities(book.id);
