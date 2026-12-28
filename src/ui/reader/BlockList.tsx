@@ -107,7 +107,7 @@ interface BlockListProps {
    * how a cursor is placed before selecting, and a marked word opens its
    * sheet (see ReaderScreen).
    */
-  onParagraphTap?: (block: Block, element: HTMLElement) => void;
+  onParagraphTap?: (block: Block, point: { x: number; y: number }) => void;
   /** Reading mode: the open paragraphs' quick translations, by block id. */
   quickByBlock?: ReadonlyMap<string, InlineQuick>;
   /** Reading mode: what the linked sharḥ has on each open paragraph, by block id. */
@@ -298,7 +298,7 @@ export function BlockList({
         const paragraph = event.currentTarget;
         const index = indexById.get(paragraph.getAttribute('data-block-id') ?? '');
         const block = index === undefined ? undefined : blocks[index];
-        if (block) onParagraphTap(block, paragraph);
+        if (block) onParagraphTap(block, { x: event.clientX, y: event.clientY });
         return;
       }
 

@@ -1486,6 +1486,13 @@ the passage a phrase belongs to, and the owner's word on the whole sharḥ
 (`approval`), which names the matches it was said of and holds for no others.
 These are optional fields, so the version did not move, and nothing writes them yet.
 
+Reading mode shows such a link by passage (PR 3, `retrieval/matnNotes.ts`): under
+every paragraph a passage covers, the passage of the word tapped first, and its
+phrases one tap deeper. That word is found by `wordAtPoint`, and kept in the
+history entry with the open phrases, so Back finds the list as it was. Until the
+owner has approved these matches the line says "Not checked yet"; called wrong,
+every note is "Not sure". A paragraph with no passage says "No note found".
+
 **The owner links a matn to its sharḥ on the Library's Sharh page, and the
 matches are checked each time it opens.** (PR 5; `ui/SharhScreen.tsx`, from a
 book's ⋯ menu.) The app only suggests, by title (`suggestSharhs`). Nothing

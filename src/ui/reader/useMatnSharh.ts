@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { useBookRoute, useSharedPair } from '../../app/sharedPair';
+import { wordsOf } from '../../retrieval/matnAlign';
+import { approvalOf, asJudged, quotesItsMatn } from '../../retrieval/matnChoices';
 import { answerNote, readBook, refreshLink, restoreChoice } from '../../retrieval/matnLinking';
 import { headingIds } from '../../retrieval/matnMatches';
-import { notePreviews, notesByParagraph, type NotePreview, type ParagraphNotes } from '../../retrieval/matnNotes';
+import { notePreviews, notesByParagraph, tappedFirst, type NotePreview, type ParagraphNotes } from '../../retrieval/matnNotes';
 import { noteQuestions, type NoteQuestion } from '../../retrieval/matnPlaces';
 import type { MatnSharhBook } from '../../retrieval/matnSharh';
 import type { Block, Book, MatnSharhAnswer, MatnSharhLink } from '../../types';
-import { openNote } from './returnPlace';
+import { openNote, type ReturnList } from './returnPlace';
+import { wordAtPoint } from './selection';
 
 // Reading mode: what the sharḥ linked to this matn has on each paragraph
 // (docs/plans/matn-sharh.md, PR 6). From the two books on the tablet alone: no
@@ -26,8 +29,10 @@ export type SharhLine = { kind: 'checking' } | { kind: 'problem'; message: strin
 /** What a row's sharḥ line can do. One object while the matches stay the same, so rows skip rendering. */
 export interface MatnSharhActions {
   preview: (noteBlockId: string) => NotePreview | null;
-  /** Opens the sharḥ at a note; Back returns to paragraph `from`. */
-  open: (from: string, noteBlockId: string) => void;
+  /** Opens the sharḥ at a note, or at a phrase of `passage`; Back returns to paragraph `from`, as it was left. */
+  open: (from: string, noteBlockId: string, passage?: string) => void;
+  /** The owner has not said yet whether these matches are right (docs/plans/sharh-layouts.md, Q3). */
+  unchecked: boolean;
   /** Whether a note's place can be asked about and answered: not in a shared view. */
   asks: boolean;
   /** What to ask about a note that is not sure, or was settled by the owner. */
@@ -36,6 +41,8 @@ export interface MatnSharhActions {
   answer: (from: string, noteBlockId: string, answer: MatnSharhAnswer) => Promise<Answered>;
   /** The paragraph Back returned to: its list is open, as it was left. */
   returned: string | undefined;
+  /** The passage whose phrases were open there. */
+  returnedPassage: string | undefined;
 }
 
 export interface Answered {
@@ -63,12 +70,14 @@ export function useMatnSharh({
   blocks,
   wanted,
   returned,
+  returnedList,
 }: {
   book: Book | null;
   blocks: Block[];
   /** Reading mode. */
   wanted: boolean;
   returned: string | undefined;
+  returnedList: ReturnList;
 }) {
   const { storage } = useApp();
   const shared = useSharedPair() !== null;
@@ -76,6 +85,10 @@ export function useMatnSharh({
   const [state, setState] = useState<State | null>(null);
   // Looked for, and there is none; `state` is null both then and before.
   const [unlinked, setUnlinked] = useState(false);
+  // The word each paragraph was opened by, in a matn whose sharḥ quotes it.
+  const [words, setWords] = useState<ReadonlyMap<string, number>>(
+    () => new Map(returned !== undefined && returnedList.word !== undefined ? [[returned, returnedList.word]] : []),
+  );
   const settled = state !== null && state.kind !== 'checking';
 
   useEffect(() => {
@@ -100,7 +113,7 @@ export function useMatnSharh({
         link: fresh,
         sharhId: sharh.id,
         books: { matn: matnBook, sharh: sharhBook },
-        preview: notePreviews(sharhBook, fresh.result.notes.map((note) => note.blockId)),
+        preview: notePreviews(sharhBook, fresh.result.notes),
         ask: noteQuestions(matnBook, sharhBook),
       };
     };
@@ -120,17 +133,40 @@ export function useMatnSharh({
   }, [storage, book, blocks, wanted, settled, shared]);
 
   const linked = state !== null;
-  const link = state?.kind === 'ready' ? state.link : null;
+  const stored = state?.kind === 'ready' ? state.link : null;
+  const link = useMemo(() => stored && asJudged(stored), [stored]);
+  const quoting = link !== null && quotesItsMatn(link.result);
   const paragraphs = useMemo(() => (link ? notesByParagraph(link, blocks) : null), [link, blocks]);
   const headings = useMemo(() => (linked ? headingIds(blocks) : null), [linked, blocks]);
 
   const lineFor = useCallback(
     (blockId: string): SharhLine | undefined => {
       if (!state || headings?.has(blockId)) return undefined;
-      return state.kind === 'ready' ? paragraphs?.get(blockId) : state;
+      if (state.kind !== 'ready') return state;
+      const line = paragraphs?.get(blockId);
+      const word = words.get(blockId);
+      return line?.kind === 'notes' && word !== undefined ? { ...line, notes: tappedFirst(line.notes, word) } : line;
     },
-    [state, paragraphs, headings],
+    [state, paragraphs, headings, words],
   );
+  /** The word of its paragraph at a point of the screen, counted as the matcher counts; only where an order hangs on it. */
+  const wordAt = useCallback(
+    ({ x, y }: { x: number; y: number }): number | null => {
+      const found = quoting ? wordAtPoint(blocks, x, y) : null;
+      const text = found && blocks.find(({ id }) => id === found.blockId)?.text;
+      return found && text ? wordsOf(text.slice(0, found.start)).length : null;
+    },
+    [quoting, blocks],
+  );
+  const tapped = useCallback((blockId: string, word: number | null) => {
+    setWords((was) => {
+      if ((word ?? undefined) === was.get(blockId)) return was;
+      const next = new Map(was);
+      if (word === null) next.delete(blockId);
+      else next.set(blockId, word);
+      return next;
+    });
+  }, []);
   const shows = useCallback((block: Block) => lineFor(block.id) !== undefined, [lineFor]);
   const linesFor = useCallback(
     (open: ReadonlySet<string>) =>
@@ -143,12 +179,14 @@ export function useMatnSharh({
 
   const actions = useMemo<MatnSharhActions | undefined>(() => {
     if (!state) return undefined;
-    if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, asks: false, question: () => null, answer: () => Promise.reject(new Error('the sharh is not ready')), returned };
+    if (state.kind !== 'ready') return { preview: () => null, open: () => undefined, unchecked: false, asks: false, question: () => null, answer: () => Promise.reject(new Error('the sharh is not ready')), returned, returnedPassage: returnedList.passage };
     return {
       preview: state.preview,
-      open: (from, noteBlockId) => openNote(from, state.sharhId, routeTo(state.sharhId, noteBlockId)),
+      open: (from, noteBlockId, passage) =>
+        openNote(from, state.sharhId, routeTo(state.sharhId, noteBlockId), { word: words.get(from), passage }),
+      unchecked: approvalOf(state.link) === 'unchecked',
       asks: !shared,
-      question: (noteBlockId) => state.ask(state.link, noteBlockId),
+      question: (noteBlockId) => state.ask(asJudged(state.link), noteBlockId),
       answer: async (from, noteBlockId, answer) => {
         // Not over another link's: the book may have been left meanwhile.
         const show = (link: MatnSharhLink) =>
@@ -156,7 +194,7 @@ export function useMatnSharh({
         const before = state.link.choices.find((choice) => choice.noteBlockId === noteBlockId);
         const link = await answerNote(storage, state.link, state.books, noteBlockId, answer);
         show(link);
-        const here = notesByParagraph(link, blocks).get(from);
+        const here = notesByParagraph(asJudged(link), blocks).get(from);
         return {
           stays: here?.kind === 'notes' && here.notes.some((note) => note.blockId === noteBlockId),
           undo: async () =>
@@ -168,8 +206,9 @@ export function useMatnSharh({
         };
       },
       returned,
+      returnedPassage: returnedList.passage,
     };
-  }, [state, returned, storage, blocks, shared, routeTo]);
+  }, [state, returned, returnedList, storage, blocks, shared, routeTo, words]);
 
-  return { shows, linesFor, actions, linked, unlinked };
+  return { shows, linesFor, actions, linked, unlinked, wordAt, tapped };
 }

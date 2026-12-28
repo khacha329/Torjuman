@@ -154,7 +154,7 @@ export function wordAtPoint(
   blocks: Block[],
   x: number,
   y: number,
-): { word: string; blockId: string; element: HTMLElement } | null {
+): { word: string; start: number; blockId: string; element: HTMLElement } | null {
   const hit = document.elementFromPoint(x, y);
   const element = blockElementFor(hit);
   if (!element) return null;
@@ -197,7 +197,7 @@ export function wordAtPoint(
   }
   if (!best) return null;
   const found = wordAt(block.text, best.offset);
-  return found ? { word: found.word, blockId, element } : null;
+  return found ? { word: found.word, start: found.start, blockId, element } : null;
 }
 
 /**

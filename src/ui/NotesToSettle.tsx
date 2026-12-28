@@ -51,7 +51,7 @@ export function NotesToSettle({
         if (left) return;
         setTexts({
           books: { matn: matnBook, sharh: sharhBook },
-          preview: notePreviews(sharhBook, notes.map((note) => note.blockId)),
+          preview: notePreviews(sharhBook, notes),
           ask: noteQuestions(matnBook, sharhBook),
         });
       },

@@ -239,7 +239,7 @@ export function ReaderScreen({
   const sharh = useSharh(bookId, blocks);
   const batch = useBatchTranslate(translator.translate);
   // Reading mode: what the linked sharḥ has on each paragraph.
-  const matnSharh = useMatnSharh({ book, blocks, wanted: inReadingMode, returned: returned.blockId });
+  const matnSharh = useMatnSharh({ book, blocks, wanted: inReadingMode, returned: returned.blockId, returnedList: returned.list });
   // Reading mode: "Save masʾala" under an open paragraph. Never in a shared view.
   const masala = useMasala({ book, blocks, entities, tocNodes, pageMeta, offered: !readOnly });
   // What a tap shows, in a matn with a sharḥ (tapShows.ts). The stored choice
@@ -943,7 +943,16 @@ export function ReaderScreen({
               // name in it included, opens or closes its quick translation, once
               // it is sure not to be half of a double-tap.
               onParagraphTap={
-                inReadingMode ? (block) => singleTap.tap(`block:${block.id}`, () => quick.toggle(block)) : undefined
+                inReadingMode
+                  ? (block, point) => {
+                      // Read now: by the time the tap counts, the page may have moved under the point.
+                      const word = matnSharh.wordAt(point);
+                      singleTap.tap(`block:${block.id}`, () => {
+                        matnSharh.tapped(block.id, word);
+                        quick.toggle(block);
+                      });
+                    }
+                  : undefined
               }
               quickByBlock={inReadingMode && tapShows !== 'sharh' ? quick.inline : undefined}
               sharhByBlock={inReadingMode ? sharhLines : undefined}

@@ -68,3 +68,74 @@ export const rowsOf = ([shamelaId, title, sheets], n, whole = true) => {
     }))),
   };
 };
+
+// A matn and a sharḥ that quotes it (docs/plans/sharh-layouts.md). Nothing in
+// the app matches such a pair yet, so the link is written here by hand, and
+// `verify` holds the hand-written matches to what `matchQuotedMatn` returns.
+export const QUOTE_MATN = 881021;
+export const QUOTE_SHARH = 881022;
+/** Paragraph with four passages, the second of them with two phrases explained. */
+export const CROWDED = 5;
+/** Two passages: one of its first half; and one of its second half and all of the next paragraph. */
+export const SPLIT = 8;
+/** Printed without quotation marks, so not found; its words are quoted in part elsewhere. */
+export const MISSED = 12;
+/** Quoted with nothing that says it is the matn. */
+export const UNSIGNED = 15;
+const LAST = 40;
+const quoted = (n) => sentence(400 + n * 7);
+export const crowd = [61, 62, 63, 64].map(quoted);
+export const quotedParagraph = (n) => (n === CROWDED ? crowd.join('، ') : quoted(n));
+const [splitA, splitB] = halves(quoted(SPLIT));
+export const phraseWords = [crowd[1].split(' ').slice(1, 4), crowd[1].split(' ').slice(-3)].map((words) => words.join(' '));
+
+/** [page of the sharḥ, the notes on it: row, paragraph and first word, paragraph and last word, the row of the passage it is in] */
+const quotingPages = () => {
+  const pages = [];
+  const count = (text) => text.split(/\s+/).length;
+  for (let n = 1; n <= LAST; n++) {
+    const all = [0, count(quotedParagraph(n)) - 1];
+    const say = (i) => [`كلام رقم ${digits(n)} في بيان ذلك وسببه عند أهل الصنعة.`, ...filler(n).slice(0, i)];
+    if (n === CROWDED) {
+      let start = 0;
+      crowd.forEach((passage, i) => {
+        const end = start + count(passage) - 1;
+        const [one, two] = phraseWords;
+        const phrases = i === 1
+          ? [`* قوله: "${one}": بيان العبارة الأولى.`, `* قوله: "${two}": بيان العبارة الثانية.`] : [];
+        pages.push([[`* قوله: "${passage}".`, 'الشرح:', ...say(i), ...phrases], [
+          [0, n, start, n, end],
+          ...(i === 1 ? [[2 + say(i).length, n, start + 1, n, start + 3, 0], [3 + say(i).length, n, end - 2, n, end, 0]] : []),
+        ]]);
+        start = end + 1;
+      });
+    } else if (n === SPLIT) {
+      pages.push([[`قال المؤلف: "${splitA}".`, ...say(1)], [[0, n, 0, n, count(splitA) - 1]]]);
+      pages.push([[`قال المؤلف: "${splitB} ${quoted(n + 1)}".`, ...say(2)], [[0, n, count(splitA), n + 1, count(quoted(n + 1)) - 1]]]);
+    } else if (n === SPLIT + 1) continue;
+    else if (n === MISSED) pages.push([[quoted(n), ...say(1)], []]);
+    else if (n === UNSIGNED) pages.push([[`${'ومما يذكره الناس في مجالسهم'}: "${quoted(n)}" كما سمعنا.`, ...say(1)], [[0, n, all[0], n, all[1], null, 'unsure']]]);
+    else pages.push([[`* قوله: "${quoted(n)}".`, ...say(1)], [[0, n, all[0], n, all[1]]]]);
+  }
+  return pages;
+};
+export const QUOTE_BOOKS = [
+  [QUOTE_MATN, 'روضة الزيتون', [['#أعمال الروضة', ...Array.from({ length: LAST }, (_, i) => quotedParagraph(i + 1))]]],
+  [QUOTE_SHARH, 'شرح روضة الزيتون', quotingPages().map(([lines]) => lines)],
+];
+export const quotingResult = () => {
+  const matn = (n) => `shamela-${QUOTE_MATN}:p1:${n}`;
+  const statuses = new Map();
+  const notes = quotingPages().flatMap(([, found], page) => found.map(([row, a, from, b, to, within, certainty = 'confident']) => {
+    const id = (at) => `shamela-${QUOTE_SHARH}:p${page + 1}:${at}`;
+    for (let n = a; n <= b; n++) statuses.set(n, certainty === 'confident' ? 'noted' : 'unsure');
+    return {
+      blockId: id(row), certainty, by: 'words', place: { blockId: matn(b), word: to }, range: null,
+      from: { blockId: matn(a), word: from }, within: within === undefined || within === null ? null : id(within),
+    };
+  }));
+  return {
+    kind: 'matched', notes,
+    paragraphs: Array.from({ length: LAST + 1 }, (_, n) => ({ blockId: matn(n), status: statuses.get(n) ?? (n === MISSED ? 'printed' : 'absent') })),
+  };
+};

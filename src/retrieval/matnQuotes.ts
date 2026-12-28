@@ -104,30 +104,66 @@ interface Quote {
   listed: boolean;
 }
 
+/** The quotation a paragraph opens with, over as many paragraphs as it runs. */
+interface Opening {
+  /** What stands before it. */
+  lead: string;
+  /** From its first word on, to the end of the paragraph it closes in. */
+  text: string;
+  /** Where in `text` it closes, and with what. */
+  end: number;
+  close: string;
+  /** The paragraph it closes in. */
+  last: number;
+}
+
+function openingOf(rows: readonly Pick<SourceBlock, 'text'>[], row: number): Opening | null {
+  const block = rows[row]!;
+  let first: { at: number; length: number; close: string } | null = null;
+  for (const [open, close] of MARKS) {
+    const at = open.exec(block.text);
+    if (at && (!first || at.index < first.at)) first = { at: at.index, length: at[0].length, close };
+  }
+  if (!first || first.at > LONGEST_LEAD) return null;
+  const { close } = first;
+  let text = block.text.slice(first.at + first.length);
+  let last = row;
+  let end = closingOf(text, 0, close);
+  while (end < 0 && last + 1 < rows.length && last - row < LONGEST_RUN - 1) {
+    text += ` ${rows[++last]!.text}`;
+    end = closingOf(text, 0, close);
+  }
+  if (end < 0) {
+    // Never closed: what its own paragraph holds.
+    last = row;
+    text = block.text.slice(first.at + first.length);
+    end = text.length;
+  }
+  return { lead: block.text.slice(0, first.at), text, end, close, last };
+}
+
+/**
+ * Where the explanation of a passage starts: the paragraph its quotation
+ * closes in, and what that paragraph says after it and a verse's reference. For the reader's preview,
+ * which has the matn's words above it already.
+ */
+export function afterQuotation(rows: readonly Pick<SourceBlock, 'text'>[], row: number): { row: number; text: string } {
+  const opening = openingOf(rows, row);
+  if (!opening) return { row, text: rows[row]!.text };
+  const { text, end, close, last } = opening;
+  return { row: last, text: text.slice(end + close.length).replace(/^(?:\[[^\]]*\]|[\s.:،؛)\]»"*-])+/, '') };
+}
+
+/** A line that says nothing: only "sharḥ", or stars between two passages. */
+export const saysNothing = (text: string) => EXPLANATION_LINE.test(text) || /^[\s*•]*$/.test(text);
+
 function readQuotes(rows: readonly SourceBlock[]): Quote[] {
   const found = new Map<number, { quote: Quote; after: number; alone: boolean }>();
   rows.forEach((block, row) => {
     if (block.type === 'chapter_title') return;
-    let first: { at: number; length: number; close: string } | null = null;
-    for (const [open, close] of MARKS) {
-      const at = open.exec(block.text);
-      if (at && (!first || at.index < first.at)) first = { at: at.index, length: at[0].length, close };
-    }
-    if (!first || first.at > LONGEST_LEAD) return;
-    const lead = block.text.slice(0, first.at);
-    let text = block.text.slice(first.at + first.length);
-    let last = row;
-    let end = closingOf(text, 0, first.close);
-    while (end < 0 && last + 1 < rows.length && last - row < LONGEST_RUN - 1) {
-      text += ` ${rows[++last]!.text}`;
-      end = closingOf(text, 0, first.close);
-    }
-    if (end < 0) {
-      // Never closed: what its own paragraph holds.
-      last = row;
-      text = block.text.slice(first.at + first.length);
-      end = text.length;
-    }
+    const opening = openingOf(rows, row);
+    if (!opening) return;
+    const { lead, text, end, close, last } = opening;
     const words = wordsOf(withoutApparatus(text.slice(0, end))).map(wordFor);
     if (!words.length) return;
     let after = last + 1;
@@ -137,7 +173,7 @@ function readQuotes(rows: readonly SourceBlock[]): Quote[] {
     const proof = !numbered && !NAMES_ITS_AUTHOR.test(lead) && (BRINGS_A_PROOF.test(lead) || SAYS_ALLAH.test(lead));
     const alone = wordsOf(withoutApparatus(text.slice(end))).length === 0 && wordsOf(lead).length <= SHORT_LEAD;
     const standsAlone = alone && !wordsOf(lead).length && words.length >= SURE_WORDS;
-    const named = standsAlone || NAMES_THE_MATN.test(lead) || BULLET.test(lead) || first.close === ']ـ';
+    const named = standsAlone || NAMES_THE_MATN.test(lead) || BULLET.test(lead) || close === ']ـ';
     found.set(row, {
       quote: { block, words, signed: announced || (named && !proof), numbered, announced, listed: false },
       after,

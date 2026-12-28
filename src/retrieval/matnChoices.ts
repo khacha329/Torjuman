@@ -1,5 +1,5 @@
 import type {
-  Block, MatchedNote, MatnSharhAnswer, MatnSharhChoice, MatnSharhResult,
+  Block, MatchedNote, MatnSharhAnswer, MatnSharhChoice, MatnSharhLink, MatnSharhResult,
 } from '../types';
 import { sha256 } from '../lib/hash';
 import { wordsOf } from './matnAlign';
@@ -18,7 +18,8 @@ import { pagesInPrintedOrder, type MatnSharhBook } from './matnSharh';
 //   the choice at another word; and the few words before a place can be the
 //   same in two paragraphs, where a whole paragraph is not.
 // - "Its note" runs to the next note, as it does for the reader. So a note is
-//   changed too when a new one is found inside it.
+//   changed too when a new one is found inside it. A passage's runs to the
+//   next passage, the phrases explained inside it being part of it.
 //
 // Where it cannot tell, it asks again: a wrong place shown as the owner's own
 // choice costs more than a question does. Pure, as the matcher is.
@@ -38,7 +39,9 @@ function hashesIn({ matn, sharh, result }: MatchedBooks) {
   const order = new Map(matn.blocks.map((block, row) => [block.id, row]));
   const printed: Pick<Block, 'id' | 'text'>[] = pagesInPrintedOrder(sharh).flatMap((page) => page.blocks);
   const rows = new Map(printed.map((block, row) => [block.id, row]));
-  const opens = new Set(result.kind === 'matched' ? result.notes.map((note) => note.blockId) : []);
+  const notes = result.kind === 'matched' ? result.notes : [];
+  const opens = new Set(notes.map((note) => note.blockId));
+  const phrases = new Set(notes.flatMap((note) => (note.within ? [note.blockId] : [])));
 
   return {
     matn(answer: MatnSharhAnswer): string | null {
@@ -57,8 +60,9 @@ function hashesIn({ matn, sharh, result }: MatchedBooks) {
     note(noteBlockId: string): string | null {
       const first = rows.get(noteBlockId);
       if (first === undefined || !opens.has(noteBlockId)) return null;
+      const ends = (id: string) => opens.has(id) && (phrases.has(noteBlockId) || !phrases.has(id));
       let end = first + 1;
-      while (end < printed.length && !opens.has(printed[end].id)) end++;
+      while (end < printed.length && !ends(printed[end].id)) end++;
       return hashOf(printed.slice(first, end).map((block) => block.text));
     },
   };
@@ -105,4 +109,30 @@ export function noteStanding(
   const choice = choices.find(({ noteBlockId }) => noteBlockId === note.blockId);
   if (!choice || choice.answer.kind === 'open') return note.certainty;
   return choice.stands ? choice.answer : 'unsure';
+}
+
+// ---------------------------------------------------------------------------
+// The owner's word on a whole sharḥ (docs/plans/sharh-layouts.md, Q3)
+// ---------------------------------------------------------------------------
+
+/** Whether these are the matches of a sharḥ that quotes its matn: only its notes say what they are within. */
+export const quotesItsMatn = (result: MatnSharhResult) =>
+  result.kind === 'matched' && result.notes.some((note) => note.within !== undefined);
+
+/**
+ * What the owner has said of these very matches; `unchecked` when nothing, or
+ * only of others. Null for a sharḥ with numbered notes, which is not asked about.
+ */
+export function approvalOf({ result, approval, matchedFrom }: Pick<MatnSharhLink, 'result' | 'approval' | 'matchedFrom'>): 'right' | 'wrong' | 'unchecked' | null {
+  if (!quotesItsMatn(result)) return null;
+  if (!approval || approval.verdict === 'open') return 'unchecked';
+  const { of } = approval;
+  const same = of.matcher === matchedFrom.matcher && of.matn === matchedFrom.matn && of.sharh === matchedFrom.sharh;
+  return same ? approval.verdict : 'unchecked';
+}
+
+/** The matches as the owner's word leaves them: called wrong, none of them is certain. */
+export function asJudged(link: MatnSharhLink): MatnSharhLink {
+  if (link.result.kind !== 'matched' || approvalOf(link) !== 'wrong') return link;
+  return { ...link, result: { ...link.result, notes: link.result.notes.map((note) => ({ ...note, certainty: 'unsure' as const })) } };
 }
