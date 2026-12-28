@@ -57,7 +57,7 @@ const findLink = async (storage: StorageAdapter, matnShamelaId: number, sharhSha
  * choices to the tablet's own, later row leaves that as it was.
  */
 const unchanged = (before: MatnSharhLink | undefined, now: MatnSharhLink | undefined) => {
-  const told = (row: MatnSharhLink | undefined) => row && [row.active, row.updatedAt, row.matchedFrom, row.choices];
+  const told = (row: MatnSharhLink | undefined) => row && [row.active, row.updatedAt, row.matchedFrom, row.choices, row.approval];
   return JSON.stringify(told(before)) === JSON.stringify(told(now));
 };
 
@@ -92,6 +92,8 @@ export async function linkSharh(
     result: matches.result,
     choices: matches.choices,
     matchedFrom: matches.matchedFrom,
+    // Said of these two books before they were unlinked, it is still the owner's word.
+    ...(earlier?.approval && { approval: earlier.approval }),
     linkedAt: now,
     updatedAt: now,
   };

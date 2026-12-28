@@ -45,7 +45,7 @@ Again: `npm run measure:matn-sharh -- quotes` (owner's PC).
   the last passage, else "Not sure". A one-word quote gets no place at all. Certain
   passages of one or two matn words are 20 of 409 certain passages in 11250, and 1 of 125 in 22934: the wrong one.
 - The plan offers the other places of a note that fits two. The result does not carry
-  them yet; PR 2 or 3 must add them.
+  them yet; PR 3 must add them.
 - A quotation of three words or more, alone in its paragraph, counts as having a sign.
 - A phrase takes the certainty of its passage. One that fits twice in it is dropped.
 - `matnAlign.ts` exports three helpers it kept to itself. Nothing else in it changed.
@@ -63,3 +63,13 @@ Found by reading the code, after it was frozen, so left as they are here.
 - Two matching stretches on one line, far apart: only the first is followed.
 - A far-off quotation needs four agreeing words to be certain; the comment says three.
 - No size limit: a very repetitive or unrelated large matn could take long.
+
+## For PRs 3 and 4 (found while building PR 2)
+
+- An approval is stored only on a link just refreshed, never with matcher 0 (PR 4).
+- `buildPair` must refuse to share such a pair, as the plan says; nothing does yet.
+- Fix FOUND_ISSUES 266 (Unlink writes back an old row) before PR 4.
+
+- A choice is tied to its note's text "up to the next note" (`matnChoices.ts`), and a
+  phrase counts as a next note. A passage's note must run to the next passage (Q1).
+  To change before any choice is stored on such a sharḥ.

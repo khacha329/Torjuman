@@ -35,12 +35,21 @@ const hashOf = (texts: readonly string[]) => sha256(texts.map((text) => wordsOf(
 /** The two hashes of a choice as these books have it; null for a text they lack. */
 function hashesIn({ matn, sharh, result }: MatchedBooks) {
   const paragraphs = new Map(matn.blocks.map((block) => [block.id, block.text]));
+  const order = new Map(matn.blocks.map((block, row) => [block.id, row]));
   const printed: Pick<Block, 'id' | 'text'>[] = pagesInPrintedOrder(sharh).flatMap((page) => page.blocks);
   const rows = new Map(printed.map((block, row) => [block.id, row]));
   const opens = new Set(result.kind === 'matched' ? result.notes.map((note) => note.blockId) : []);
 
   return {
     matn(answer: MatnSharhAnswer): string | null {
+      if (answer.kind === 'place' && answer.from) {
+        // A passage explains the paragraphs between its ends too. Not the
+        // footnotes there, which are the matn's editor's and never matched.
+        const [first, last] = [order.get(answer.from.blockId), order.get(answer.place.blockId)];
+        if (first === undefined || last === undefined || first > last || (first === last && answer.from.word > answer.place.word)) return null;
+        const explained = matn.blocks.slice(first, last + 1).filter((block) => block.type !== 'footnote');
+        return hashOf(explained.map((block) => block.text));
+      }
       const places = answer.kind === 'place' ? [answer.place] : answer.kind === 'none' ? answer.offered : [];
       const texts = [...new Set(places.map((place) => place.blockId))].map((id) => paragraphs.get(id));
       return texts.every((text) => text !== undefined) ? hashOf(texts) : null;

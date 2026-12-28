@@ -263,6 +263,29 @@ function link(matn: number, sharh: number, extra: Row = {}): Row {
   };
 }
 
+/** What the owner said of a whole sharḥ, of the matches `link` makes unless told otherwise. */
+function approval(verdict: 'right' | 'wrong' | 'open', decidedAt: number, sharhText = 'sharh-text-1'): Row {
+  return { verdict, of: { matcher: 1, matn: 'matn-text-1', sharh: sharhText }, decidedAt };
+}
+
+/** A link to a sharḥ that quotes its matn: a passage, a phrase in it, an answer with both ends, and an approval. */
+function quotingLink(matn: number, sharh: number): Row {
+  const place = (row: number, word: number) => ({ blockId: `shamela-${matn}:p1:${row}`, word });
+  const note = { certainty: 'confident', by: 'matn', range: null };
+  return link(matn, sharh, {
+    result: {
+      kind: 'matched',
+      notes: [
+        { ...note, blockId: `shamela-${sharh}:p1:0`, place: place(1, 3), from: place(0, 0), within: null },
+        { ...note, blockId: `shamela-${sharh}:p1:1`, place: place(0, 2), from: place(0, 1), within: `shamela-${sharh}:p1:0` },
+      ],
+      paragraphs: [{ blockId: `shamela-${matn}:p1:0`, status: 'noted' }, { blockId: `shamela-${matn}:p1:1`, status: 'noted' }],
+    },
+    choices: [choice(sharh, 0, { answer: { kind: 'place', place: place(1, 1), from: place(0, 0) } })],
+    approval: approval('right', T0 + 2),
+  });
+}
+
 /** A choice about the sharḥ's note at `row`. */
 function choice(sharh: number, row: number, extra: Row = {}): Row {
   return {
@@ -384,6 +407,7 @@ export function syntheticRows(): Rows {
     matnSharhLinks: [
       link(990001, 990007, { updatedAt: T0 + 5 }),
       link(990001, 990006, { active: false }),
+      quotingLink(990010, 990011),
     ],
     // Version 16. A place and a translation in one share, and a place in another.
     shareVisits: [
@@ -1510,6 +1534,17 @@ const phases: Record<string, Phase> = {
       // 990003: a link on in the file and another on here, changed later.
       // 990004: linked, replaced and unlinked here since the file was made.
       inFile?.push(link(990003, 990006, { updatedAt: T0 + 5 }), link(990004, 990006, { updatedAt: T0 + 5 }));
+      // What was said of the whole sharḥ, each from another side. 990005: the
+      // file's row is older, and its word later. 990006: the file's row is
+      // later, and this tablet's word is, taken back here. 990007: only the
+      // file has one, said of another text of the sharḥ. 990008: only this
+      // tablet has one, on the older row.
+      inFile?.push(
+        link(990005, 990009, { updatedAt: T0 + 1, approval: approval('wrong', T0 + 9) }),
+        link(990006, 990009, { updatedAt: T0 + 9, approval: approval('right', T0 + 1) }),
+        link(990007, 990009, { updatedAt: T0 + 1, approval: approval('right', T0 + 1, 'sharh-text-0') }),
+        link(990008, 990009, { updatedAt: T0 + 9 }),
+      );
       await pageHelpers().put({
         matnSharhLinks: [
           link(990001, 990007, {
@@ -1524,6 +1559,10 @@ const phases: Record<string, Phase> = {
           link(990001, 990008, { updatedAt: T0 + 30 }),
           link(990002, 990009),
           link(990003, 990007, { updatedAt: T0 + 9 }),
+          link(990005, 990009, { updatedAt: T0 + 5, approval: approval('right', T0 + 3) }),
+          link(990006, 990009, { updatedAt: T0 + 5, approval: approval('open', T0 + 4) }),
+          link(990007, 990009, { updatedAt: T0 + 5 }),
+          link(990008, 990009, { updatedAt: T0 + 5, approval: approval('right', T0 + 2) }),
         ],
       });
       await s.putMatnSharhLink(link(990004, 990006, { updatedAt: T0 + 5 }) as never);

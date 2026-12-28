@@ -11203,6 +11203,21 @@ console.log('\n=== Choices about a sharḥ’s notes, after the matches are rebu
   const both = (after: typeof before) => [stands(chosen, after), stands(none, after)];
 
   check('a choice stands when it is made', chosen.stands, true);
+  // A passage that starts in one paragraph and ends in the third (docs/plans/sharh-layouts.md, PR 2).
+  const third = { blockId: 'm0.2', word: 1 };
+  const passage = makeChoice('s0.4', { kind: 'place', from: oak, place: third }, before, 1)!;
+  check('an answer that is a whole passage stands while all its paragraphs do', [
+    stands(passage, before), ...[['البلوط', 'الزيتون'], ['المسامير', 'البراغي'], ['فاتح', 'غامق']].map(([from, to]) => stands(passage, books(swap(MATN, from, to), [PAGE, NEXT]))),
+  ], [true, false, false, false]);
+  check('  and is not made backwards, or from a paragraph the matn does not have', [
+    makeChoice('s0.4', { kind: 'place', from: third, place: oak }, before, 1), makeChoice('s0.4', { kind: 'place', from: oak, place: { ...oak, word: 1 } }, before, 1), makeChoice('s0.4', { kind: 'place', from: { blockId: 'm9.9', word: 0 }, place: oak }, before, 1),
+  ], [null, null, null]);
+  const noted = (text: string): typeof before => {
+    const [first, ...others] = before.matn.blocks;
+    return { ...before, matn: { ...before.matn, blocks: [first, { ...first, id: 'm0.f', type: 'footnote', text }, ...others] } };
+  };
+  check('  a footnote of the matn between its ends is no part of it', stands(passage, noted('حاشية المحقق')), true);
+  check('  and is still a passage after a rebuild', carryChoices([passage], before)[0].answer, { kind: 'place', from: oak, place: third });
   check('  and is not made on a note or a paragraph the books do not have', [
     makeChoice('s0.5', { kind: 'none', offered: [] }, before, 1), makeChoice('s0.4', { kind: 'place', place: { blockId: 'm9.9', word: 0 } }, before, 1),
   ], [null, null]);

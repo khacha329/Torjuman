@@ -83,7 +83,8 @@
 //     and every answer of both once, and is due when those answers say
 //     (JOINED_MASALA);
 //   - a restored link joined to the tablet's own keeps the later row, the later
-//     choice for each note and one active sharḥ for each matn (JOINED_LINKS);
+//     choice for each note and one active sharḥ for each matn (JOINED_LINKS),
+//     and the later word on the whole sharḥ (JOINED_APPROVALS);
 //   - every refused whole-tablet file left rows and localStorage untouched;
 //   - the share adapter's ignored writes left the visitor's database untouched;
 //   - the code's BOOK_STORES is EXPECTED_BOOK_STORES below, name for name and
@@ -675,6 +676,23 @@ const JOINED_LINKS = [
   // Unlinked here after the file was made: it stays unlinked.
   [990004, 990006, false, 1, ['1', 'place', true]],
   [990004, 990007, false, 1, ['1', 'place', true]],
+  // Those with a word on the whole sharḥ: see JOINED_APPROVALS.
+  ...[990005, 990006, 990007, 990008].map((matn) => [matn, 990009, true, 1, ['1', 'place', true]]),
+  // A sharḥ that quotes its matn, only in the file.
+  [990010, 990011, true, 1, ['0', 'place', true]],
+];
+
+/**
+ * What the same restore leaves of the owner's words on whole sharḥs, by hand:
+ * [matn, verdict, of which text of the sharḥ]. The later word of the two, from
+ * whichever side and on whichever row; and none is made up.
+ */
+const JOINED_APPROVALS = [
+  [990005, 'wrong', 'sharh-text-1'],
+  [990006, 'open', 'sharh-text-1'],
+  [990007, 'right', 'sharh-text-0'],
+  [990008, 'right', 'sharh-text-1'],
+  [990010, 'right', 'sharh-text-1'],
 ];
 
 /**
@@ -834,6 +852,19 @@ try {
         JSON.stringify(joined[i]) === JSON.stringify(expected),
       ));
       assert('work backup: joined links, no other row', joined.length === JOINED_LINKS.length);
+      const approvals = outputs['import-joins-links'].rows.matnSharhLinks
+        .filter((row) => 'approval' in row)
+        .map((row) => [row.matnShamelaId, row.approval.verdict, row.approval.of.sharh]);
+      assert(
+        `work backup: joined approvals, got ${JSON.stringify(approvals)}`,
+        JSON.stringify(approvals) === JSON.stringify(JOINED_APPROVALS),
+      );
+      const quoting = links.find((row) => row.approval);
+      assert(
+        'work backup: a passage’s first word, a phrase’s passage and the approval come back from the file',
+        quoting?.result.notes[0].from && quoting.result.notes[1].within === quoting.result.notes[0].blockId &&
+          JSON.stringify(outputs['import-fresh'].rows.matnSharhLinks.find((row) => row.approval)) === JSON.stringify(quoting),
+      );
       // The tablet's own links before the restore, and everything the file has.
       const older = outputs['import-version-14'];
       const own = older.result.snapshots.before.matnSharhLinks;

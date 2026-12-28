@@ -8453,3 +8453,11 @@ Where the text search finds part of a ḥadīth but is not confident of it,
 `lookupByText` returns the candidates in `choices`. A card offers them to pick
 from; `HadithSheet` ignores them and shows the first one's English as "identified
 by its text". The file of a shared matn and sharḥ leaves such an answer out.
+
+## 266. Unlinking a sharḥ writes back the row the page was holding (2026-12-28, by reading; found by the review of sharh-layouts PR 2)
+
+`unlinkSharh` (`retrieval/matnLinking.ts`) stores the link it was given with
+`active` off, without reading the row again as `putChoice` does. If another
+window answered a note or restored a backup meanwhile, those choices are
+overwritten. To fix before the owner's approval of a sharḥ is stored
+(`docs/plans/sharh-layouts.md`, PR 4), which would be lost the same way.

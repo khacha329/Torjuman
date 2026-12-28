@@ -416,7 +416,7 @@ export async function putMatnSharhLink(
  * Not written over them, as the other stores' rows are: one row holds every
  * choice made on a pair of books, so an older backup would take away all the
  * choices made since. Of a pair in both, the row changed later is kept (the
- * file's, when equal), with the choices of both. And of a matn's links only the
+ * file's, when equal), with the choices of both and the later approval. And of a matn's links only the
  * one changed last stays active, since the file and the tablet may each have
  * brought one.
  */
@@ -467,7 +467,13 @@ function joinLinks(own: MatnSharhLink, file: MatnSharhLink): MatnSharhLink {
     if (!sameTexts) matchedFrom = { ...matchedFrom, matcher: 0 };
     choices.set(choice.noteBlockId, { ...choice, stands: choice.stands && sameTexts });
   }
-  return { ...kept, matchedFrom, choices: [...choices.values()] };
+  const joined: MatnSharhLink = { ...kept, matchedFrom, choices: [...choices.values()] };
+  // The later word on the whole sharḥ, whichever row has it. It names the
+  // matches it was said of, so on a row with others it does not hold.
+  if (other.approval && !(kept.approval && kept.approval.decidedAt >= other.approval.decidedAt)) {
+    joined.approval = other.approval;
+  }
+  return joined;
 }
 
 // The owner's confirmed ḥadīth per quoted passage (version 13; see

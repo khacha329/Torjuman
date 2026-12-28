@@ -241,11 +241,14 @@ async function runProfile(browser, base, name, viewport, colorScheme) {
     noteBlockId: stored.result.notes[0].blockId, answer: { kind: 'place', place: stored.result.notes[0].place },
     matnHash: 'of other words', noteHash: 'of other words', stands: true, chosenAt: T0,
   };
-  await idb(page, 'put', 'matnSharhLinks', [{ ...stored, choices: [kept], matchedFrom: { ...stored.matchedFrom, matcher: 0 } }]);
+  // The owner's word on the whole sharḥ (docs/plans/sharh-layouts.md, PR 2): nothing here writes one yet.
+  const approval = { verdict: 'right', of: stored.matchedFrom, decidedAt: T0 };
+  await idb(page, 'put', 'matnSharhLinks', [{ ...stored, choices: [kept], approval, matchedFrom: { ...stored.matchedFrom, matcher: 0 } }]);
   await openPage();
   await page.getByText('13 of 14 notes matched').waitFor();
   const [again] = await links();
   is('another matcher’s matches: made again, the choice kept and judged', [again.matchedFrom, again.choices], [stored.matchedFrom, [{ ...kept, stands: false }]]);
+  is('  and the word on the whole sharḥ kept as it was said', again.approval, approval);
   const lastPage = seeds[1].blocks.filter((block) => block.pageId.endsWith(':p7'));
   await idb(page, 'put', 'blocks', lastPage.map((block) => ({ ...block, text: 'صفحة أخرى بلا أرقام' })));
   await openPage();
@@ -279,6 +282,7 @@ async function runProfile(browser, base, name, viewport, colorScheme) {
   await choice(SHARH).tap();
   await page.getByText('11 of 12 notes matched').waitFor();
   is('linked again: its choice is back', [await active(), (await links())[0].choices.length], [[[SHARH, true], [WRONG, false]], 1]);
+  is('  and the word on the whole sharḥ, which the other sharḥ did not get', (await links()).map((row) => row.approval ?? null), [approval, null]);
   await button('Unlink').tap();
   await suggested.waitFor();
   is('unlinked: both rows kept, neither active', [await active(), (await links())[0].choices.length], [[[SHARH, false], [WRONG, false]], 1]);
