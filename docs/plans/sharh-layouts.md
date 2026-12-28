@@ -136,8 +136,8 @@ Back from a phrase.
   no note of its own, although the sharḥ does explain it.
   *Suggested by Claude, not yet decided by the owner:* for this layout say "No note
   found" instead. To settle before PR 3.
-- **"Not sure" answers** store only where a passage ends. If its start matters too, PR 2
-  must store that as well.
+- **"Not sure" answers** stored only where a passage ends. Its start matters, since a
+  passage stands under each paragraph it covers: PR 2 stores both.
 - **Two books, one matn:** passing both does not show that fiqh books will work.
 
 ## Left out

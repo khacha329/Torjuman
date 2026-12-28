@@ -1481,6 +1481,10 @@ count). Otherwise the note is "Not sure" again, even where the matcher is now
 confident, and the choice is kept in case its words come back. A work backup
 carries the links, and a restore joins them to the tablet's own rather than
 writing over them, because one row holds every choice for a pair of books.
+For a sharḥ that quotes its matn the row can also hold a passage's first word,
+the passage a phrase belongs to, and the owner's word on the whole sharḥ
+(`approval`), which names the matches it was said of and holds for no others.
+These are optional fields, so the version did not move, and nothing writes them yet.
 
 **The owner links a matn to its sharḥ on the Library's Sharh page, and the
 matches are checked each time it opens.** (PR 5; `ui/SharhScreen.tsx`, from a

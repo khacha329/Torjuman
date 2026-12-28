@@ -20,6 +20,16 @@ export interface MatchedNote {
   place: MatnPlace | null;
   /** For a `between` note: the words its neighbours leave it, ends included. */
   range: { from: MatnPlace; to: MatnPlace } | null;
+  /**
+   * The first matn word it explains, `place` being the last. Only a sharḥ that
+   * quotes its matn says where a passage starts (docs/plans/sharh-layouts.md).
+   */
+  from?: MatnPlace;
+  /**
+   * For a phrase explained inside a passage: the block that passage opens with.
+   * Null for the passage itself; absent where the layout has no passages.
+   */
+  within?: string | null;
 }
 
 export interface MatchedParagraph {
@@ -41,7 +51,8 @@ export type MatnSharhResult =
 
 /** What the owner said about a note the matcher was not sure of. */
 export type MatnSharhAnswer =
-  | { kind: 'place'; place: MatnPlace }
+  /** `from` is the first word, for a passage; a numbered note has only its last. */
+  | { kind: 'place'; place: MatnPlace; from?: MatnPlace }
   /** "None of these", with the places that were offered: it says nothing of any other. */
   | { kind: 'none'; offered: MatnPlace[] }
   /**
@@ -60,7 +71,7 @@ export interface MatnSharhChoice {
   /** The sharḥ's block the note opens with, as in `MatchedNote`. */
   noteBlockId: string;
   answer: MatnSharhAnswer;
-  /** Of the matn paragraphs the answer names. */
+  /** Of the matn paragraphs the answer names, and for a passage those between its ends. */
   matnHash: string;
   /** Of the whole note, up to the next one. */
   noteHash: string;
@@ -71,6 +82,31 @@ export interface MatnSharhChoice {
    */
   stands: boolean;
   chosenAt: number;
+}
+
+/** What a link's matches were made from: see `matchedFrom` in `MatnSharhLink`. */
+export interface MatnSharhOrigin {
+  matcher: number;
+  matn: string;
+  sharh: string;
+}
+
+/**
+ * What the owner said of a whole sharḥ after looking at a sample of its
+ * matches (docs/plans/sharh-layouts.md, Q3). It is said of one set of matches
+ * and holds only while the link's `matchedFrom` equals `of`: other texts, or
+ * another matcher, are to be looked at again. So nothing has to be turned off
+ * at a rebuild, and it holds again when the same matches are back.
+ */
+export interface MatnSharhApproval {
+  /**
+   * `right`: the notes may be shown as certain. `wrong`: one of the sample was
+   * wrong, and every note is "Not sure". `open`: the word was taken back;
+   * stored, for the reason an answer's `open` is.
+   */
+  verdict: 'right' | 'wrong' | 'open';
+  of: MatnSharhOrigin;
+  decidedAt: number;
 }
 
 /**
@@ -100,7 +136,9 @@ export interface MatnSharhLink {
    * is no matcher's number: a restore writes it on a row it brought choices to
    * from another text, so that a rebuild judges them.
    */
-  matchedFrom: { matcher: number; matn: string; sharh: string };
+  matchedFrom: MatnSharhOrigin;
+  /** Absent until the owner has said something of the whole sharḥ. */
+  approval?: MatnSharhApproval;
   /** When the owner linked the two. */
   linkedAt: number;
   /** When the row last changed. Of two copies of a row, a restore keeps the later. */
