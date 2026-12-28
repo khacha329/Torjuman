@@ -429,6 +429,13 @@ async function runQuoting(browser, base, name, viewport, colorScheme) {
   is('  Back: the list in the order it had, its phrases open', [await ids(CROWDED), await phrases.count()], [[b, a, c, d], 2]);
   is('  and nothing of it is left in the history', await page.evaluate(() => [history.state?.matnReturn ?? null, history.state?.matnReturnList ?? null]), [null, null]);
 
+  await notes(CROWDED).first().tap();
+  await block(b).waitFor();
+  await page.waitForTimeout(700);
+  await page.goBack();
+  await phrases.first().waitFor();
+  is('  the passage itself opened, and Back: its phrases still open', [await ids(CROWDED), await phrases.count()], [[b, a, c, d], 2]);
+
   // One passage under two paragraphs; one paragraph with none.
   await openAt(SPLIT);
   await tapWord(SPLIT, quotedParagraph(SPLIT).split(' ').length - 2);

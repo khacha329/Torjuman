@@ -326,9 +326,18 @@ flowchart TD
   back["Back to matn, or Back: the paragraph, its translation and list open"]
   settle["A note not sure: noteQuestions, up to 3 places<br/>retrieval/matnPlaces.ts, ui/NotePlaces.tsx"]
   answer["answerNote: the choice, in matnSharhLinks<br/>retrieval/matnLinking.ts"]
+  judged["A sharḥ that quotes its matn: approvalOf, asJudged<br/>not checked yet, right, or wrong (every note not sure)<br/>retrieval/matnChoices.ts"]
+  word["Its passages: the one of the word tapped first<br/>wordAtPoint (selection.ts), tappedFirst (matnNotes.ts)"]
+  phrases["One tap more: the phrases explained in a passage"]
   open --> notes --> tap --> leave --> sharh --> back
+  open -.-> judged -.-> notes
+  tap -.-> word -.-> phrases -.-> leave
   tap --> settle --> answer --> notes
 ```
+
+Dotted: only for a sharḥ that quotes its matn (`docs/plans/sharh-layouts.md`,
+PR 3). Its word tapped and open phrases go into the history entry with the way
+back. Nothing makes such a link before that plan's PR 4.
 
 ## Layer map
 

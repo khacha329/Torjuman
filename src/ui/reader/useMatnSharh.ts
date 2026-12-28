@@ -29,7 +29,7 @@ export type SharhLine = { kind: 'checking' } | { kind: 'problem'; message: strin
 /** What a row's sharḥ line can do. One object while the matches stay the same, so rows skip rendering. */
 export interface MatnSharhActions {
   preview: (noteBlockId: string) => NotePreview | null;
-  /** Opens the sharḥ at a note, or at a phrase of `passage`; Back returns to paragraph `from`, as it was left. */
+  /** Opens the sharḥ at a note or a phrase, `passage` being the one whose phrases are open; Back returns to paragraph `from`, as it was left. */
   open: (from: string, noteBlockId: string, passage?: string) => void;
   /** The owner has not said yet whether these matches are right (docs/plans/sharh-layouts.md, Q3). */
   unchecked: boolean;

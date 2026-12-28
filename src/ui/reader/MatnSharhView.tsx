@@ -17,7 +17,8 @@ import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 //
 // A sharḥ that quotes its matn has passages (docs/plans/sharh-layouts.md): one
 // is a note here, with the phrases explained inside it one more tap away. Until
-// the owner has approved such a sharḥ, its paragraphs say "Not checked yet".
+// the owner has said whether such a sharḥ is matched right, a paragraph with
+// notes says "Not checked yet"; called wrong, every note is not sure.
 
 const count = (notes: number) => `${notes} ${notes === 1 ? 'note' : 'notes'}`;
 
@@ -135,7 +136,13 @@ function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBl
         <ul className={single ? '' : 'border-t border-rule'}>
           {notes.map((note) => (
             <li key={note.blockId} className="border-rule not-first:border-t">
-              <Note note={note} actions={actions} onOpen={(phrase) => (phrase ? actions.open(blockId, phrase, note.blockId) : actions.open(blockId, note.blockId))} onAnswer={(given) => onAnswer(note.blockId, given)} />
+              <Note
+                note={note}
+                actions={actions}
+                phrasesWereOpen={actions.returned === blockId && actions.returnedPassage === note.blockId}
+                onOpen={(at, phrasesOpen) => actions.open(blockId, at, phrasesOpen ? note.blockId : undefined)}
+                onAnswer={(given) => onAnswer(note.blockId, given)}
+              />
             </li>
           ))}
         </ul>
@@ -152,22 +159,25 @@ function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBl
 function Note({
   note,
   actions,
+  phrasesWereOpen,
   onOpen,
   onAnswer,
 }: {
   note: ParagraphNote;
   actions: MatnSharhActions;
-  /** Opens the sharḥ at the note, or at a phrase inside it. */
-  onOpen: (phrase?: string) => void;
+  /** Back came to this paragraph, which was left with this note's phrases open. */
+  phrasesWereOpen: boolean;
+  /** Opens the sharḥ at the note, or at a phrase inside it; Back finds the phrases as they stood. */
+  onOpen: (at: string, phrasesOpen: boolean) => void;
   onAnswer: (given: MatnSharhAnswer) => Promise<void>;
 }) {
   const [asking, setAsking] = useState(false);
-  const [phrasesOpen, setPhrasesOpen] = useState(actions.returnedPassage === note.blockId);
+  const [phrasesOpen, setPhrasesOpen] = useState(phrasesWereOpen);
   const phrases = note.phrases ?? [];
   const question = asking ? actions.question(note.blockId) : null;
   return (
     <>
-      {!question && <Preview note={note} actions={actions} onOpen={() => onOpen()} />}
+      {!question && <Preview note={note} actions={actions} onOpen={() => onOpen(note.blockId, phrasesOpen)} />}
       {!question && phrases.length > 0 && (
         <button
           type="button"
@@ -183,7 +193,7 @@ function Note({
         <ul data-sharh-phrases={note.blockId} className="mr-3 mb-2 border-r-2 border-rule">
           {phrases.map((phrase) => (
             <li key={phrase.blockId} className="border-rule not-first:border-t">
-              <Preview note={phrase} actions={actions} onOpen={() => onOpen(phrase.blockId)} />
+              <Preview note={phrase} actions={actions} onOpen={() => onOpen(phrase.blockId, true)} />
             </li>
           ))}
         </ul>

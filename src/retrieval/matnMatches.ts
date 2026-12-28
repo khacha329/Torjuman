@@ -70,7 +70,8 @@ export interface MatchSummary {
 /** Null when nothing was matched: `result.kind` says why. */
 export function summarise({ result, choices }: Pick<MatnSharhLink, 'result' | 'choices'>, matn: readonly Block[]): MatchSummary | null {
   if (result.kind !== 'matched') return null;
-  const standings = result.notes.map((note) => noteStanding(note, choices));
+  // A phrase explained inside a passage is part of that note, not one more.
+  const standings = result.notes.filter((note) => !note.within).map((note) => noteStanding(note, choices));
   const matched = standings.filter(
     (standing) => standing === 'confident' || (typeof standing === 'object' && standing.kind === 'place'),
   ).length;

@@ -11513,6 +11513,10 @@ console.log('\n=== What the reader shows of a sharḥ that quotes its matn (docs
   const second = list(CROWDED)[1]!;
   check('four passages in a paragraph: in the matn’s order, each by its first words', list(CROWDED).map((note) => note.words?.replace('،', '')), crowd.map(first));
   check('  the phrases inside one of them are with it, and not notes of their own', [list(CROWDED).map((note) => note.phrases?.length), second.phrases?.map((phrase) => phrase.words.replace('،', ''))], [[0, 2, 0, 0], phraseWords]);
+  const { summarise } = await import('../src/retrieval/matnMatches');
+  const passagesOnly = { ...result, notes: result.notes.filter((note) => note.within === null) };
+  const counts = [summarise(link, matn.blocks as never), passagesOnly.notes.length < result.notes.length];
+  check('  nor counted as notes on the Library’s Sharh page', counts, [summarise({ ...link, result: passagesOnly }, matn.blocks as never), true]);
   check('a passage over two paragraphs stands under both, with the words of each', [list(SPLIT).length, list(SPLIT)[1]!.blockId === list(SPLIT + 1)[0]!.blockId, list(SPLIT)[1]!.span!.to, list(SPLIT + 1)[0]!.span!.from], [2, true, quotedParagraph(SPLIT).split(' ').length - 1, 0]);
   check('a paragraph with no passage: "missed", and the next one', under(MISSED), { kind: 'missed', blockId: list(MISSED + 1)[0]!.blockId });
   const word = second.span!.from + 2;
