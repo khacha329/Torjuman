@@ -1460,6 +1460,14 @@ Measured on two pairs counted by hand (`npm run measure:matn-sharh`,
 wrong. A match is synchronous, and on the tablet took 0.25 s and 0.65 s for the
 two pairs, so the app runs it in a worker (below).
 
+**A sharḥ that quotes its matn has a reader of its own, not yet used.**
+(`docs/plans/sharh-layouts.md`, PR 1.) `retrieval/matnQuotes.ts` is for a sharḥ
+with no numbered notes, which quotes a passage and then explains it. The signs
+that open a passage change inside one book, so none is relied on alone: every
+paragraph that opens with a quotation is looked up in the matn, and the best run
+that only moves forward decides which are passages, which are phrases of one, and
+which are mentions. Figures: `docs/plans/sharh-layouts-results.md`.
+
 **A matn's link to its sharḥ is one row, and holds the owner's choices.**
 (PR 4.) `matnSharhLinks` (version 15) is keyed by both
 Shamela IDs and, like the library's arrangement, is not per book: both books

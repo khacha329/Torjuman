@@ -11237,6 +11237,94 @@ console.log('\n=== Choices about a sharḥ’s notes, after the matches are rebu
   check('  an answer taken back: the matcher’s word again', [noteStanding(unsure, [open]), noteStanding(sure, [openSure])], ['unsure', 'confident']);
 }
 
+console.log('\n=== A sharḥ that quotes its matn (docs/plans/sharh-layouts.md, PR 1) ===');
+{
+  const { matchQuotedMatn } = await import('../src/retrieval/matnQuotes');
+  const { wordsOf } = await import('../src/retrieval/matnAlign');
+  type QuotedBook = Parameters<typeof matchQuotedMatn>[0];
+  // Invented, about a kitchen; none is from a book. # begins a heading, ^ a footnote.
+  const book = (id: string, sheets: string[][]): QuotedBook => ({
+    pages: sheets.map((_, page) => ({ id: `${id}${page}`, volume: 1, printPage: page + 1 })),
+    blocks: sheets.flatMap((lines, page) => lines.map((line, row) => ({
+      id: `${id}${page}.${row}`, pageId: `${id}${page}`,
+      type: line.startsWith('#') ? 'chapter_title' as const : line.startsWith('^') ? 'footnote' as const : 'body' as const,
+      text: line.replace(/^[#^]/, ''),
+    }))),
+  });
+  const FLOUR = 'انخل الدقيق مرتين قبل العجن ثم أضف الماء الدافئ قليلا قليلا';
+  const REST = 'واترك العجين ساعة تحت قماش مبلل حتى يتضاعف حجمه';
+  const OVEN = 'وسخن الفرن جيدا قبل الخبز فإن الفرن البارد يفسد الرغيف';
+  const SERVE = 'وقدم الخبز ساخنا مع الزيت والزعتر';
+  const matn = book('m', [['#كتاب الخبز', FLOUR, REST, OVEN, SERVE]]);
+  const ROWS = ['', FLOUR, REST, OVEN, SERVE];
+  const read = (sheets: string[][], source = matn) => {
+    const result = matchQuotedMatn(source, book('s', sheets));
+    if (result.kind !== 'matched') return { kind: result.kind, notes: [] as unknown[][], paragraphs: [] as string[] };
+    // A place as the reader would say it: the row, and the first and last words.
+    const at = ({ blockId, word }: { blockId: string; word: number }) => {
+      const row = Number(blockId.split('.')[1]);
+      return `${row} ${wordsOf(ROWS[row]!)[word]}`;
+    };
+    return {
+      kind: result.kind,
+      notes: result.notes.map((note) => [note.blockId.slice(1), note.certainty, at(note.from), at(note.place!), note.within && note.within.slice(1)]),
+      paragraphs: result.paragraphs.map((paragraph) => paragraph.status),
+    };
+  };
+  const passage = (block: string, row: number, certainty = 'confident') => {
+    const words = wordsOf(ROWS[row]!);
+    return [block, certainty, `${row} ${words[0]}`, `${row} ${words[words.length - 1]}`, null];
+  };
+  const SAID = 'هذا كلام طويل في سبب ذلك عند أهل الصنعة';
+
+  // Four books' ways of opening a passage, in one sharḥ.
+  const mixed = read([
+    [`قال المؤلف: "${FLOUR}".`, 'الشرح:', SAID],
+    [`* قوله: "${REST}":`, SAID, '* * *', `ـ[(${OVEN}) .]ـ`, `/ش/ ${SAID}`],
+    [`الموضع الثاني: قوله: ﴿${SERVE}﴾ [الخبز: ٢].`, SAID],
+  ]);
+  check('four ways of opening a passage in one book: each a certain note on its words', mixed.notes, [
+    passage('0.0', 1), passage('1.0', 2), passage('1.3', 3), passage('2.0', 4),
+  ]);
+  check('  every paragraph of the matn is noted, its title is not', mixed.paragraphs, ['absent', 'noted', 'noted', 'noted', 'noted']);
+
+  const rest = [`* قوله: "${REST}".`, SAID, `* قوله: "${OVEN}".`, SAID, `* قوله: "${SERVE}".`, SAID];
+  const phrases = read([[`* قوله: "${FLOUR}".`, SAID, '* قوله: "قبل العجن": يعني قبل أن يبتل.', '* "الماء الدافئ"، لا الحار.', ...rest]]);
+  check('phrases of a passage quoted whole stand inside it', phrases.notes.slice(0, 3), [
+    passage('0.0', 1), ['0.2', 'confident', '1 قبل', '1 العجن', '0.0'], ['0.3', 'confident', '1 الماء', '1 الدافي', '0.0'],
+  ]);
+
+  const mention = read([[`* قوله: "${FLOUR}".`, SAID, `* قوله: "${REST}".`, SAID, `* وهذا مثل قوله: "${FLOUR}".`, ...rest.slice(2)]]);
+  check('a passage quoted again later is a mention, not a note', mention.notes.map(([id]) => id), ['0.0', '0.2', '0.5', '0.7']);
+
+  const early = read([[`* قوله: "${FLOUR}".`, `وسيأتي قوله: "${SERVE}".`, SAID, ...rest]]);
+  check('a later passage named early does not pull the order forward', early.notes.map(([id]) => id), ['0.0', '0.3', '0.5', '0.7']);
+
+  const elsewhere = read([[`* قوله: "${FLOUR}".`, 'قال الشاعر: "وما كل ما يتمنى المرء يدركه في السوق".', ...rest]]);
+  check('words the matn does not have are commentary', elsewhere.notes.map(([id]) => id), ['0.0', '0.2', '0.4', '0.6']);
+
+  const unsigned = read([[`${SAID}: "${FLOUR}" كذا وكذا.`, ...rest]]);
+  check('words that fit the order with no sign before them: not sure', unsigned.notes[0], passage('0.0', 1, 'unsure'));
+  check('  and their paragraph is unsure too', unsigned.paragraphs[1], 'unsure');
+
+  const [head, tail] = [FLOUR.slice(0, FLOUR.indexOf('ثم')), FLOUR.slice(FLOUR.indexOf('ثم'))];
+  const split = read([[`* قوله: "${head}`, '^(١) حاشية المحقق.'], [`${tail}".`, SAID, ...rest]]);
+  check('a quotation left open at the end of a page is joined to the next, over the footnote', split.notes[0], passage('0.0', 1));
+
+  const variant = read([[`* قوله: "${FLOUR.replace('مرتين قبل', 'مرتين أو ثلاثا قبل').replace('الدافئ', 'الفاتر')}".`, SAID, ...rest]]);
+  check('another printing’s wording is still found', variant.notes[0], passage('0.0', 1));
+
+  const lastWord = read([['* قوله: "انخل الدقيق مرتين قليلا".', SAID, ...rest]]);
+  check('one last word further on does not stretch the place', lastWord.notes[0], ['0.0', 'confident', '1 انخل', '1 مرتين', null]);
+
+  check('too few paragraphs with a certain note: not this layout', read([[`* قوله: "${FLOUR}".`, SAID]]).kind, 'unsupported-layout');
+  check('no quotation at all', read([[SAID, SAID]]).kind, 'unsupported-layout');
+  check('an empty matn', matchQuotedMatn(book('m', []), book('s', [[`"${FLOUR}"`]])).kind, 'unsupported-layout');
+  check('numbered notes under a line are the other reader’s', read([
+    [`${FLOUR} (١)`, 'ـــــــــــــ', '(١) كلام أول.'], [`${REST} (١)`, 'ـــــــــــــ', '(١) كلام ثان.'],
+  ]).kind, 'unsupported-layout');
+}
+
 console.log('\n=== The matches made again, and what the Sharh page says of them (docs/plans/matn-sharh.md, PR 5) ===');
 {
   const { rebuildMatches, suggestSharhs, summarise, textIdentity } = await import('../src/retrieval/matnMatches');

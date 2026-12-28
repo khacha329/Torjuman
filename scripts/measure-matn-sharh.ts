@@ -4,6 +4,8 @@
 //
 //   npm run measure:matn-sharh            both pairs
 //   npm run measure:matn-sharh -- 1       one pair, with its peak memory
+//   npm run measure:matn-sharh -- quotes  the two sharḥs that quote their matn
+//                                         (matnQuotes.ts, docs/plans/sharh-layouts.md)
 //
 // Owner's PC only: turath's book files and the hand counts are in
 // local-data/matn-sharh/, which is gitignored. What is printed holds block ids
@@ -33,15 +35,16 @@ interface Counted {
   to: number;
 }
 
-const only = process.argv[2] ? Number(process.argv[2]) : null;
+const quotes = process.argv[2] === 'quotes';
+const only = process.argv[2] && !quotes ? Number(process.argv[2]) : null;
 const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
-const book = (id: number) => loadTurath(id, String(id), '', 'matn-sharh/books');
+const book = (id: number, folder = 'matn-sharh') => loadTurath(id, String(id), '', `${folder}/books`);
 const input = (loaded: LoadedBook) => ({ blocks: loaded.blocks, pages: [...loaded.pages.values()] });
 /** The hand count names a block «page:row», as its id ends. */
 const short = (id: string) => id.split(':p')[1];
 
 mkdirSync(OUT, { recursive: true });
-for (const { pair, matn, sharh, counted } of PAIRS.filter((entry) => only === null || entry.pair === only)) {
+for (const { pair, matn, sharh, counted } of PAIRS.filter((entry) => !quotes && (only === null || entry.pair === only))) {
   const [matnBook, sharhBook] = [input(book(matn)), input(book(sharh))];
   globalThis.gc?.();
   const before = process.memoryUsage.rss();
@@ -103,4 +106,46 @@ for (const { pair, matn, sharh, counted } of PAIRS.filter((entry) => only === nu
   console.log(`matn paragraphs ${result.paragraphs.length}: ${['noted', 'unsure', 'printed', 'absent'].map(status).join(', ')}`);
   console.log(`  ${odd.join('\n  ')}`);
   writeFileSync(join(OUT, `pair${pair}.json`), JSON.stringify(result, null, 1));
+}
+
+// The sharḥs that quote their matn. 11250 is the one the rules were tuned on, so
+// its figures flatter; 22934 was counted, and run once, after they were frozen.
+const LAYOUTS = join(process.cwd(), 'local-data', 'sharh-layouts');
+for (const sharh of quotes ? [11250, 22934] : []) {
+  const { matchQuotedMatn } = await import('../src/retrieval/matnQuotes');
+  const [matnBook, sharhBook] = [input(book(18098, 'sharh-layouts')), input(book(sharh, 'sharh-layouts'))];
+  const started = performance.now();
+  const result = matchQuotedMatn(matnBook, sharhBook);
+  const took = Math.round(performance.now() - started);
+  if (result.kind !== 'matched') throw new Error(`${sharh}: ${result.kind}`);
+  const starts = new Map<string, number>();
+  let words = 0;
+  for (const block of matnBook.blocks) {
+    if (block.type === 'footnote') continue;
+    starts.set(block.id, words);
+    words += matnFold(block.text).split(' ').filter(Boolean).length;
+  }
+  const at = (place: { blockId: string; word: number }) => starts.get(place.blockId)! + place.word;
+  // One counted passage: its block, and its first and last words over the whole matn.
+  const gold = JSON.parse(readFileSync(join(LAYOUTS, `gold.${sharh}.json`), 'utf8')) as { note: string; paragraphs: string[]; from: number; to: number }[];
+  const passages = new Map(result.notes.filter((note) => !note.within).map((note) => [short(note.blockId), note]));
+  const count = { right: 0, wrong: 0, unsureRight: 0, unsureWrong: 0, missed: 0, paragraph: 0 };
+  for (const { note: id, paragraphs, from, to } of gold) {
+    const note = passages.get(id);
+    if (!note) {
+      count.missed++;
+      continue;
+    }
+    if ([note.from, note.place!].every((place) => paragraphs.includes(short(place.blockId)))) count.paragraph++;
+    const right = at(note.from) >= from - 2 && at(note.place!) >= from - 1 && at(note.place!) <= to + 2;
+    count[note.certainty === 'confident' ? (right ? 'right' : 'wrong') : right ? 'unsureRight' : 'unsureWrong']++;
+  }
+  const known = new Set(gold.map(({ note }) => note));
+  console.log(`\n=== matn 18098, sharḥ ${sharh}, in ${took} ms ===`);
+  console.log(`counted ${gold.length}, passages found ${passages.size}, phrases ${result.notes.length - passages.size}`);
+  console.log(`confident and right ${count.right} (${((100 * count.right) / gold.length).toFixed(1)}%), confident and wrong ${count.wrong}`);
+  console.log(`not sure: right ${count.unsureRight}, wrong ${count.unsureWrong}; never found ${count.missed}`);
+  console.log(`right paragraph ${count.paragraph} of ${gold.length - count.missed} found`);
+  console.log(`not in the count, to read by hand: ${[...passages.keys()].filter((id) => !known.has(id)).join(' ')}`);
+  writeFileSync(join(OUT, `quotes-${sharh}.json`), JSON.stringify(result, null, 1));
 }

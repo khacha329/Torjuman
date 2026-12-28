@@ -69,14 +69,14 @@ export const wordsOf = (text: string) => matnFold(text).split(' ').filter(Boolea
 // ---------------------------------------------------------------------------
 
 /** A folded word, with the و or ف that may be joined to it taken off. */
-interface Word {
+export interface Word {
   text: string;
   bare: string;
 }
-const wordFor = (text: string): Word => ({ text, bare: text.replace(/^[وف]/, '') });
+export const wordFor = (text: string): Word => ({ text, bare: text.replace(/^[وف]/, '') });
 
 /** 2 the same word, 1.5 but for a joined و or ف, 1 but for one letter, -1.5 another word. */
-function likeness(a: Word, b: Word): number {
+export function likeness(a: Word, b: Word): number {
   if (a.text === b.text) return 2;
   if (a.bare === b.bare && a.bare.length > 1) return 1.5;
   const [x, y] = [a.text, b.text];
