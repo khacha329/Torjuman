@@ -17,6 +17,7 @@ import type {
   LibraryFolder,
   MasalaAnswer,
   MasalaCard,
+  MasalaQuestion,
   MatnSharhLink,
   Page,
   QulCompilation,
@@ -152,6 +153,7 @@ import {
   putLibraryFolder,
   putMarks,
   putMasalaCard,
+  replaceMasalaQuestion,
   putMatnSharhLink,
   putShareVisit,
   deleteShareVisit,
@@ -650,6 +652,10 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async addMasalaAnswer(id: string, answer: MasalaAnswer): Promise<void> {
     return addMasalaAnswer(this.lazyHandle, id, answer);
+  }
+
+  async replaceMasalaQuestion(id: string, was: MasalaQuestion, question: MasalaQuestion, editedAt?: number): Promise<boolean> {
+    return replaceMasalaQuestion(this.lazyHandle, id, was, question, editedAt);
   }
 
   async deleteMasalaCard(id: string): Promise<void> {

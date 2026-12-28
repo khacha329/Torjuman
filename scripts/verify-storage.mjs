@@ -704,10 +704,12 @@ const JOINED_MASALA = [
   // the second asking of that review, known, known: 7 days after day 5.
   [['masala-1', 'سؤال الملف', false, [1, 'forgot'], [1.01, 'knew'], [2, 'knew'], [5, 'knew']], 12],
   // This tablet's later edit. Known on day 1 (the file's), then partly on day 3
-  // (here): the 3-day step again.
-  [['masala-2', 'باب المثال: masala-2', false, [1, 'knew'], [3, 'partly']], 6],
+  // (here): the 3-day step again. The question is the file's: here it was still the heading.
+  [['masala-2', 'What of the second?', false, [1, 'knew'], [3, 'partly']], 6],
   // Only in the file, and only here.
   [['masala-3', 'What is the ruling?', false], 1],
+  // Never edited: the question fetched here is not lost to the file's heading.
+  [['masala-4', 'What of the fourth?', false], 1],
   [['masala-own', 'باب المثال: masala-own', false, [1, 'knew']], 4],
 ];
 

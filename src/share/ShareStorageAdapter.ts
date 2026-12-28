@@ -543,6 +543,10 @@ export class ShareStorageAdapter implements StorageAdapter {
   addMasalaAnswer = ignored;
   deleteMasalaCard = ignored;
 
+  async replaceMasalaQuestion(): Promise<boolean> {
+    return false;
+  }
+
   // -------------------------------------------- confirmed ḥadīth, per passage
 
   /**
