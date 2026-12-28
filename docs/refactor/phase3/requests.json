@@ -13702,6 +13702,236 @@
       }
     },
     {
+      "id": "masala-question.success",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.\\n\\nYou are given the chapter's heading, when there is one, and the passage. […] stands where a verse or a ḥadīth was taken out.\\n\\nWrite ONE short question in English that the passage answers:\\n- At most 20 words, one sentence, ending with a question mark.\\n- It must name its subject, so that it makes sense without the passage. Never write \\\"the passage\\\", \\\"the text\\\" or \\\"the author\\\".\\n- It must not state the ruling, or give it away. Write \\\"What is the ruling on …?\\\", \\\"When is … required?\\\", \\\"What breaks …?\\\", not \\\"Why is … forbidden?\\\" and not a question whose answer is yes or no.\\n- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.\\n- Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.\\n- When the passage holds several points, ask about the main one.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Heading: باب السقي […]\\n\\nRuling: لا يسقى النخل بعد المطر إلا أن تجف التربة\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"OBJECT\",\"properties\":{\"question\":{\"type\":\"STRING\"}},\"required\":[\"question\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "text": "What is the ruling on سقي النخل after rain?",
+          "problem": null,
+          "model": "gemini-3.5-flash-lite",
+          "usage": {
+            "inputTokens": 412,
+            "outputTokens": 38,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "masala-question.another",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.\\n\\nYou are given the chapter's heading, when there is one, and the passage. […] stands where a verse or a ḥadīth was taken out.\\n\\nWrite ONE short question in English that the passage answers:\\n- At most 20 words, one sentence, ending with a question mark.\\n- It must name its subject, so that it makes sense without the passage. Never write \\\"the passage\\\", \\\"the text\\\" or \\\"the author\\\".\\n- It must not state the ruling, or give it away. Write \\\"What is the ruling on …?\\\", \\\"When is … required?\\\", \\\"What breaks …?\\\", not \\\"Why is … forbidden?\\\" and not a question whose answer is yes or no.\\n- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.\\n- Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.\\n- When the passage holds several points, ask about the main one.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Heading: باب السقي […]\\n\\nRuling: لا يسقى النخل بعد المطر إلا أن تجف التربة\\n\\nThe student did not want this question. Ask a different one, not these words again: What is the ruling on سقي النخل after rain?\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"OBJECT\",\"properties\":{\"question\":{\"type\":\"STRING\"}},\"required\":[\"question\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "text": "When may النخل be watered after rain?",
+          "problem": null,
+          "model": "gemini-3.5-flash-lite",
+          "usage": {
+            "inputTokens": 412,
+            "outputTokens": 38,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "masala-question.copies-the-book",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.\\n\\nYou are given the chapter's heading, when there is one, and the passage. […] stands where a verse or a ḥadīth was taken out.\\n\\nWrite ONE short question in English that the passage answers:\\n- At most 20 words, one sentence, ending with a question mark.\\n- It must name its subject, so that it makes sense without the passage. Never write \\\"the passage\\\", \\\"the text\\\" or \\\"the author\\\".\\n- It must not state the ruling, or give it away. Write \\\"What is the ruling on …?\\\", \\\"When is … required?\\\", \\\"What breaks …?\\\", not \\\"Why is … forbidden?\\\" and not a question whose answer is yes or no.\\n- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.\\n- Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.\\n- When the passage holds several points, ask about the main one.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Heading: باب السقي […]\\n\\nRuling: لا يسقى النخل بعد المطر إلا أن تجف التربة\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"OBJECT\",\"properties\":{\"question\":{\"type\":\"STRING\"}},\"required\":[\"question\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "text": "What if يسقى النخل بعد المطر?",
+          "problem": "it repeats the book’s own words",
+          "model": "gemini-3.5-flash-lite",
+          "usage": {
+            "inputTokens": 412,
+            "outputTokens": 38,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "masala-question.not-a-string",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.\\n\\nYou are given the chapter's heading, when there is one, and the passage. […] stands where a verse or a ḥadīth was taken out.\\n\\nWrite ONE short question in English that the passage answers:\\n- At most 20 words, one sentence, ending with a question mark.\\n- It must name its subject, so that it makes sense without the passage. Never write \\\"the passage\\\", \\\"the text\\\" or \\\"the author\\\".\\n- It must not state the ruling, or give it away. Write \\\"What is the ruling on …?\\\", \\\"When is … required?\\\", \\\"What breaks …?\\\", not \\\"Why is … forbidden?\\\" and not a question whose answer is yes or no.\\n- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.\\n- Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.\\n- When the passage holds several points, ask about the main one.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Heading: باب السقي […]\\n\\nRuling: لا يسقى النخل بعد المطر إلا أن تجف التربة\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"OBJECT\",\"properties\":{\"question\":{\"type\":\"STRING\"}},\"required\":[\"question\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "text": "",
+          "problem": "it is not in English",
+          "model": "gemini-3.5-flash-lite",
+          "usage": {
+            "inputTokens": 412,
+            "outputTokens": 38,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "masala-question.recitation",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.\\n\\nYou are given the chapter's heading, when there is one, and the passage. […] stands where a verse or a ḥadīth was taken out.\\n\\nWrite ONE short question in English that the passage answers:\\n- At most 20 words, one sentence, ending with a question mark.\\n- It must name its subject, so that it makes sense without the passage. Never write \\\"the passage\\\", \\\"the text\\\" or \\\"the author\\\".\\n- It must not state the ruling, or give it away. Write \\\"What is the ruling on …?\\\", \\\"When is … required?\\\", \\\"What breaks …?\\\", not \\\"Why is … forbidden?\\\" and not a question whose answer is yes or no.\\n- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.\\n- Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.\\n- When the passage holds several points, ask about the main one.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Heading: باب السقي […]\\n\\nRuling: لا يسقى النخل بعد المطر إلا أن تجف التربة\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"OBJECT\",\"properties\":{\"question\":{\"type\":\"STRING\"}},\"required\":[\"question\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "stopped",
+          "message": "Gemini stopped because the reply reproduced a known text too closely (RECITATION). Classical books trigger this.",
+          "retryAfterSeconds": null,
+          "raw": null,
+          "stopReason": "RECITATION",
+          "usage": {
+            "inputTokens": 180,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "masala-question.429",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.\\n\\nYou are given the chapter's heading, when there is one, and the passage. […] stands where a verse or a ḥadīth was taken out.\\n\\nWrite ONE short question in English that the passage answers:\\n- At most 20 words, one sentence, ending with a question mark.\\n- It must name its subject, so that it makes sense without the passage. Never write \\\"the passage\\\", \\\"the text\\\" or \\\"the author\\\".\\n- It must not state the ruling, or give it away. Write \\\"What is the ruling on …?\\\", \\\"When is … required?\\\", \\\"What breaks …?\\\", not \\\"Why is … forbidden?\\\" and not a question whose answer is yes or no.\\n- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.\\n- Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.\\n- When the passage holds several points, ask about the main one.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Heading: باب السقي […]\\n\\nRuling: لا يسقى النخل بعد المطر إلا أن تجف التربة\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"OBJECT\",\"properties\":{\"question\":{\"type\":\"STRING\"}},\"required\":[\"question\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "api",
+          "message": "Gemini API error: Resource has been exhausted.",
+          "retryAfterSeconds": null,
+          "raw": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "masala-question.fetch-throws",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.\\n\\nYou are given the chapter's heading, when there is one, and the passage. […] stands where a verse or a ḥadīth was taken out.\\n\\nWrite ONE short question in English that the passage answers:\\n- At most 20 words, one sentence, ending with a question mark.\\n- It must name its subject, so that it makes sense without the passage. Never write \\\"the passage\\\", \\\"the text\\\" or \\\"the author\\\".\\n- It must not state the ruling, or give it away. Write \\\"What is the ruling on …?\\\", \\\"When is … required?\\\", \\\"What breaks …?\\\", not \\\"Why is … forbidden?\\\" and not a question whose answer is yes or no.\\n- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.\\n- Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.\\n- When the passage holds several points, ask about the main one.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Heading: باب السقي […]\\n\\nRuling: لا يسقى النخل بعد المطر إلا أن تجف التربة\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"OBJECT\",\"properties\":{\"question\":{\"type\":\"STRING\"}},\"required\":[\"question\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "network",
+          "message": "Could not reach the Gemini API. Check the network connection.",
+          "retryAfterSeconds": null,
+          "raw": null,
+          "condition": "unreachable"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
       "id": "anthropic.translate.schema-not-met",
       "requests": [
         {

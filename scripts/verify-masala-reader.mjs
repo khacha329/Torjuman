@@ -131,9 +131,21 @@ async function run(browser, base, name, viewport, colorScheme) {
   const is = (label, actual, expected) => check(name, label, actual, expected);
   page.on('pageerror', (error) => is('no error on the page', error.message, null));
   const asked = [];
+  // What Gemini words a saved card's question as. Null: it cannot be reached.
+  let wording = null;
+  const questions = [];
   await page.route((url) => !url.href.startsWith(base), (route) => {
     const request = route.request();
     if (!request.url().includes('generativelanguage') || request.method() !== 'POST') return route.abort();
+    if (!request.url().includes(':stream')) {
+      if (wording === null) return route.abort();
+      questions.push({ url: request.url(), body: request.postData() });
+      return route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ question: wording }) }] }, finishReason: 'STOP' }], usageMetadata: {} }),
+      });
+    }
     asked.push(request.url());
     return route.fulfill(reply);
   });
@@ -240,7 +252,7 @@ async function run(browser, base, name, viewport, colorScheme) {
   is('stored in order, with what each is', (await cards())[1].paragraphs.map(({ blockId, role }) => [blockId, role]), [
     [idOf(RULING), 'ruling'], [idOf(VERSE), 'evidence'], [idOf(MORE), 'ruling'],
   ]);
-  is('  saving asked a model for nothing', asked.length, requests);
+  is('  saving translated nothing, and Gemini out of reach leaves the heading', [asked.length - requests, (await cards())[1].question.from], [0, 'heading']);
   await page.waitForTimeout(300);
   await shot('04-saved');
 
@@ -295,6 +307,38 @@ async function run(browser, base, name, viewport, colorScheme) {
   await block(RULING).tap();
   await line(RULING).waitFor();
   is('  and not under the first', await said(RULING), ['Save masʾala']);
+
+  // Gemini's question, for a card just saved and for the two that wait since it was out of reach.
+  wording = 'How often are young النخل watered?';
+  await open();
+  await block(MORE).tap();
+  await line(MORE).getByRole('button').tap();
+  await inSheet('Add previous').tap();
+  await inSheet('Save').tap();
+  await sheet.waitFor({ state: 'detached' });
+  const deadline = Date.now() + 15_000;
+  while ((await cards()).some((card) => card.question.from !== 'model') && Date.now() < deadline) await page.waitForTimeout(100);
+  is('Gemini’s question: on the card just saved, and on those saved before; no edit', (await cards()).map((card) => [card.question.text, card.question.from, card.updatedAt === card.createdAt]),
+    Array(3).fill([wording, 'model', true]));
+  is('  one request each, the key not in the address', [questions.length, questions.some(({ url }) => url.includes('not-a-real-key'))], [3, false]);
+  const sent = questions.map(({ body }) => body).find((body) => body.includes(PARAGRAPHS[MORE][1]));
+  is('  the verse was cut out of what was sent', [sent.includes('والدليل: […]'), questions.some(({ body }) => body.includes('هنا موضع الآية'))], [true, false]);
+  await line(MORE).getByRole('button').tap();
+  await sheet.waitFor();
+  is('  on its card without opening the book again, and said whose it is', [await sheet.locator('[data-masala-question]').textContent(), await sheet.getByText('Question by Gemini').count()], [wording, 1]);
+  is('  read from the left', await sheet.locator('[data-masala-question]').evaluate((element) => getComputedStyle(element).direction), 'ltr');
+  await shot('07-question');
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await inSheet('Edit question').tap();
+  is('Edit question, cancelled: as it was', (await cards()).at(-1).question.from, 'model');
+  page.once('dialog', (dialog) => dialog.accept('When are they watered?'));
+  await inSheet('Edit question').tap();
+  await sheet.getByText('When are they watered?').waitFor();
+  is('  worded by the owner: an edit, and no longer Gemini’s', [
+    (await cards()).at(-1).question, (await cards()).at(-1).updatedAt > (await cards()).at(-1).createdAt, await sheet.getByText('Question by Gemini').count(),
+  ], [{ text: 'When are they watered?', from: 'owner' }, true, 0]);
+  await inSheet('Close').tap();
+  await sheet.waitFor({ state: 'detached' });
 
   is('nothing is wider than the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.getByRole('button', { name: 'Study', exact: true }).tap();

@@ -114,6 +114,14 @@ export function excerptMaxTokens(model: string): number {
 export const GEMINI_EXCERPT_MAX_OUTPUT_TOKENS = 4000;
 
 /**
+ * Gemini's `maxOutputTokens` for a saved masʾala's question
+ * (masala/question.ts), which is one line. The excerpt's figure, for its
+ * reason: what a thinking model spends before the line may count in it. A reply
+ * cut off there leaves the card its heading.
+ */
+export const MASALA_QUESTION_MAX_OUTPUT_TOKENS = 4000;
+
+/**
  * Explain runs on Claude even when the active profile is on Gemini: its one
  * request (translation/explain.ts) is written for Claude's tool use, and the
  * owner's order of 2026-12-02 keeps the paid reading on Claude. And it runs

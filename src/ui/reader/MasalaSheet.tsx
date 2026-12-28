@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { useApp } from '../../app/AppContext';
 import type { Block, MasalaCard, MasalaParagraph } from '../../types';
 import { Button } from '../kit';
 import { AnchoredPanel } from './AnchoredPanel';
 import { askedWhen } from './MasalaLine';
-import { MasalaWords, printedPlace, SavedWordsNotice } from './MasalaWords';
+import { MasalaQuestionText, MasalaWords, printedPlace, promptForQuestion, SavedWordsNotice } from './MasalaWords';
 import type { Masala } from './useMasala';
 
 // The sheet a masʾala is saved from, and the one its card opens in
-// (docs/plans/masala-cards.md, PR 2). No text box in either: the question and
-// the answer are the book's words.
+// (docs/plans/masala-cards.md, PR 2). No text box in either: nothing has to be
+// typed. "Edit question" is for an owner who wants to.
 
 const problem = (what: string, cause: unknown) => `${what}: ${cause instanceof Error ? cause.message : String(cause)}`;
 
@@ -120,7 +121,17 @@ function SavedMasala({ masala, card, anchor }: { masala: Masala; card: MasalaCar
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const place = printedPlace(card);
+  const { storage } = useApp();
 
+  const edit = async () => {
+    setFailed(null);
+    try {
+      // The card here is drawn again by `onQuestion`.
+      await promptForQuestion(storage, card);
+    } catch (cause) {
+      setFailed(problem('Could not change the question', cause));
+    }
+  };
   const remove = async () => {
     setBusy(true);
     setFailed(null);
@@ -163,16 +174,19 @@ function SavedMasala({ masala, card, anchor }: { masala: Masala; card: MasalaCar
               <Button onClick={() => setAsking(false)}>Keep</Button>
             </>
           ) : (
-            <Button variant="danger" onClick={() => setAsking(true)}>
-              Delete…
-            </Button>
+            <>
+              <Button onClick={() => void edit()}>Edit question</Button>
+              <Button variant="danger" onClick={() => setAsking(true)}>
+                Delete…
+              </Button>
+            </>
           )}
         </div>
       }
     >
       <div className="mx-auto max-w-2xl px-3 py-3">
         <p className="text-xs font-medium text-muted">Question</p>
-        <MasalaWords text={card.question.text} strong />
+        <MasalaQuestionText question={card.question} />
         <ul className="mt-2 flex flex-col gap-2">
           {card.paragraphs.map((paragraph) => {
             const found = masala.placeOf(paragraph);

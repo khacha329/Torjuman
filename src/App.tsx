@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AppProvider } from './app/AppContext';
 import { secrets } from './services/secrets';
+import { MasalaQuestions } from './app/masalaQuestions';
 import { navigate, useRoute } from './app/router';
 import { ThemeSync } from './app/theme';
 import { LibraryScreen } from './ui/LibraryScreen';
@@ -121,6 +122,8 @@ export function App() {
           own effects run and before the first screen is painted. It renders
           nothing. */}
       <ThemeSync />
+      {/* Asks for the questions of saved masāʾil on any screen. Renders nothing. */}
+      <MasalaQuestions />
       <Routes />
       {/* Outside Routes on purpose: an update notice must not disappear
           because the reader navigated to Settings. */}

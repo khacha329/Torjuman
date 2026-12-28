@@ -123,7 +123,7 @@ flowchart TD
   cached -- "not found" --> cloud --> quick --> view
   ahead --> cloud
   view --> keep --> cards
-  masala["Save masʾala: useMasala, MasalaSheet (ui/reader/)<br/>the book's words, nothing typed or sent: masala/draft.ts"]
+  masala["Save masʾala: useMasala, MasalaSheet (ui/reader/)<br/>the book's words, nothing typed: masala/draft.ts"]
   masalaStore["storage.putMasalaCard: masalaCards store"]
   tap -- "a paragraph, with or without a key" --> masala --> masalaStore
   review["Library: Review · n, ReviewScreen (ui/review/)<br/>which cards, in what order: reviewQueue, dueDay (masala/review.ts)"]
@@ -131,6 +131,9 @@ flowchart TD
   inBook["Open in the book: openFromReview (ui/reader/returnPlace.ts),<br/>Back to review, or Back"]
   masalaStore -- "the day after" --> review -- "Forgot, Partly, Knew it" --> answered --> review
   review --> inBook --> review
+  question["Gemini's question: MasalaQuestions (app/masalaQuestions.ts),<br/>prose only, checked: masala/question.ts"]
+  masalaStore -- "still the heading, online, with a key" --> question -- "storage.replaceMasalaQuestion" --> masalaStore
+  review -- "Another question" --> question
   subgraph vowels["Machine vowelling (Experimental features, Machine vowelling, Show vowelling)"]
     pieces["tashkilEligible, tashkilPieces: scripture left as printed<br/>translation/tashkil.ts"]
     req["requestTashkil (Gemini)"]
@@ -343,7 +346,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-30 directories under `src/`, 168 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+30 directories under `src/`, 170 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -421,6 +424,7 @@ flowchart TB
   root --> ui_share
   app --> catalog
   app --> ingest
+  app --> masala
   app --> platform_device
   app --> platform_http
   app --> platform_storage
@@ -544,7 +548,7 @@ flowchart TB
 | Directory | Layer | Imports (_t_: types only) |
 | --- | --- | --- |
 | `(root)` | 4 | app, services, ui, ui/reader, ui/review, ui/settings, ui/share |
-| `app` | 3 | catalog, ingest, lib, platform/device, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
+| `app` | 3 | catalog, ingest, lib, masala, platform/device, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
 | `biography` | 2 | platform/storage _t_, retrieval, services, types _t_ |
 | `catalog` | 2 | ingest, platform/http _t_, platform/storage _t_, services, types _t_ |
 | `components` | 1 | nothing |
@@ -553,7 +557,7 @@ flowchart TB
 | `lib` | 0 | types _t_ |
 | `library` | 2 | dictionary, lib, platform/http, platform/storage, quran, services, share, types _t_ |
 | `madhhab` | 2 | lib, types _t_ |
-| `masala` | 2 | translation, types _t_ |
+| `masala` | 2 | lib, translation, types _t_ |
 | `platform/device` | 1 | nothing |
 | `platform/http` | 1 | nothing |
 | `platform/storage` | 1 | lib, types _t_ |

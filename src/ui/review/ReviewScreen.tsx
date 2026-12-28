@@ -1,18 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { anotherQuestion, onQuestion, useCanAsk } from '../../app/masalaQuestions';
 import { hrefFor } from '../../app/router';
 import { placesOf } from '../../masala/draft';
 import { daysAfter, reviewQueue, studyDay, type Asking } from '../../masala/review';
-import type { Block, Book, MasalaCard, MasalaGrade, MasalaParagraph, TranslationCard } from '../../types';
+import type { Block, Book, MasalaCard, MasalaGrade, MasalaParagraph, MasalaQuestion, TranslationCard } from '../../types';
 import { Button, LinkButton, TopBar } from '../kit';
 import { inDays } from '../reader/MasalaLine';
-import { MasalaWords, printedPlace, SavedWordsNotice } from '../reader/MasalaWords';
+import { MasalaQuestionText, MasalaWords, printedPlace, promptForQuestion, SavedWordsNotice } from '../reader/MasalaWords';
 import { openFromReview } from '../reader/returnPlace';
 import { StoredTranslation } from './StoredTranslation';
 
 // Review (docs/plans/masala-cards.md, PR 3): the masāʾil due today, one at a
 // time. The question; the book's own words, when asked for; then how it went.
-// Nothing is typed, and nothing is sent: it works with no key and no network.
+// Nothing has to be typed, and it works with no key and no network: only
+// "Another question", when pressed, sends anything.
 //
 // Each answer is stored as it is given, and what is still to ask is read from
 // the answers (`reviewQueue`), so leaving half-way loses nothing. The card on
@@ -96,6 +98,13 @@ export function ReviewScreen() {
     };
   }, [storage]);
 
+  // A question that comes from Gemini meanwhile is for the card's next asking:
+  // the one on screen changes only when the owner has asked for it.
+  useEffect(
+    () => onQuestion((id, question) => setCards((was) => was && was.map((card) => (card.id === id ? { ...card, question } : card)))),
+    [],
+  );
+
   const step = shown?.step;
   useLayoutEffect(() => {
     settled.current = false;
@@ -173,6 +182,9 @@ export function ReviewScreen() {
               shown={shown}
               book={book}
               read={read}
+              onQuestion={(question) =>
+                setShown((now) => (now?.card.id === shown.card.id ? { ...now, card: { ...now.card, question } } : now))
+              }
               onEvidence={() => settled.current && show({ ...shown, step: 'evidence' })}
             />
           )}
@@ -218,12 +230,14 @@ function Card({
   shown: { card, again, step },
   book,
   read,
+  onQuestion,
   onEvidence,
 }: {
   shown: Shown;
   /** Null when the book is no longer in the library. */
   book: Book | null;
   read: ReadBook | null;
+  onQuestion: (question: MasalaQuestion) => void;
   onEvidence: () => void;
 }) {
   const { settings } = useApp();
@@ -257,7 +271,7 @@ function Card({
   return (
     <article data-review-card={card.id}>
       {again && <p className="mb-3 text-sm text-muted">Asked once more, because you forgot it. Its date stays tomorrow.</p>}
-      <MasalaWords text={card.question.text} strong fontSize={settings.fontSize} />
+      <MasalaQuestionText question={card.question} fontSize={settings.fontSize} />
       <p dir="rtl" className="arabic px-3 text-right text-sm text-muted">
         {/* The book's own heading already begins the question it stands in. */}
         {[card.bookTitle, card.question.from !== 'heading' && card.chapter].filter(Boolean).join(' · ')}
@@ -295,9 +309,51 @@ function Card({
               </p>
             )}
           </div>
+          <QuestionTools card={card} onQuestion={onQuestion} />
         </>
       )}
     </article>
+  );
+}
+
+/** For a question that is poor or gives the answer away. Under the answer, where that shows. */
+function QuestionTools({ card, onQuestion }: { card: MasalaCard; onQuestion: (question: MasalaQuestion) => void }) {
+  const { storage } = useApp();
+  const canAsk = useCanAsk();
+  const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  const change = async (get: () => Promise<MasalaQuestion | null>, what: string) => {
+    setAsking(true);
+    setFailed(null);
+    try {
+      const question = await get();
+      if (question) onQuestion(question);
+    } catch (cause) {
+      setFailed(problem(what, cause));
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 border-t border-rule pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {canAsk && (
+          <Button disabled={asking} onClick={() => void change(() => anotherQuestion(storage, card.id), 'No other question')}>
+            {asking ? 'Asking Gemini…' : 'Another question'}
+          </Button>
+        )}
+        <Button variant="ghost" disabled={asking} onClick={() => void change(() => promptForQuestion(storage, card), 'Could not change the question')}>
+          Edit question
+        </Button>
+      </div>
+      {failed && (
+        <p role="alert" className="mt-2 text-sm text-danger-text">
+          {failed}
+        </p>
+      )}
+    </div>
   );
 }
 

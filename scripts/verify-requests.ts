@@ -2602,6 +2602,29 @@ await scenario(
   },
 );
 
+// ------------------------------------------ a saved masʾala's question
+//
+// masala/question.ts (docs/plans/masala-cards.md, PR 4): one small request on
+// the quick model through `askGemini`. The heading's verse is cut out here; the
+// paragraphs' are before (`proseOf`, npm run verify:masala). Invented text.
+const { askQuestion } = await import('../src/masala/question');
+const RAIN = 'لا يسقى النخل بعد المطر إلا أن تجف التربة';
+const questionFor = (before?: string) => () =>
+  askQuestion({
+    apiKey: GEMINI_KEY,
+    card: { chapter: 'باب السقي ﴿موضع آية﴾', paragraphs: [{ blockId: 'b1', text: RAIN, role: 'ruling' }] },
+    prose: `Ruling: ${RAIN}`,
+    before,
+  });
+const questionReply = (question: unknown) => geminiJsonReply(JSON.stringify({ question }));
+await scenario('masala-question.success', [questionReply(' What is the ruling on سقي النخل\nafter rain? ')], questionFor());
+await scenario('masala-question.another', [questionReply('When may النخل be watered after rain?')], questionFor('What is the ruling on سقي النخل after rain?'));
+await scenario('masala-question.copies-the-book', [questionReply('What if يسقى النخل بعد المطر?')], questionFor());
+await scenario('masala-question.not-a-string', [questionReply(7)], questionFor());
+await scenario('masala-question.recitation', [tashkilReply('', 'RECITATION')], questionFor());
+await scenario('masala-question.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], questionFor());
+await scenario('masala-question.fetch-throws', [CONNECTION_FAILURE], questionFor());
+
 // ------------------------------------------ the schema never matched
 //
 // Sonnet 5.6 and Opus 5.6 can end a strict tool's reply with

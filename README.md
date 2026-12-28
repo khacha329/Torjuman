@@ -2189,12 +2189,12 @@ a name inside a verse is not marked. It takes no taps. Checked by
 
 ### Masāʾil saved to be asked again
 
-(`docs/plans/masala-cards.md`, PRs 1 to 3.) In Reading mode the last line under an open paragraph is "Save
+(`docs/plans/masala-cards.md`, PRs 1 to 4.) In Reading mode the last line under an open paragraph is "Save
 masʾala" (`ui/reader/useMasala.ts`, `MasalaLine.tsx`, `MasalaSheet.tsx`). Its sheet
 holds that paragraph, takes the ones before and after it up to the next heading,
-and says of each whether it is the ruling or its evidence. Nothing is typed and
-nothing is sent: the question is the chapter's heading and the ruling's first
-three words (`masala/draft.ts`). A paragraph opens for this line alone, so it can
+and says of each whether it is the ruling or its evidence. Nothing has to be
+typed, and saving needs nothing sent: the question is the chapter's heading and the
+ruling's first three words (`masala/draft.ts`), until Gemini has worded one. A paragraph opens for this line alone, so it can
 be saved with no key, no network and whatever a tap shows. Headings and footnotes
 offer none, and a shared view never does. Once saved the line says when the card
 is asked, and opens it, to read or delete. The card is found again by its
@@ -2215,6 +2215,20 @@ keeps the card, as far as it was open, in Review's own history entry, so
 Android's Back and the reader's "Back to review" return to it. Opened from the
 Library, or on a later day, Review starts with a question.
 
+**Gemini's question** (`masala/question.ts`, `app/masalaQuestions.ts`). While the app
+is open and online with a Gemini key, on any screen but a shared one, the cards that
+still ask with the heading are sent one at a time to the quick model: the heading and
+the paragraphs' prose. Verses, ḥadīth and whatever stands in quotation marks are cut out
+first, for many books print a ḥadīth with no other mark. Where they are is read from the
+book as it stands, so of a card whose book is gone, or whose words have changed, nothing
+is sent. What comes back must be one question in English that repeats no four words of the
+passage in a row. Otherwise the heading stays, marked `refused`, so that the card is not
+asked for again at every opening. A lost network, a rejected key or a busy model marks
+nothing and is tried again at the next opening or save. Nobody has read the question
+before it is asked, so it says "Question by Gemini". "Another question", under a shown
+answer in Review, asks for a different one; "Edit question", there and on the card in the
+reader, is the owner's own wording, and never needed.
+
 `masalaCards` (version 17) holds a question, the paragraphs
 copied from the book, and every answer given. Like a matn's link it is not per
 book: the cards stay when the book is deleted or replaced.
@@ -2231,10 +2245,13 @@ the one edited later, with the answers of both, each once
 (`mergeMasalaCards`, `idbWork.ts`). Were an answer an edit, reviewing on one
 tablet would undo a question changed on the other. For the same reason
 `addMasalaAnswer` adds to the row as stored, and `putMasalaCard` never drops an
-answer. A card deleted since a backup was made comes back with it, as
-translation cards do. Checked by `npm run verify:masala` (the dates, and what a card
-is made of), `npm run verify:masala-reader` (saving and deleting in the reader),
-`npm run verify:masala-review` (Review)
+answer. A question is written by `replaceMasalaQuestion`, only in the place of the one
+it was asked for, so one from Gemini that arrives late never replaces the owner's. One
+the app fetched by itself is no edit either; a join takes it where the copy kept still
+has the heading. A card deleted since a backup was made comes back with it, as
+translation cards do. Checked by `npm run verify:masala` (the dates, what a card
+is made of, what is sent and which question is refused), `npm run verify:masala-reader` (saving, deleting and Gemini's question in the reader),
+`npm run verify:masala-review` (Review), `npm run verify:requests` (the request)
 and `npm run verify:storage` (the store and the join).
 
 ## Dark mode

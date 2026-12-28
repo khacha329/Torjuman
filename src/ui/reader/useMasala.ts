@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { onQuestion, wantQuestions } from '../../app/masalaQuestions';
 import { newId } from '../../lib/id';
 import { canSave, chapterOf, headingQuestion, neighbour, placesOf, startingRole } from '../../masala/draft';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
@@ -7,7 +8,8 @@ import type { Block, Book, Entity, MasalaCard, MasalaParagraph, TocNode } from '
 
 // Reading mode: "Save masʾala" under an open paragraph, and what is saved of it
 // (docs/plans/masala-cards.md, PR 2). From the book on the tablet alone: no
-// network, no key, and nothing to type.
+// network, no key, and nothing to type. Gemini's wording of the question comes
+// afterwards, if it comes (app/masalaQuestions.ts).
 //
 // Never in a shared view (`offered`): the cards are the owner's.
 
@@ -48,6 +50,11 @@ export function useMasala({
       live = false;
     };
   }, [storage, book, offered]);
+
+  useEffect(
+    () => onQuestion((id, question) => setCards((here) => here.map((card) => (card.id === id ? { ...card, question } : card)))),
+    [],
+  );
 
   const places = useMemo(() => placesOf(cards, blocks), [cards, blocks]);
   const byBlock = useMemo(() => {
@@ -102,6 +109,7 @@ export function useMasala({
     };
     await storage.putMasalaCard(card);
     setCards((here) => [...here, card]);
+    wantQuestions();
   };
 
   const remove = async (id: string) => {

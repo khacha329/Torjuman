@@ -1,0 +1,144 @@
+import { normalize, searchLetters } from '../lib/arabic';
+import { MASALA_QUESTION_MAX_OUTPUT_TOKENS, QUICK_TRANSLATION_MODEL } from '../translation/models';
+import { askGemini } from '../translation/sources';
+import { blockScriptureRanges, tashkilEligible, tashkilPieces, tashkilRequestTexts } from '../translation/tashkil';
+import type { Block, Entity, MasalaCard, TranslationUsage } from '../types';
+import { placesOf } from './draft';
+
+// Gemini's question for a saved masʾala (docs/plans/masala-cards.md, "Where the
+// question comes from"). Only the question is ever a model's: the answer is the
+// book's own words. Nobody reads the question before it is asked, so what comes
+// back is checked here, and one that fails is not used: the heading stays.
+//
+// The verses and ḥadīth are cut out before anything is sent, as machine
+// vowelling cuts them (translation/tashkil.ts), and here every quotation too.
+
+/** Where a verse or a ḥadīth was cut out of what is sent. */
+const CUT = '[…]';
+
+/** This many words of the passage in a row are the passage, not a question about it. */
+const COPIED_WORDS = 4;
+
+/** Far more than the twenty words asked for: past it, it is not a question to answer at a glance. */
+const LONGEST = 240;
+
+/**
+ * What stands in quotation marks. Many books print a ḥadīth so and with no other
+ * mark, and one the reader has not marked would otherwise be sent; a question
+ * needs no quotation. A mark without its pair, for a quotation can run over a
+ * page, does not say which side of it is quoted: then it is the whole paragraph.
+ */
+function quotations(text: string): { start: number; end: number }[] {
+  const whole = [{ start: 0, end: text.length }];
+  if ((text.match(/"/g)?.length ?? 0) % 2 === 1) return whole;
+  const found = [...text.matchAll(/"[^"]*"|“[^”]*”|«[^»]*»/gu)].map((match) => ({ start: match.index, end: match.index + match[0].length }));
+  const rest = found.reduceRight((left, { start, end }) => left.slice(0, start) + left.slice(end), text);
+  return /[“”«»]/u.test(rest) ? whole : found;
+}
+
+export type Prose = { text: string } | { missing: string };
+
+/**
+ * What is sent of a card: its paragraphs' prose, each with its role. Only from
+ * the book as it stands now, whose marks say where the scripture is: the card's
+ * own copy of the words does not, so with the book gone or its words changed
+ * there is nothing that may be sent.
+ */
+export function proseOf(card: MasalaCard, blocks: readonly Block[], entities: readonly Entity[]): Prose {
+  const places = placesOf([card], blocks);
+  const byId = new Map(blocks.map((block) => [block.id, block]));
+  const orderOf = new Map(blocks.map((block) => [block.id, block.order]));
+  const parts: string[] = [];
+  for (const paragraph of card.paragraphs) {
+    const place = places.get(paragraph);
+    const block = place && !place.changed ? byId.get(place.blockId) : undefined;
+    if (!block) return { missing: 'the book’s words have changed since the card was saved' };
+    if (!tashkilEligible(block.type)) continue;
+    const pieces = tashkilPieces(block.text, [...blockScriptureRanges(block, orderOf, entities), ...quotations(block.text)]);
+    if (tashkilRequestTexts(pieces).every((text) => !/\p{L}/u.test(text))) continue;
+    const prose = pieces.map((piece) => (piece.scripture ? ` ${CUT} ` : piece.text)).join('').replace(/\s+/g, ' ').trim();
+    parts.push(`${paragraph.role === 'ruling' ? 'Ruling' : 'Evidence'}: ${prose}`);
+  }
+  return parts.length > 0 ? { text: parts.join('\n\n') } : { missing: 'its paragraphs are all verse or ḥadīth, which are not sent' };
+}
+
+/** The Arabic words of a text, folded, in the runs that other words or a cut leave whole. */
+const arabicRuns = (text: string) =>
+  text
+    .split(/[\p{Script=Latin}\d…]+/u)
+    .map((run) => normalize(searchLetters(run)).split(' ').filter(Boolean))
+    .filter((run) => run.length > 0);
+
+/** Why a question may not be used, or null when it may. */
+export function questionProblem(question: string, card: Pick<MasalaCard, 'paragraphs'>, before?: string): string | null {
+  if (!/\p{Script=Latin}/u.test(question)) return 'it is not in English';
+  if (question.length > LONGEST) return 'it is too long';
+  if (!/^[^?؟]+[?؟]$/u.test(question)) return 'it is not one question';
+  if (/[﴿﴾]/u.test(question)) return 'it quotes a verse';
+  if (before !== undefined && question.toLowerCase() === before.trim().toLowerCase()) return 'it is the same question again';
+  const copied = new Set<string>();
+  for (const paragraph of card.paragraphs) {
+    const words = arabicRuns(paragraph.text).flat();
+    for (let at = 0; at + COPIED_WORDS <= words.length; at++) copied.add(words.slice(at, at + COPIED_WORDS).join(' '));
+  }
+  for (const run of arabicRuns(question)) {
+    for (let at = 0; at + COPIED_WORDS <= run.length; at++) {
+      if (copied.has(run.slice(at, at + COPIED_WORDS).join(' '))) return 'it repeats the book’s own words';
+    }
+  }
+  return null;
+}
+
+const SYSTEM = `You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.
+
+You are given the chapter's heading, when there is one, and the passage. ${CUT} stands where a verse, a ḥadīth or another quotation was taken out.
+
+Write ONE short question in English that the passage answers:
+- At most 20 words, one sentence, ending with a question mark.
+- It must name its subject, so that it makes sense without the passage. Never write "the passage", "the text" or "the author".
+- It must not state the ruling, or give it away. Write "What is the ruling on …?", "When is … required?", "What breaks …?", not "Why is … forbidden?" and not a question whose answer is yes or no.
+- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.
+- Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.
+- When the passage holds several points, ask about the main one.`;
+
+const SCHEMA = { type: 'OBJECT', properties: { question: { type: 'STRING' } }, required: ['question'] };
+
+export interface AskedQuestion {
+  /** As it came, trimmed. */
+  text: string;
+  /** Why it may not be used, or null. */
+  problem: string | null;
+  model: string;
+  usage: TranslationUsage;
+}
+
+/**
+ * Ask for a card's question: one small request, no retry and no other model.
+ * `before`: the question it is to replace. An error is a TranslationError, as
+ * `askGemini` gives it.
+ */
+export async function askQuestion({
+  apiKey,
+  card,
+  prose,
+  before,
+}: {
+  apiKey: string;
+  card: Pick<MasalaCard, 'chapter' | 'paragraphs'>;
+  prose: string;
+  before?: string;
+}): Promise<AskedQuestion> {
+  // A verse printed in a heading is cut too.
+  const heading = card.chapter?.replace(/﴿[^﴾]*﴾?/gu, CUT);
+  const user = [
+    heading && `Heading: ${heading}`,
+    prose,
+    before && `The student did not want this question. Ask a different one, not these words again: ${before}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const model = QUICK_TRANSLATION_MODEL;
+  const { fields, usage } = await askGemini(apiKey, model, SYSTEM, user, SCHEMA, MASALA_QUESTION_MAX_OUTPUT_TOKENS);
+  const text = typeof fields.question === 'string' ? fields.question.replace(/\s+/g, ' ').trim() : '';
+  return { text, problem: questionProblem(text, card, before), model, usage };
+}

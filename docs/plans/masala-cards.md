@@ -144,6 +144,14 @@ first 0.4 s, against a double tap. On a later day a card left open starts as a q
 one by hand. With nothing due there is no "Review" in the Library, so PR 5 must give All
 cards a way in of its own.
 
+PR 4 as built: a refused question marks the heading `refused` in the row, and is not asked for
+again by itself. Everything in quotation marks is cut out with the marked verses and ḥadīth,
+because 12099 prints its ḥadīth in plain quotation marks. "Edit question" stands beside
+"Another question", and on the card in the reader. For PR 5: "set aside" must change only that
+field of the row as stored, as `replaceMasalaQuestion` does, for `putMasalaCard` would write back
+an old question; and joined with a question worded on another tablet, the later of the two
+edits still wins the whole row.
+
 After PR 4, use it for two weeks before deciding what comes next.
 
 ## Room for the later features
