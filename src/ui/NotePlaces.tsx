@@ -51,13 +51,13 @@ export function NotePlaces({
         {places.length > 0 ? 'Which words of the matn is it about? Tap the place.' : 'No place in the matn can be suggested.'}
       </p>
       <div className="flex flex-col gap-2">
-        {places.map(({ place, before, words, after }, index) => (
+        {places.map(({ place, from, before, words, after }, index) => (
           <button
             key={`${place.blockId}:${place.word}`}
             type="button"
             disabled={busy}
             aria-pressed={chosen === index}
-            onClick={() => void give({ kind: 'place', place })}
+            onClick={() => void give({ kind: 'place', place, ...(from && { from }) })}
             className={`${choice} ${chosen === index ? picked : plain}`}
           >
             <span dir="rtl" lang="ar" style={arabicFont} className="arabic block text-right text-base leading-loose text-muted">

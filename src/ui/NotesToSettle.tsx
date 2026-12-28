@@ -41,7 +41,8 @@ export function NotesToSettle({
   const [open, setOpen] = useState<'unsure' | 'settled' | null>(null);
   const [texts, setTexts] = useState<Texts | 'failed' | null>(null);
   const wanted = open !== null;
-  const notes = link.result.kind === 'matched' ? link.result.notes : [];
+  // A phrase goes with its passage and has no question of its own.
+  const notes = link.result.kind === 'matched' ? link.result.notes.filter((note) => !note.within) : [];
 
   useEffect(() => {
     if (!wanted) return;
@@ -51,7 +52,7 @@ export function NotesToSettle({
         if (left) return;
         setTexts({
           books: { matn: matnBook, sharh: sharhBook },
-          preview: notePreviews(sharhBook, notes.map((note) => note.blockId)),
+          preview: notePreviews(sharhBook, notes),
           ask: noteQuestions(matnBook, sharhBook),
         });
       },

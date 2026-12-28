@@ -11,6 +11,8 @@ import { navigate, type Route } from '../../app/router';
 // would send every later reload to the paragraph.
 
 const KEY = 'matnReturn';
+/** On the same entry: how that paragraph's list stood, for a sharḥ that quotes its matn. */
+const LIST = 'matnReturnList';
 /** On the sharḥ's entry: the sharḥ's book, opened from a note, so the entry before it is the matn. */
 const VISIT = 'matnVisit';
 /** On a book's entry: the book, opened from a card in Review, so the entry before it is Review. */
@@ -23,9 +25,22 @@ function stored(key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** What put a paragraph's list in its order, and what was open in it. */
+export interface ReturnList {
+  /** The word tapped, whose passage came first. */
+  word?: number;
+  /** The passage whose phrases were open. */
+  passage?: string;
+}
+
+function storedList(): ReturnList {
+  const list = (window.history.state as Record<string, unknown> | null)?.[LIST];
+  return typeof list === 'object' && list !== null ? list : {};
+}
+
 /** From paragraph `from` of the matn to `note`, a place in its sharḥ, with the way back kept on both entries. */
-export function openNote(from: string, sharhId: string, note: Route): void {
-  window.history.replaceState({ ...window.history.state, [KEY]: from }, '');
+export function openNote(from: string, sharhId: string, note: Route, list: ReturnList = {}): void {
+  window.history.replaceState({ ...window.history.state, [KEY]: from, [LIST]: list }, '');
   navigate(note);
   // The new entry is already the current one: a change of the hash is made at once.
   window.history.replaceState({ [VISIT]: sharhId }, '');
@@ -70,14 +85,15 @@ export function goBack(): void {
  * open at: that paragraph, until a link names another block. Used once, so a
  * reload opens the saved place as ever.
  */
-export function useReturnPlace(startBlockId: string | undefined): { blockId: string | undefined; openAt: string | undefined } {
-  const [first] = useState(() => ({ blockId: stored(KEY), startBlockId }));
+export function useReturnPlace(startBlockId: string | undefined): { blockId: string | undefined; list: ReturnList; openAt: string | undefined } {
+  const [first] = useState(() => ({ blockId: stored(KEY), list: storedList(), startBlockId }));
   useEffect(() => {
     if (stored(KEY) === undefined) return;
-    window.history.replaceState({ ...window.history.state, [KEY]: undefined }, '');
+    window.history.replaceState({ ...window.history.state, [KEY]: undefined, [LIST]: undefined }, '');
   }, []);
   return {
     blockId: first.blockId,
+    list: first.list,
     openAt: startBlockId === first.startBlockId ? (first.blockId ?? startBlockId) : startBlockId,
   };
 }

@@ -14,6 +14,11 @@ import type { MatnSharhActions, SharhLine } from './useMatnSharh';
 // is, so none of its Arabic is counted into a block offset. A note the matcher
 // was unsure of says so, and asks for its place when tapped to (PR 7); in a
 // shared matn and sharḥ it only says so.
+//
+// A sharḥ that quotes its matn has passages (docs/plans/sharh-layouts.md): one
+// is a note here, with the phrases explained inside it one more tap away. Until
+// the owner has said whether such a sharḥ is matched right, a paragraph with
+// notes says "Not checked yet"; called wrong, every note is not sure.
 
 const count = (notes: number) => `${notes} ${notes === 1 ? 'note' : 'notes'}`;
 
@@ -85,9 +90,10 @@ function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBl
   if (line.kind === 'checking') return said('Sharh · checking the matches…');
   if (line.kind === 'problem') return said(`Sharh · ${line.message}`);
   if (line.kind === 'absent') return said('Not found in the sharh');
-  if (line.kind === 'next') {
+  if (line.kind === 'next' || line.kind === 'missed') {
     const next = line.blockId;
-    if (next === null) return said('No note of its own');
+    const none = line.kind === 'missed' ? 'No note found' : 'No note of its own';
+    if (next === null) return said(none);
     return (
       <div dir="ltr" data-matn-sharh={blockId} className={box}>
         <button
@@ -95,7 +101,7 @@ function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBl
           onClick={() => actions.open(blockId, next)}
           className="min-h-11 w-full px-3 py-2 text-left text-muted hover:bg-parchment"
         >
-          No note of its own · <span className="text-accent">see the next note</span>
+          {none} · <span className="text-accent">see the next note</span>
         </button>
       </div>
     );
@@ -108,6 +114,7 @@ function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBl
     <>
       <span className="font-medium text-ink">Sharh</span> · {count(notes.length)}
       {!single && unsure > 0 && ` · ${unsure} not ${actions.asks ? 'sure' : 'certain'}`}
+      {actions.unchecked && ' · Not checked yet'}
     </>
   );
   return (
@@ -129,7 +136,13 @@ function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBl
         <ul className={single ? '' : 'border-t border-rule'}>
           {notes.map((note) => (
             <li key={note.blockId} className="border-rule not-first:border-t">
-              <Note note={note} actions={actions} onOpen={() => actions.open(blockId, note.blockId)} onAnswer={(given) => onAnswer(note.blockId, given)} />
+              <Note
+                note={note}
+                actions={actions}
+                phrasesWereOpen={actions.returned === blockId && actions.returnedPassage === note.blockId}
+                onOpen={(at, phrasesOpen) => actions.open(blockId, at, phrasesOpen ? note.blockId : undefined)}
+                onAnswer={(given) => onAnswer(note.blockId, given)}
+              />
             </li>
           ))}
         </ul>
@@ -146,19 +159,45 @@ function Lines({ blockId, line, actions, onAnswer }: Props & { onAnswer: (noteBl
 function Note({
   note,
   actions,
+  phrasesWereOpen,
   onOpen,
   onAnswer,
 }: {
   note: ParagraphNote;
   actions: MatnSharhActions;
-  onOpen: () => void;
+  /** Back came to this paragraph, which was left with this note's phrases open. */
+  phrasesWereOpen: boolean;
+  /** Opens the sharḥ at the note, or at a phrase inside it; Back finds the phrases as they stood. */
+  onOpen: (at: string, phrasesOpen: boolean) => void;
   onAnswer: (given: MatnSharhAnswer) => Promise<void>;
 }) {
   const [asking, setAsking] = useState(false);
+  const [phrasesOpen, setPhrasesOpen] = useState(phrasesWereOpen);
+  const phrases = note.phrases ?? [];
   const question = asking ? actions.question(note.blockId) : null;
   return (
     <>
-      {!question && <Preview note={note} actions={actions} onOpen={onOpen} />}
+      {!question && <Preview note={note} actions={actions} onOpen={() => onOpen(note.blockId, phrasesOpen)} />}
+      {!question && phrases.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={phrasesOpen}
+          onClick={() => setPhrasesOpen(!phrasesOpen)}
+          className="flex min-h-11 w-full items-center justify-between px-3 py-2 text-left text-accent hover:bg-parchment"
+        >
+          <span>{phrases.length === 1 ? '1 phrase explained' : `${phrases.length} phrases explained`}</span>
+          <span aria-hidden>{phrasesOpen ? '▾' : '▸'}</span>
+        </button>
+      )}
+      {!question && phrasesOpen && (
+        <ul data-sharh-phrases={note.blockId} className="mr-3 mb-2 border-r-2 border-rule">
+          {phrases.map((phrase) => (
+            <li key={phrase.blockId} className="border-rule not-first:border-t">
+              <Preview note={phrase} actions={actions} onOpen={() => onOpen(phrase.blockId, true)} />
+            </li>
+          ))}
+        </ul>
+      )}
       {actions.asks && (note.unsure || note.chosen) && (
         <button
           type="button"
@@ -183,7 +222,15 @@ function Note({
   );
 }
 
-function Preview({ note, actions, onOpen }: { note: ParagraphNote; actions: MatnSharhActions; onOpen: () => void }) {
+function Preview({
+  note,
+  actions,
+  onOpen,
+}: {
+  note: Pick<ParagraphNote, 'blockId' | 'words'> & { unsure?: boolean };
+  actions: MatnSharhActions;
+  onOpen: () => void;
+}) {
   const { settings } = useApp();
   const preview = actions.preview(note.blockId);
   const arabicFont = { fontFamily: `'${settings.fontFamily}', 'Amiri', serif` };
@@ -204,7 +251,7 @@ function Preview({ note, actions, onOpen }: { note: ParagraphNote; actions: Matn
           {note.words}
         </span>
       )}
-      {preview && (
+      {preview && preview.text !== '' && (
         <span dir="rtl" lang="ar" style={arabicFont} className="arabic line-clamp-2 text-right text-base leading-loose text-muted">
           {preview.text}
         </span>

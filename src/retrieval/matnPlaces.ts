@@ -14,6 +14,10 @@ import type { MatnSharhBook } from './matnSharh';
 // after the words a clause ends with, since that is where a marker is printed.
 // The matcher's own guess comes first; the rest are ranked by the words each
 // clause shares with the note, which usually repeats some of what it explains.
+//
+// For a sharḥ that quotes its matn a place has a first word too. Only its
+// passages are asked about, and only they bound one another: a phrase goes
+// with its passage.
 
 /** The most places offered (the owner's decision). */
 const OFFERED = 3;
@@ -68,6 +72,9 @@ export function clausesOf(matn: readonly SourceBlock[]): MatnClauses {
   return { words, clauses, starts, headings };
 }
 
+/** A place offered: the last word a note explains, and for a passage the first. */
+type Offered = Pick<Extract<MatnSharhAnswer, { kind: 'place' }>, 'place' | 'from'>;
+
 /**
  * Up to three places for a note, the likeliest first; none when the matn has
  * no words where it may stand. `noteText` is the note without the matn printed
@@ -78,15 +85,16 @@ export function suggestPlaces(
   noteText: string,
   { result, choices }: Pick<MatnSharhLink, 'result' | 'choices'>,
   { words, clauses, starts, headings }: MatnClauses,
-): MatnPlace[] {
+): Offered[] {
   if (result.kind !== 'matched') return [];
-  const index = result.notes.findIndex((note) => note.blockId === noteBlockId);
-  const note = result.notes[index];
+  const notes = result.notes.filter((other) => !other.within);
+  const index = notes.findIndex((note) => note.blockId === noteBlockId);
+  const note = notes[index];
   if (!note) return [];
   const at = (place: MatnPlace) => (starts.get(place.blockId) ?? 0) + place.word;
   /** The place of a note that is certain, by the matcher or the owner. */
   const certain = (row: number): number | null => {
-    const other = result.notes[row]!;
+    const other = notes[row]!;
     const standing = noteStanding(other, choices);
     if (typeof standing === 'object') return standing.kind === 'place' ? at(standing.place) : null;
     return standing === 'confident' && other.place ? at(other.place) : null;
@@ -94,7 +102,7 @@ export function suggestPlaces(
   let low = -1;
   for (let row = index - 1; row >= 0 && low < 0; row--) low = certain(row) ?? -1;
   let high = words.length;
-  for (let row = index + 1; row < result.notes.length && high === words.length; row++) high = certain(row) ?? high;
+  for (let row = index + 1; row < notes.length && high === words.length; row++) high = certain(row) ?? high;
 
   const own = note.place && at(note.place);
   // The notes around it are out of order: only its own paragraphs can be trusted.
@@ -115,16 +123,19 @@ export function suggestPlaces(
   // Equal ones by how near they are to the guess, or to the note before.
   ranked.sort((a, b) => b.shared - a.shared || Math.abs(a.clause.to - from) - Math.abs(b.clause.to - from));
 
-  const offered: { word: number; place: MatnPlace }[] = [];
+  const offered: (Offered & { word: number })[] = [];
   // The matcher may have placed it in a heading, where the reader would show it nowhere.
-  if (note.place && !headings.has(note.place.blockId)) offered.push({ word: own!, place: note.place });
+  if (note.place && !headings.has(note.place.blockId)) offered.push({ word: own!, place: note.place, ...(note.from && { from: note.from }) });
   for (const { clause } of ranked) {
     if (offered.length === OFFERED) break;
     // Two places a word apart are one place to a reader.
-    if (offered.every(({ word }) => Math.abs(word - clause.to) > 1)) offered.push({ word: clause.to, place: clause.place });
+    if (offered.every(({ word }) => Math.abs(word - clause.to) > 1)) {
+      const from = { blockId: clause.place.blockId, word: clause.place.word - (clause.to - clause.from) };
+      offered.push({ word: clause.to, place: clause.place, ...(note.from && { from }) });
+    }
   }
-  if (offered.length === 0 && note.range && !headings.has(note.range.to.blockId)) return [note.range.to];
-  return offered.map(({ place }) => place);
+  if (offered.length === 0 && note.range && !headings.has(note.range.to.blockId)) return [{ place: note.range.to }];
+  return offered.map(({ word: _, ...place }) => place);
 }
 
 // ---------------------------------------------------------------------------
@@ -134,6 +145,8 @@ export function suggestPlaces(
 /** A place offered, with enough of the matn around it to tell it from the others. */
 export interface OfferedPlace {
   place: MatnPlace;
+  /** For a passage: the first word it would explain. */
+  from?: MatnPlace;
   before: string;
   /** The words the note would explain, the last ones before its marker. */
   words: string;
@@ -161,14 +174,16 @@ export function noteQuestions(matn: MatnSharhBook, sharh: MatnSharhBook) {
   let texts: ReturnType<typeof notePreviews> | null = null;
   const paragraphs = new Map(matn.blocks.map((block) => [block.id, block.text]));
 
-  const show = (place: MatnPlace): OfferedPlace => {
+  const show = ({ place, from }: Offered): OfferedPlace => {
     const text = paragraphs.get(place.blockId) ?? '';
     const last = wordsOf(text).length - 1;
-    const explained = Math.max(0, place.word - EXPLAINED + 1);
+    const starts = from && (from.blockId === place.blockId ? from.word : 0);
+    const explained = Math.max(starts ?? 0, place.word - EXPLAINED + 1);
     const first = Math.max(0, explained - AROUND);
     const end = Math.min(last, place.word + AROUND);
     return {
       place,
+      ...(from && { from }),
       before: explained > 0 ? (first > 0 ? '… ' : '') + printedWords(text, first, explained - 1) : '',
       words: printedWords(text, explained, place.word),
       after: place.word < last ? printedWords(text, place.word + 1, end) + (end < last ? ' …' : '') : '',
@@ -179,7 +194,7 @@ export function noteQuestions(matn: MatnSharhBook, sharh: MatnSharhBook) {
     const note = link.result.kind === 'matched' ? link.result.notes.find(({ blockId }) => blockId === noteBlockId) : undefined;
     if (!note || link.result.kind !== 'matched') return null;
     clauses ??= clausesOf(matn.blocks);
-    texts ??= notePreviews(sharh, link.result.notes.map(({ blockId }) => blockId), NOTE_LENGTH);
+    texts ??= notePreviews(sharh, link.result.notes, { most: NOTE_LENGTH, quotation: true });
     const text = texts(noteBlockId)?.text ?? '';
     let places = suggestPlaces(noteBlockId, text, link, clauses);
     const standing = noteStanding(note, link.choices);
@@ -187,10 +202,10 @@ export function noteQuestions(matn: MatnSharhBook, sharh: MatnSharhBook) {
     if (typeof standing === 'object') {
       if (standing.kind === 'none') chosen = 'none';
       else {
-        const { place } = standing;
-        const same = (other: MatnPlace) => other.blockId === place.blockId && other.word === place.word;
+        const { place, from } = standing;
+        const same = ({ place: other }: Offered) => other.blockId === place.blockId && other.word === place.word;
         // Answers given since to the notes around it can leave it out of what is offered now.
-        if (!places.some(same)) places = [place, ...places].slice(0, OFFERED);
+        if (!places.some(same)) places = [{ place, ...(from && { from }) }, ...places].slice(0, OFFERED);
         chosen = places.findIndex(same);
       }
     }
@@ -199,7 +214,7 @@ export function noteQuestions(matn: MatnSharhBook, sharh: MatnSharhBook) {
       places: places.map(show),
       chosen,
       // A note with only a range is refused for all of it: its ends are named too.
-      none: { kind: 'none', offered: note.range ? [...places, note.range.from, note.range.to] : places },
+      none: { kind: 'none', offered: [...places.map(({ place }) => place), ...(note.range ? [note.range.from, note.range.to] : [])] },
     };
   };
 }
