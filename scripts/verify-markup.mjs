@@ -1663,6 +1663,8 @@ async function readerCaptures(fresh, profile, dir) {
       { blockId: `${BOOK}:p99:0`, text: 'سطر تجريبي في موضع الدليل، وليس من كتاب حقيقي.', role: 'evidence' },
     ],
   });
+  // The page starts on the Library, which has counted its cards: leave it and come back.
+  await go(page, '#/import');
   await go(page, '#/');
   await page.getByRole('link', { name: 'Review · 1' }).waitFor();
   await capture(page, dir, 'library-review', page.locator('header').first());
