@@ -1641,7 +1641,7 @@ async function readerCaptures(fresh, profile, dir) {
   await page.context().close();
 
   // Review, from the Library: one card, due since the day before.
-  page = await newPage(browser, base, profile);
+  page = await fresh();
   await page.evaluate(async (row) => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('shamela-reader');
