@@ -32,10 +32,10 @@ import {
 //   the numbering starts again on each.
 
 /**
- * Raised by one with every change that can move a match, here or in
- * matnAlign.ts: a stored match made by another number is rebuilt.
+ * Raised by one with every change that can move a match, here, in
+ * matnAlign.ts, matnQuotes.ts or `matchBooks`: a stored match made by another number is rebuilt.
  */
-export const MATCHER_VERSION = 1;
+export const MATCHER_VERSION = 2;
 
 /** The parts of a book the matcher reads: its blocks in book order, its pages. */
 export interface MatnSharhBook {

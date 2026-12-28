@@ -376,16 +376,74 @@ async function runQuoting(browser, base, name, viewport, colorScheme) {
   await page.getByText('No books yet').waitFor();
   const seeds = QUOTE_BOOKS.map((book, n) => rowsOf(book, n));
   for (const store of ['books', 'pages', 'blocks']) await idb(page, 'put', store, seeds.flatMap((seed) => seed[store]));
-  // The app cannot match such a pair until PR 4 of the plan. A row that says it was made from these texts is left as it is.
   const row = {
     matnShamelaId: QUOTE_MATN, sharhShamelaId: QUOTE_SHARH, active: true, result: quotingResult(), choices: [],
-    matchedFrom: { matcher: 1, matn: identityOf(seeds[0]), sharh: identityOf(seeds[1]) }, linkedAt: T0, updatedAt: T0,
+    matchedFrom: { matcher: 2, matn: identityOf(seeds[0]), sharh: identityOf(seeds[1]) }, linkedAt: T0, updatedAt: T0,
   };
   const link = async (extra = {}) => {
     await idb(page, 'put', 'matnSharhLinks', [{ ...row, ...extra }]);
     await page.goto(`${base}#/`);
     await page.reload();
   };
+
+  // From the Sharh page, as the owner does it: linked, ten matches looked at, approved, then one called wrong.
+  const button = (label) => page.getByRole('button', { name: label, exact: true });
+  const asked = page.getByRole('region', { name: 'Check the matches' });
+  const all = row.result.notes.filter((note) => note.within === null);
+  const sure = all.filter((note) => note.certainty === 'confident').length;
+  const openPage = async () => {
+    await page.goto(`${base}#/`);
+    await page.goto(`${base}#/sharh/shamela-${QUOTE_MATN}`);
+  };
+  const stored = async () => (await idb(page, 'all', 'matnSharhLinks'))[0];
+  await openPage();
+  await page.locator('button').filter({ has: page.getByText(QUOTE_BOOKS[1][1], { exact: true }) }).tap();
+  await page.getByText(`${sure} of ${all.length} notes matched`).waitFor();
+  is('linked in the app: passages counted, phrases not, and the matches as written by hand', [(await stored()).result, (await stored()).matchedFrom], [row.result, row.matchedFrom]);
+  is('  not checked yet, and not to be shared', [await asked.getByText('Not checked yet').count(), await button('Share with students').count()], [1, 0]);
+  is('  a paragraph with no note is said to have none found, not to be missing', await page.getByRole('region', { name: 'Paragraphs not found' }).getByRole('heading').textContent(), '1 paragraph with no note found');
+  await shot('40-not-checked');
+  const checkAll = async (wrongAt) => {
+    const seen = [];
+    for (let n = 0; n < 10; n++) {
+      await asked.getByText(`Match ${n + 1} of 10`).waitFor();
+      seen.push(await asked.locator('[data-sample]').getAttribute('data-sample'));
+      if (n === 2) await shot(wrongAt === undefined ? '41-sample' : '41-sample-again');
+      await button(n === wrongAt ? 'Wrong' : 'Right').tap();
+      if (n === wrongAt) break;
+    }
+    return seen;
+  };
+  await button('Check 10 matches').tap();
+  await asked.getByText('Match 1 of 10').waitFor();
+  const [matnWords, sharhWords] = await asked.locator('[lang=ar]').allTextContents();
+  is('a match: the matn’s words, and the sharḥ quoting them', sharhWords.replace(/[^ء-ي ]/g, '').includes(matnWords.replace(/[^ء-ي ]/g, '')), true);
+  await button('Right').tap();
+  await button('Previous').tap();
+  is('  back to the one before', await asked.getByText('Match 1 of 10').count(), 1);
+  await button('Close').tap();
+  is('  left halfway: nothing stored', (await stored()).approval ?? null, null);
+  await button('Check 10 matches').tap();
+  const first = await checkAll();
+  await asked.getByText('You checked these matches: right').waitFor();
+  is('ten called right: stored, of these matches', [new Set(first).size, (await stored()).approval.verdict, (await stored()).approval.of], [10, 'right', row.matchedFrom]);
+  await shot('42-approved');
+  await openAt(CROWDED);
+  await tapWord(CROWDED, 2);
+  await line(CROWDED).waitFor();
+  is('  the reader no longer says "Not checked yet"', await line(CROWDED).getByText('Not checked yet').count(), 0);
+  await openPage();
+  await button('Check again').tap();
+  await button('Check 10 matches').tap();
+  is('checked again: the same ten', await checkAll(3), first.slice(0, 4));
+  await asked.getByText('You marked a match wrong').waitFor();
+  await page.getByText(`0 of ${all.length} notes matched`).waitFor();
+  is('one called wrong: no note counts as matched, and all can be settled', [
+    (await stored()).approval.verdict, await page.getByRole('button', { name: `${all.length} notes not sure: choose the place` }).count(), await page.getByText('Few notes matched').count(),
+  ], ['wrong', 1, 0]);
+  await shot('43-called-wrong');
+  is('  nothing is wider than the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
   await link();
   const passages = row.result.notes.filter((note) => note.within === null && note.from.blockId === matnBlock(CROWDED));
 
@@ -781,9 +839,23 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   is('  a note opened and Back: the same', [await shown(ALONE), asked.length], [[0, 1], unasked]);
   await page.reload();
   await block(matnBlock(ALONE)).waitFor();
+  // Twice in some twenty runs no note came after this tap, and never in 120
+  // repeats of it alone (2026-12-28, cause not found): what the page heard of
+  // the tap is kept, to say whether the tap or the note was lost.
+  await page.evaluate(() => {
+    window.heard = [];
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) {
+      document.addEventListener(type, (event) => window.heard.push([
+        type, Math.round(event.timeStamp), Math.round(performance.now()), event.target.closest?.('[data-block-id]')?.dataset.blockId ?? null,
+      ]), true);
+    }
+  });
   // At once, while the link is still being looked for.
   await tap(ALONE);
-  await line(ALONE).locator('[data-sharh-note]').waitFor();
+  await line(ALONE).locator('[data-sharh-note]').waitFor().catch(async (error) => {
+    const seen = await page.evaluate(() => [window.heard, document.querySelector('[data-matn-sharh]')?.textContent ?? null, getSelection().toString().length]);
+    throw new Error(`${error.message}\nheard: ${JSON.stringify(seen)}`);
+  });
   await page.waitForTimeout(500);
   is('  and after a reload', [await shown(ALONE), asked.length], [[0, 1], unasked]);
   await choose('Translation');
@@ -862,7 +934,11 @@ async function runReader(browser, base, name, viewport, colorScheme) {
   await translation(0).waitFor({ state: 'detached' });
   await choose('Both');
   await page.evaluate(() => localStorage.removeItem('shamela-reader.gemini-api-key'));
+  // The matches are checked first, in a worker whose file needs the network: cut
+  // before that has loaded, there would be no note to see.
+  const checked = page.waitForEvent('worker').then((worker) => worker.waitForEvent('close'));
   await openAt(LATER + 15);
+  await checked;
   await page.waitForTimeout(500);
   const unkeyed = asked.length;
   await context.setOffline(true);
