@@ -144,7 +144,9 @@ first 0.4 s, against a double tap. On a later day a card left open starts as a q
 one by hand. With nothing due there is no "Review" in the Library, so PR 5 must give All
 cards a way in of its own.
 
-PR 4 as built: a refused question marks the heading `refused` in the row, and is not asked for
+PR 4 as built: a question with an Arabic word that is not in the passage or its heading is
+refused too, after the owner's trial of 2026-12-30 brought two misspelled ones, and a refused
+question is asked for once more before the heading is left. a refused question marks the heading `refused` in the row, and is not asked for
 again by itself. Everything in quotation marks is cut out with the marked verses and ḥadīth,
 because 12099 prints its ḥadīth in plain quotation marks. "Edit question" stands beside
 "Another question", and on the card in the reader. For PR 5: "set aside" must change only that

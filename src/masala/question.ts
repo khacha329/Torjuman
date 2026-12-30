@@ -106,8 +106,29 @@ const arabicRuns = (text: string) =>
     .map((run) => normalize(searchLetters(run)).split(' ').filter(Boolean))
     .filter((run) => run.length > 0);
 
+/** A folded word without what Arabic joins on in front of it, and without its case, number or gender ending. */
+const core = (word: string) =>
+  word.replace(/^[وف]?(?:[بك]?ال|لل)(?=..)/u, '').replace(/(?<=..)(ان|ين|ون|ات|تان|تين|ه|ا)$/u, '');
+const cores = (word: string) => [core(word), core(word.replace(/^[وف](?=...)/u, '')), core(word.replace(/^[وفبكل](?=...)/u, ''))];
+
+/**
+ * The Arabic words of a question that are nowhere in its passage or heading. A
+ * model misspells: «النجاة» came back for «النجاسة», another word altogether. A
+ * word it chose rightly and the book does not have is refused with them, which
+ * costs a second request, or at worst leaves the heading.
+ */
+function strangeWords(question: string, { paragraphs, chapter }: Pick<MasalaCard, 'chapter' | 'paragraphs'>): string[] {
+  const known = new Set([chapter ?? '', ...paragraphs.map(({ text }) => text)].flatMap((text) => arabicRuns(text).flat()).flatMap((word) => {
+    const forms = cores(word);
+    // The noun of a verb the passage has: «سقي» where it says «يسقى».
+    return [...forms, ...forms.map((form) => form.replace(/^[يتن](?=..)/u, ''))];
+  }));
+  // Two letters are a particle, «في» or «من», which a question may need of its own.
+  return arabicRuns(question).flat().filter((word) => word.length > 2 && !cores(word).some((form) => known.has(form)));
+}
+
 /** Why a question may not be used, or null when it may. */
-export function questionProblem(question: string, card: Pick<MasalaCard, 'paragraphs'>, before?: string): string | null {
+export function questionProblem(question: string, card: Pick<MasalaCard, 'chapter' | 'paragraphs'>, before?: string): string | null {
   if (!/\p{Script=Latin}/u.test(question)) return 'it is not in English';
   if (question.length > LONGEST) return 'it is too long';
   if (!/^[^?؟]+[?؟]$/u.test(question)) return 'it is not one question';
@@ -123,7 +144,8 @@ export function questionProblem(question: string, card: Pick<MasalaCard, 'paragr
       if (copied.has(run.slice(at, at + COPIED_WORDS).join(' '))) return 'it repeats the book’s own words';
     }
   }
-  return null;
+  const strange = strangeWords(question, card);
+  return strange.length > 0 ? `it has a word that is not in the book here (${strange.join('، ')})` : null;
 }
 
 const SYSTEM = `You write one study question about a masʾala: a point of law or belief in a classical Arabic book. A student saved the passage. Weeks later they are shown your question alone, try to recall what the book says, and then read the book's own words.
@@ -136,7 +158,7 @@ Write ONE short question in English that the passage answers:
 - Ask for the exact point the passage settles, in the words that fit it: "Who …?", "How much …?", "How long …?", "When …?", "Which …?", "What are the conditions of …?", "What breaks …?". Write "What is the ruling on …?" only when the point is whether a thing is pure, valid, required, allowed or forbidden.
 - It must not state the answer or give it away. If the passage says that the obligation in X is Y, ask what is obligatory in X and do not name Y. Not "Why is … forbidden?", and not a question whose answer is yes or no.
 - When the ruling holds only in a certain case, name the case in plain English.
-- Write the key terms in Arabic script, as single words or short phrases, never in Latin letters, and the rest in plain, correct English. Write no English article before an Arabic word that has ال. Never copy more than three words in a row from the passage: say part of it in English instead.
+- Write the key terms in Arabic script, as single words or short phrases, never in Latin letters, and the rest in plain, correct English. Write no English article before an Arabic word that has ال. Never copy more than three words in a row from the passage: say part of it in English instead. Spell each Arabic word as the passage or the heading spells it.
 - Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.
 - When the passage holds several points, ask about the main one.`;
 
@@ -152,8 +174,9 @@ export interface AskedQuestion {
 }
 
 /**
- * Ask for a card's question: one small request, no retry and no other model.
- * `before`: the question it is to replace. An error is a TranslationError, as
+ * Ask for a card's question: one small request, and a second where the first
+ * question may not be used, told why. No other model, and no retry of a request
+ * that failed. `before`: the question it is to replace. An error is a TranslationError, as
  * `askGemini` gives it.
  */
 export async function askQuestion({
@@ -168,7 +191,7 @@ export async function askQuestion({
   before?: string;
 }): Promise<AskedQuestion> {
   const heading = headingToSend(card.chapter);
-  const user = [
+  const passage = [
     heading && `Heading: ${heading}`,
     prose,
     before && `The student did not want this question. Ask a different one, not these words again: ${before}`,
@@ -176,7 +199,21 @@ export async function askQuestion({
     .filter(Boolean)
     .join('\n\n');
   const model = QUICK_TRANSLATION_MODEL;
-  const { fields, usage } = await askGemini(apiKey, model, SYSTEM, user, SCHEMA, MASALA_QUESTION_MAX_OUTPUT_TOKENS);
-  const text = typeof fields.question === 'string' ? fields.question.replace(/\s+/g, ' ').trim() : '';
-  return { text, problem: questionProblem(text, card, before), model, usage };
+  const ask = async (user: string): Promise<AskedQuestion> => {
+    const { fields, usage } = await askGemini(apiKey, model, SYSTEM, user, SCHEMA, MASALA_QUESTION_MAX_OUTPUT_TOKENS);
+    const text = typeof fields.question === 'string' ? fields.question.replace(/\s+/g, ' ').trim() : '';
+    return { text, problem: questionProblem(text, card, before), model, usage };
+  };
+  const first = await ask(passage);
+  if (first.problem === null) return first;
+  const second = await ask(`${passage}\n\nYour first question could not be used: ${first.problem}. It was: ${first.text}\nWrite one that can be used.`);
+  return {
+    ...second,
+    usage: {
+      inputTokens: first.usage.inputTokens + second.usage.inputTokens,
+      outputTokens: first.usage.outputTokens + second.usage.outputTokens,
+      cacheReadTokens: first.usage.cacheReadTokens + second.usage.cacheReadTokens,
+      cacheWriteTokens: first.usage.cacheWriteTokens + second.usage.cacheWriteTokens,
+    },
+  };
 }

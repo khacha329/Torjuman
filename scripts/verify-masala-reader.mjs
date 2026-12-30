@@ -138,6 +138,7 @@ async function run(browser, base, name, viewport, colorScheme) {
   const asked = [];
   // What Gemini words a saved card's question as. Null: it cannot be reached.
   let wording = null;
+  const HARVEST_WORDING = 'When is الثمر gathered?';
   const questions = [];
   await page.route((url) => !url.href.startsWith(base), (route) => {
     const request = route.request();
@@ -148,7 +149,7 @@ async function run(browser, base, name, viewport, colorScheme) {
       return route.fulfill({
         status: 200,
         headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
-        body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ question: wording }) }] }, finishReason: 'STOP' }], usageMetadata: {} }),
+        body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ question: route.request().postData().includes('يجمع الثمر') ? HARVEST_WORDING : wording }) }] }, finishReason: 'STOP' }], usageMetadata: {} }),
       });
     }
     asked.push(request.url());
@@ -327,6 +328,7 @@ async function run(browser, base, name, viewport, colorScheme) {
   is('  and not under the first', await said(RULING), ['Save masʾala']);
 
   // Gemini's question, for a card just saved and for the two that wait since it was out of reach.
+  // Of the harvest too, whose passage has no النخل: that card gets a question in its own words.
   wording = 'How often are young النخل watered?';
   await open();
   await block(MORE).tap();
@@ -337,7 +339,7 @@ async function run(browser, base, name, viewport, colorScheme) {
   const deadline = Date.now() + 15_000;
   while ((await cards()).some((card) => card.question.from !== 'model') && Date.now() < deadline) await page.waitForTimeout(100);
   is('Gemini’s question: on the card just saved, and on those saved before; no edit', (await cards()).map((card) => [card.question.text, card.question.from, card.updatedAt === card.createdAt]),
-    Array(3).fill([wording, 'model', true]));
+    [wording, HARVEST_WORDING, wording].map((text) => [text, 'model', true]));
   is('  one request each, the key not in the address', [questions.length, questions.some(({ url }) => url.includes('not-a-real-key'))], [3, false]);
   const sent = questions.map(({ body }) => body).find((body) => body.includes(PARAGRAPHS[MORE][1]));
   is('  the verse was cut out of what was sent', [sent.includes('والدليل: […]'), questions.some(({ body }) => body.includes('هنا موضع الآية'))], [true, false]);

@@ -206,6 +206,10 @@ check('  the words changed, or the book gone: nothing, for nothing says where th
 const problemOf = (question: string, before?: string) => questionProblem(question, cardOf(printed, 1, 2), before);
 check('a question that may be used', problemOf('What is the ruling on سقي النخل after rain?'), null);
 check('  three of the book’s words in a row', problemOf('When is it that يسقى النخل بعد rain?'), null);
+check('  a word misspelled, or not the book’s at all: refused, and named', [problemOf('What is the ruling on سقي النحل?'), problemOf('What is the ruling on سقي الزرع?')], [
+  'it has a word that is not in the book here (النحل)', 'it has a word that is not in the book here (الزرع)',
+]);
+check('  its words with vowels, joined on or with another ending are its words', problemOf('What of وَالنَّخْل, للمطر and النخلتين في summer?'), null);
 check('  four: refused', problemOf('What if يسقى النخل بعد المطر?'), 'it repeats the book’s own words');
 check('  four, vowelled and with a comma', problemOf('What if يُسْقَى النَّخْلُ، بَعْدَ المَطَر?'), 'it repeats the book’s own words');
 check('  four of the verse', problemOf('What does كلام في موضع الآية show?'), 'it repeats the book’s own words');

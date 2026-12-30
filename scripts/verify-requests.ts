@@ -2619,8 +2619,9 @@ const questionFor = (before?: string) => () =>
 const questionReply = (question: unknown) => geminiJsonReply(JSON.stringify({ question }));
 await scenario('masala-question.success', [questionReply(' What is the ruling on سقي النخل\nafter rain? ')], questionFor());
 await scenario('masala-question.another', [questionReply('When may النخل be watered after rain?')], questionFor('What is the ruling on سقي النخل after rain?'));
-await scenario('masala-question.copies-the-book', [questionReply('What if يسقى النخل بعد المطر?')], questionFor());
-await scenario('masala-question.not-a-string', [questionReply(7)], questionFor());
+await scenario('masala-question.copies-the-book', [questionReply('What if يسقى النخل بعد المطر?'), questionReply('When is النخل watered?')], questionFor());
+await scenario('masala-question.misspelled-twice', [questionReply('When is النحل watered?'), questionReply('When is النحل watered again?')], questionFor());
+await scenario('masala-question.not-a-string', [questionReply(7), questionReply(7)], questionFor());
 await scenario('masala-question.recitation', [tashkilReply('', 'RECITATION')], questionFor());
 await scenario('masala-question.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], questionFor());
 await scenario('masala-question.fetch-throws', [CONNECTION_FAILURE], questionFor());

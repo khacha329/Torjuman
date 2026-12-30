@@ -2247,7 +2247,9 @@ card whose book is gone, has changed there, or has still to be looked through fo
 limits: a ḥadīth the book quotes in plain words, and nobody has marked, is prose to the app,
 and a quotation is followed over six paragraphs. And a book in which no verse, ḥadīth or
 name at all was found counts as not looked through: its cards keep the heading. What comes back must be one question in English that repeats no four words of the
-passage in a row. Otherwise the heading stays, marked `refused`, so that the card is not
+passage in a row, and whose Arabic words are all in the passage or its heading, prefixes and
+endings aside, for a model misspells («النجاة» for «النجاسة»). If it is not, Gemini is told
+why and asked once more. After that the heading stays, marked `refused`, so that the card is not
 asked for again at every opening. A lost network, a rejected key or a busy model marks
 nothing and is tried again at the next opening, return to the app or save. Nobody has read the question
 before it is asked, so it says "Question by Gemini". "Another question", under a shown
