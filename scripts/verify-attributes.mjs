@@ -186,8 +186,9 @@ async function run(browser, base, name, viewport, colorScheme) {
   is('the tafsīr of this verse, and not of another', [await seen('Invented mufassir'), await body.getByText('Mufassir of another verse').count()], [true, 0]);
   await body.getByText('Other readings', { exact: true }).tap();
   is('the other readings: the school under its own name, the answer under its author’s', [
+    await seen('Invented author’s summary'),
     await seen('The later school'), await seen('Scholar of the later school'), await seen('Invented author’s answer'),
-  ], [true, true, true]);
+  ], [true, true, true, true]);
   await body.getByText('Invented author’s answer').scrollIntoViewIfNeeded();
   await shot('04-other-readings');
   await body.getByText('More proofs (1)').tap();

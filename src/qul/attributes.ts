@@ -41,16 +41,22 @@ export interface AttributesInspection {
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string';
+const isOptionalText = (value: unknown) => value === undefined || isText(value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isQuote = (value: unknown): value is AttributeQuote =>
   isRecord(value) && isText(value.who) && isText(value.work) && isText(value.arabic) && isText(value.english) &&
-  [value.url, value.place, value.died].every((part) => part === undefined || isText(part));
+  [value.url, value.place, value.died, value.note, value.explains].every(isOptionalText);
+
+const isVerse = (value: unknown): boolean =>
+  isRecord(value) && isText(value.ref) && Array.isArray(value.words) &&
+  value.words.every((entry) => isRecord(entry) && isText(entry.ayah) && Array.isArray(entry.words) && entry.words.every((run) => Array.isArray(run) && run.length === 2 && run.every(Number.isInteger)));
 
 const isCard = (value: unknown): value is AttributeCard =>
   isRecord(value) && [value.key, value.name, value.arabic, value.meaning, value.otherReadings].every(isText) &&
+  [value.reply, value.sharedQuotes].every(isOptionalText) &&
   Array.isArray(value.verses) && Array.isArray(value.hadith) &&
-  value.verses.every((verse) => isRecord(verse) && isText(verse.ref) && Array.isArray(verse.words)) &&
+  value.verses.every(isVerse) &&
   Array.isArray(value.groups) &&
   value.groups.every((group) => isRecord(group) && isText(group.school) && isText(group.name) && Array.isArray(group.quotes) && group.quotes.every(isQuote)) &&
   Array.isArray(value.tafsir) && value.tafsir.every(isQuote);
@@ -74,15 +80,15 @@ export function inspectAttributes(text: string, fileName: string, byteSize: numb
     throw new AttributesFormatError('That attributes file was made for another edition of the muṣḥaf than the one in this app.');
   }
   const { credit, attributes } = root;
-  if (!isRecord(credit) || ![credit.name, credit.site, credit.url, root.made].every(isText) || !Array.isArray(attributes) || attributes.length === 0 || !attributes.every(isCard)) {
+  if (!isRecord(credit) || ![credit.name, credit.site, credit.url, root.made].every(isText) || !/^https?:\/\//.test(String(credit.url)) || !Array.isArray(attributes) || attributes.length === 0 || !attributes.every(isCard)) {
     throw new AttributesFormatError('That attributes file is damaged: a part of it is missing.');
   }
   const cards: AttributeCard[] = attributes;
   for (const card of cards) {
     for (const { ayah, words } of card.verses.flatMap((verse) => verse.words)) {
-      const [surah, number] = String(ayah).split(':').map(Number);
+      const [surah, number] = ayah.split(':').map(Number);
       const count = mushafWords(quran.textOf(surah, number) ?? '').length;
-      if (!Array.isArray(words) || !words.every(([first, last]) => first >= 0 && first <= last && last < count)) {
+      if (!words.every(([first, last]) => first >= 0 && first <= last && last < count)) {
         throw new AttributesFormatError(`That attributes file marks words that verse ${ayah} does not have.`);
       }
     }
@@ -118,6 +124,21 @@ function rowsOf(cards: AttributeCard[]): Pick<QulEntry, 'key' | 'value'>[] {
 }
 
 /**
+ * The imported file, the newest if there are two: an import closed between
+ * writing the new copy and finishing the old one's removal leaves both.
+ */
+export function attributesResource(resources: QulResource[]): QulResource | null {
+  return resources.filter(({ kind }) => kind === 'attributes').sort((a, b) => b.importedAt - a.importedAt)[0] ?? null;
+}
+
+/** Take every copy off the device, or every copy but one. */
+export async function removeAttributes(storage: StorageAdapter, keep?: string): Promise<void> {
+  for (const resource of await storage.listQulResources()) {
+    if (resource.kind === 'attributes' && resource.id !== keep) await storage.deleteQulResource(resource.id);
+  }
+}
+
+/**
  * Write an inspected file, replacing an earlier one.
  *
  * Rows before the resource row, which every lookup starts from, and the old
@@ -127,12 +148,6 @@ function rowsOf(cards: AttributeCard[]): Pick<QulEntry, 'key' | 'value'>[] {
 export async function commitAttributes(storage: StorageAdapter, inspection: AttributesInspection): Promise<QulResource> {
   const { file } = inspection;
   const id = newId('qul');
-  try {
-    await storage.putQulEntries(rowsOf(file.attributes).map((row) => ({ ...row, id: `${id}|${row.key}`, resourceId: id })));
-  } catch (error) {
-    await storage.deleteQulResource(id);
-    throw error;
-  }
   const resource: QulResource = {
     id,
     kind: 'attributes',
@@ -145,10 +160,14 @@ export async function commitAttributes(storage: StorageAdapter, inspection: Attr
     credit: file.credit,
     madeAt: file.made,
   };
-  await storage.putQulResource(resource);
-  for (const old of await storage.listQulResources()) {
-    if (old.kind === 'attributes' && old.id !== id) await storage.deleteQulResource(old.id);
+  try {
+    await storage.putQulEntries(rowsOf(file.attributes).map((row) => ({ ...row, id: `${id}|${row.key}`, resourceId: id })));
+    await storage.putQulResource(resource);
+  } catch (error) {
+    await storage.deleteQulResource(id);
+    throw error;
   }
+  await removeAttributes(storage, id);
   return resource;
 }
 
@@ -169,7 +188,8 @@ export interface ProvenAttribute {
  * its subject. The quotation's letters are found in the āyāt it is from, and a
  * mark counts when all its words fall inside. Where they are not found in one
  * run (a word printed otherwise, a gap), the mark's own words are looked for in
- * the quotation, whole words and in order.
+ * the quotation, whole words and in order. A word the verse repeats counts at
+ * every place it has: which one is quoted cannot be told from a few letters.
  */
 function marksQuoted(ayat: { ayahKey: string; text: string }[], quoted: string): (ayahKey: string, run: WordRun) => boolean {
   const spans = new Map<string, { from: number; to: number; folded: string }[]>();
@@ -208,7 +228,7 @@ export async function attributesFor(
   quoted: string,
   quran: QuranIndex,
 ): Promise<ProvenAttribute[]> {
-  const resource = resources.find((candidate) => candidate.kind === 'attributes');
+  const resource = attributesResource(resources);
   const range = quran.flatRangeOf(reference);
   if (!resource?.credit || !range) return [];
 

@@ -12,7 +12,7 @@ import type { AttributeCard, QulEntry, QulResource } from '../src/types';
 import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 
 const { buildQuranIndex } = await import('../src/quran/quranIndex');
-const { attributesFor, commitAttributes, groupsInOrder, inspectAttributes, markedPieces } = await import('../src/qul/attributes');
+const { attributesFor, attributesResource, commitAttributes, groupsInOrder, inspectAttributes, markedPieces, removeAttributes } = await import('../src/qul/attributes');
 const { mushafWords } = await import('../src/lib/arabic');
 
 let failed = 0;
@@ -90,8 +90,11 @@ check('another muṣḥaf: the word numbers would be wrong', refused(file({ mush
 check('no cards', refused(file({ attributes: [] })).includes('damaged'), true);
 check('a card without its meaning', refused(file({ attributes: [{ ...one, meaning: undefined }] })).includes('damaged'), true);
 check('a quote without its author', refused(file({ attributes: [{ ...one, tafsir: [{ ...quote, who: undefined }] }] })).includes('damaged'), true);
+check('a note that is no text, which the sheet could not draw', refused(file({ attributes: [{ ...one, reply: {} }] })).includes('damaged'), true);
+check('an author’s address that is no web page', refused(file({ credit: { name: 'x', site: 'x', url: 'javascript:alert(1)' } })).includes('damaged'), true);
 const badMark = (ayah: string, words: number[][]) => refused(file({ attributes: [{ ...one, verses: [{ ref: ayah, words: [{ ayah, words }] }] }] }));
 check('a word the verse does not have', badMark('112:1', [[3, 4]]), 'That attributes file marks words that verse 112:1 does not have.');
+check('a word number that is no whole number', badMark('112:1', [[0.5, 1]]).includes('damaged'), true);
 check('a verse the muṣḥaf does not have', badMark('112:9', [[0, 0]]), 'That attributes file marks words that verse 112:9 does not have.');
 
 // ----------------------------------------------------------------- importing
@@ -106,7 +109,10 @@ store.state.failResource = true;
 await commitAttributes(store.storage, read).catch(() => null);
 check('an import that fails leaves what was there', [[...store.resources.keys()], store.rows.size], [[again.id], 2]);
 store.state.failResource = false;
-await store.storage.deleteQulResource(again.id);
+// As an import closed before the old copy was gone leaves it.
+await store.storage.putQulResource({ ...again, id: 'older', importedAt: again.importedAt - 1 });
+check('two copies: the newer is read', attributesResource(await store.storage.listQulResources())?.id, again.id);
+await removeAttributes(store.storage);
 check('removed: nothing is left', [store.resources.size, store.rows.size], [0, 0]);
 
 // ------------------------------------------------------- what a quotation proves

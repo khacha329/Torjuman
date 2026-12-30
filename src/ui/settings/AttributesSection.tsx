@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { AttributesFormatError, commitAttributes, inspectAttributes, type AttributesInspection } from '../../qul/attributes';
+import { AttributesFormatError, attributesResource, commitAttributes, inspectAttributes, removeAttributes, type AttributesInspection } from '../../qul/attributes';
 import { loadQuranIndex } from '../../quran/quranIndex';
 import { formatBytes } from '../../lib/format';
 import type { QulResource } from '../../types';
@@ -19,7 +19,7 @@ export function AttributesSection() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
-    setInstalled((await storage.listQulResources()).find((resource) => resource.kind === 'attributes') ?? null);
+    setInstalled(attributesResource(await storage.listQulResources()));
   }, [storage]);
 
   useEffect(() => {
@@ -52,10 +52,10 @@ export function AttributesSection() {
       await refresh();
     });
 
-  const remove = (resource: QulResource) => {
+  const remove = () => {
     if (!window.confirm('Remove the attributes from this device? The file you imported them from is not touched.')) return;
     void run(async () => {
-      await storage.deleteQulResource(resource.id);
+      await removeAttributes(storage);
       await refresh();
     });
   };
@@ -126,7 +126,7 @@ export function AttributesSection() {
           <span className="shrink-0 text-[11px] text-muted">
             {installed.entryCount} attributes · {formatBytes(installed.byteSize)} · made {installed.madeAt}
           </span>
-          <Button variant="danger" onClick={() => remove(installed)} disabled={busy}>
+          <Button variant="danger" onClick={remove} disabled={busy}>
             Remove
           </Button>
         </div>

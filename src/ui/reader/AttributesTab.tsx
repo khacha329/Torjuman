@@ -128,6 +128,8 @@ function Folded({ title, children }: { title: string; children: ReactNode }) {
 function OtherReadings({ card, others, author }: { card: AttributeCard; others: AttributeCard['groups']; author: string }) {
   return (
     <>
+      {/* His sentence about them, not theirs, so it says whose it is. */}
+      <p className="mb-1 text-[11px] font-medium text-muted">{author}’s summary</p>
       <p dir="ltr" className="ltr-isolate text-[13px] leading-relaxed">
         <BidiText>{card.otherReadings}</BidiText>
       </p>
@@ -182,12 +184,19 @@ function Source({ quote }: { quote: AttributeQuote }) {
       {quote.died && ` (d. ${quote.died})`}, <BidiText>{quote.work}</BidiText>
       {quote.place && `, ${quote.place}`}
       {links.map((link, index) => (
-        <a key={link} href={link} target="_blank" rel="noreferrer" className="ml-2 inline-block py-1 text-accent underline">
+        <a key={link} href={link} target="_blank" rel="noreferrer" className="ml-1 inline-flex min-h-9 items-center px-2 text-[12px] text-accent underline">
           {links.length > 1 ? `source ${index + 1}` : 'source'}
         </a>
       ))}
     </p>
   );
+}
+
+/** "الملك 16–17": the sūrah's name, and the āyāt as the source cites them. */
+function verseLabel(ref: string, words: AttributeVerse['words']): string {
+  const range = /^\d+:\d+[-–](\d+)$/.exec(ref);
+  const start = ref.split(/[-–]/)[0];
+  return words.length === 0 ? ref : `${labelForAyah(start)}${range ? `–${range[1]}` : ''}`;
 }
 
 /** The attribute's other verses, by reference; each opens in place. */
@@ -204,7 +213,7 @@ function MoreProofs({ verses, quran, english }: { verses: AttributeVerse[]; qura
             onClick={() => setOpen(ref === open ? null : ref)}
             className={`min-h-11 rounded-md border px-3 text-[12px] ${ref === open ? 'border-accent bg-accent/10' : 'border-rule'}`}
           >
-            {words.length > 0 ? labelForAyah(words[0].ayah) : ref}
+            {verseLabel(ref, words)}
           </button>
         ))}
       </div>
