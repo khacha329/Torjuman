@@ -133,8 +133,10 @@ You are given the chapter's heading, when there is one, and the passage. ${CUT} 
 Write ONE short question in English that the passage answers:
 - At most 20 words, one sentence, ending with a question mark.
 - It must name its subject, so that it makes sense without the passage. Never write "the passage", "the text" or "the author".
-- It must not state the ruling, or give it away. Write "What is the ruling on …?", "When is … required?", "What breaks …?", not "Why is … forbidden?" and not a question whose answer is yes or no.
-- Write the key terms in Arabic script, as single words or short phrases, and the rest in English. Never copy more than three words in a row from the passage.
+- Ask for the exact point the passage settles, in the words that fit it: "Who …?", "How much …?", "How long …?", "When …?", "Which …?", "What are the conditions of …?", "What breaks …?". Write "What is the ruling on …?" only when the point is whether a thing is pure, valid, required, allowed or forbidden.
+- It must not state the answer or give it away. If the passage says that the obligation in X is Y, ask what is obligatory in X and do not name Y. Not "Why is … forbidden?", and not a question whose answer is yes or no.
+- When the ruling holds only in a certain case, name the case in plain English.
+- Write the key terms in Arabic script, as single words or short phrases, never in Latin letters, and the rest in plain, correct English. Write no English article before an Arabic word that has ال. Never copy more than three words in a row from the passage: say part of it in English instead.
 - Do not quote, translate or refer to a verse or a ḥadīth, and add nothing from your own knowledge.
 - When the passage holds several points, ask about the main one.`;
 
