@@ -13,10 +13,12 @@ import {
   tafsirFor,
   topicsFor,
 } from '../../qul/service';
+import { attributesFor } from '../../qul/attributes';
 import type {
   Entity,
 } from '../../types';
 import { AnchoredPanel } from './AnchoredPanel';
+import { AttributesTab } from './AttributesTab';
 import {
   ArabicVerse,
   MissingResource,
@@ -50,18 +52,21 @@ import { CompileTab } from './CompileTab';
 // worse than the transition.
 // ---------------------------------------------------------------------------
 
-type TabId = 'translation' | 'tafsir' | 'similar' | 'topics' | 'surah' | 'compile';
+type TabId = 'translation' | 'attributes' | 'tafsir' | 'similar' | 'topics' | 'surah' | 'compile';
 
 // ------------------------------------------------------------------ Qurʾān
 
 export function QuranSheet({
   entity,
   anchor,
+  sourceText,
   onClose,
   onTranslateSurrounding,
 }: {
   entity: Entity;
   anchor: HTMLElement;
+  /** The words the book quotes, which decide what attributes are shown. */
+  sourceText: string;
   onClose: () => void;
   onTranslateSurrounding: () => void;
 }) {
@@ -84,7 +89,8 @@ export function QuranSheet({
       ]);
       if (cancelled) return;
 
-      const [tafsir, similar, topics, surah] = await Promise.all([
+      const [attributes, tafsir, similar, topics, surah] = await Promise.all([
+        attributesFor(storage, resources, entity.reference, sourceText, quran),
         tafsirFor(storage, resources, entity.reference),
         similarFor(storage, resources, entity.reference, quran, english),
         topicsFor(storage, resources, entity.reference),
@@ -101,13 +107,16 @@ export function QuranSheet({
         verse: null,
         bundledEnglish,
         bundledName: english.translation,
+        attributes,
         tafsir,
         similar,
         topics,
         surah,
         quran,
         english,
-        resourceIds: resources.map((resource) => resource.id),
+        // Not the attributes: no compilation is made from them, so installing
+        // them must not drop the ones already made.
+        resourceIds: resources.filter((resource) => resource.kind !== 'attributes').map((resource) => resource.id),
       });
 
       const verse = await fetchVerse(http, storage, ayahKey, {
@@ -125,6 +134,7 @@ export function QuranSheet({
   }, [
     ayahKey,
     entity.reference,
+    sourceText,
     http,
     storage,
     settings.quranTranslationId,
@@ -136,6 +146,7 @@ export function QuranSheet({
   const tabs = useMemo(() => {
     const available: [TabId, string][] = [['translation', 'Translation']];
     if (!data) return available;
+    if (data.attributes.length > 0) available.push(['attributes', 'Attributes']);
     if (data.tafsir.length > 0) available.push(['tafsir', 'Tafsīr']);
     if (data.similar.length > 0) available.push(['similar', 'Similar']);
     if (data.topics.length > 0) available.push(['topics', 'Topics']);
@@ -229,6 +240,9 @@ export function QuranSheet({
         </>
       )}
 
+      {data && active === 'attributes' && (
+        <AttributesTab attributes={data.attributes} quran={data.quran} english={data.english} />
+      )}
       {data && active === 'tafsir' && <TafsirTab passages={data.tafsir} />}
       {data && active === 'similar' && <SimilarTab ayat={data.similar} />}
       {data && active === 'topics' && (

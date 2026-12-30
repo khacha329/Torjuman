@@ -42,6 +42,7 @@
     "verify:masala-reader": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-masala-reader.mjs",
     "verify:masala-review": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-masala-review.mjs",
     "verify:madhhab-reader": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-madhhab-reader.mjs",
+    "verify:attributes": "vite build --ssr scripts/verify-attributes.ts --outDir .verify/attributes-core --logLevel warn && node .verify/attributes-core/verify-attributes.js && vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-attributes.mjs",
     "verify:hadith-text": "vite build --ssr scripts/verify-hadith-text.ts --outDir .verify/hadith-text --logLevel warn && node .verify/hadith-text/verify-hadith-text.js",
     "repro": "node scripts/repro.mjs",
     "repro:find": "node scripts/repro-find.mjs",

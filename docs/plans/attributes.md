@@ -1,7 +1,7 @@
 # Allah's attributes: what a verse proves, from inside the book
 
 Status: **approved by the owner on 2026-12-30.** His answers of that day are at the end.
-PR 1 of 4 is built.
+PR 1 of 4 is merged (#126), PR 2 is built.
 Base commit: ac025d2 (main after PR 123)
 
 While reading a sharḥ, the owner opens a paragraph that quotes a verse about one of Allah's
@@ -108,6 +108,13 @@ together; PR 2 shows it with the quotes. It leaves out, besides the English vers
 the section on 19 cards that compares how each school reads one verse or hadith, with its own
 quotes; a line of context on 25 hadith and the hadith's titles (PR 4 can take them); and the
 names tied to an attribute. A quote's `url` can hold several links, joined by " ; ".
+
+**PR 2, 2026-12-30.** With the real file and the app's own verse finder, 319 of 11250's quoted
+verses reach an attribute (22934: 229), where planning counted 318 and 225 with some marks not
+yet placed. The slowest look-up took 1 ms on the PC. Two things the plan did not settle: a
+tafsīr note on the tapped verse is shown folded, under "Tafsīr of this verse", because the notes
+are by scholars of several schools; and where a verse proves several attributes, their names are
+buttons at the top and one is shown at a time.
 
 ## PRs
 

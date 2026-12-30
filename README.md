@@ -25,7 +25,7 @@ Other scripts:
 | `npm run verify` | Runs the parsers and the ingest pipeline over real Shamela HTML in `fixtures/`. 70 checks. |
 | `npm run glossary` | Merges `glossary-sources/*.json` into `glossary-import.json`, reporting every overridden term. |
 | `npm run catalog` | Rebuilds `public/catalog.json` by reading each recommended book's page off Shamela. Needs the dev server running. |
-| `npm run attributes` | Turns Yunus Blum's attribute cards into the private file the app will import, checking each quote on its page. Needs `local-data/attributes/` ([plan](docs/plans/attributes.md)). |
+| `npm run attributes` | Turns Yunus Blum's attribute cards into the private file that Settings → Library imports, checking each quote on its page. Needs `local-data/attributes/` ([plan](docs/plans/attributes.md)). |
 | `npm run build` | Type-checks and produces a production bundle. |
 | `npm run typecheck` | Types only. |
 
@@ -2730,6 +2730,22 @@ rather than merely intended: `liveSqlJsRuntimes()` is incremented on creation
 and decremented in the `finally` that closes the database. Every lookup
 afterwards goes through the single `StorageAdapter` path, like every other
 lookup in the app.
+
+### Allah's attributes, from a private file
+
+The verse sheet's Attributes tab says which of Allah's attributes the quoted words prove, and
+what the Salaf said of it. The content is Yunus Blum's (ilmpath.xyz), used with his permission,
+credited on every card and never in this repository: `npm run attributes` makes the file and
+Settings → Library imports it. It is a resource of the kind `attributes` in the QUL store, for the
+reason the ḥadīth collections are: a key, a row and one delete, with no new database version.
+A shared view leaves it out (`ShareStorageAdapter.listQulResources`), even on a device that has it.
+
+A verse is not enough to show the tab. A book often quotes another part of the same verse, and
+then the attribute is not its subject, so the file marks the proving words by number, and
+`attributesFor` (`qul/attributes.ts`) shows an attribute only when all the words of one of its
+marks are among those quoted. The numbers are `mushafWords`' over the bundled muṣḥaf, so a file
+made for another edition is refused. The Salaf and Ahl al-Ḥadīth stand open; every other school is
+folded, under its own name. Plan: `docs/plans/attributes.md`.
 
 ### Compile generates, and is fenced accordingly
 
