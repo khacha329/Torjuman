@@ -2,7 +2,7 @@
 
 Status: **approved by the owner on 2026-12-27**, who had answered the five questions
 the same day, pass marks included, before anything was measured.
-PR 1 is built and measured: `sharh-layouts-results.md`.
+All four PRs are built; the figures: `sharh-layouts-results.md`.
 Base commit: 0bcc6a1   Builds on: `docs/plans/matn-sharh.md`
 
 Goal: al-Wāsiṭiyya (matn 18098) linked to Ibn ʿUthaymīn's sharḥ (11250), as
@@ -132,10 +132,9 @@ Back from a phrase.
 
 - **An early mention of a later verse** could pull the order forward. The best run
   over the whole book should reject it; the hand count must include such places.
-- **Passages printed without quote marks** are missed. The paragraph then says it has
-  no note of its own, although the sharḥ does explain it.
-  *Suggested by Claude, not yet decided by the owner:* for this layout say "No note
-  found" instead. To settle before PR 3.
+- **Passages printed without quote marks** are missed, although the sharḥ explains
+  them. For this layout the paragraph says "No note found", not "No note of its own"
+  (chosen by Claude on 2026-12-28, easy to change).
 - **"Not sure" answers** stored only where a passage ends. Its start matters, since a
   passage stands under each paragraph it covers: PR 2 stores both for a place chosen. "None of these" keeps only the ends.
 - **Two books, one matn:** passing both does not show that fiqh books will work.

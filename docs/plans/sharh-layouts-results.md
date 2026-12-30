@@ -45,31 +45,37 @@ Again: `npm run measure:matn-sharh -- quotes` (owner's PC).
   the last passage, else "Not sure". A one-word quote gets no place at all. Certain
   passages of one or two matn words are 20 of 409 certain passages in 11250, and 1 of 125 in 22934: the wrong one.
 - The plan offers the other places of a note that fits two. The result does not carry
-  them yet; PR 3 must add them.
+  them: the reader offers the matcher's place and up to two clauses between the certain
+  passages either side, those sharing most words first, as for a numbered note. The
+  second place the matcher saw may not be among them.
 - A quotation of three words or more, alone in its paragraph, counts as having a sign.
 - A phrase takes the certainty of its passage. One that fits twice in it is dropped.
 - `matnAlign.ts` exports three helpers it kept to itself. Nothing else in it changed.
 
-## Faults the review found, to settle before the app uses the reader (PR 4)
+## Faults the review found, and what PR 4 did with them (2026-12-28)
 
-Found by reading the code, after it was frozen, so left as they are here.
+Both books were measured again after each change. 11250: every note as before.
+22934: the counts as before, and six notes went from certain to "Not sure": the one
+known wrong passage (11:8) and five phrases at the same words of the matn. The older pairs are
+identical, byte for byte. These are no longer figures of an unseen book.
 
-- "The third verse" is read as a number from any word that starts with «ال», so
-  «الحديث الصحيح» also counts, and a proof can pass for a passage.
-- Only the first mark in a paragraph is tried: «(رحمه الله)» before a quotation hides it.
-- A quotation in round brackets ends at a footnote number inside it, one in square
-  brackets at a verse's reference, and nested « » at the first closing mark.
-- A straight closing mark with a space before it is read as an opening one.
-- Two matching stretches on one line, far apart: only the first is followed.
-- A far-off quotation needs four agreeing words to be certain; the comment says three.
-- No size limit: a very repetitive or unrelated large matn could take long.
+| Fault | Now |
+| --- | --- |
+| Any word after "the ḥadīth" that starts with «ال» counted as a number | the numbers are named |
+| «(رحمه الله)» before a quotation hid it | a prayer in brackets is passed over |
+| A bracket closed at a footnote number or verse reference inside it | the same mark inside is counted, where the quotation closes in its own paragraph; one that runs on still closes at the inner mark |
+| The comment said three agreeing words, the code wants four | the comment is right |
+| No size limit | "too long" at ten times the work of the plan's books |
+| A short quotation in an introduction was certain | the first passage needs three agreeing words |
+| A straight closing mark with a space before it is read as an opening one | left: nothing tells the two apart |
+| Two matching stretches on one line, far apart: only the first is followed | left: not seen in either book |
 
-## For PRs 3 and 4 (found while building PR 2)
+## Which reader a sharḥ gets (PR 4)
 
-- An approval is stored only on a link just refreshed, never with matcher 0 (PR 4).
-- `buildPair` must refuse to share such a pair, as the plan says; nothing does yet.
-- Fix FOUND_ISSUES 266 (Unlink writes back an old row) before PR 4.
+The numbered reader stands when at least half its notes are certain. Otherwise the
+quoting one is tried. If that fails too, numbered notes are kept, with the page's
+warning, only where there is one for every ten pages; so 11250's two stray numbers no
+longer make a link with another matn. Tried on 12 pairs of real books, three matns by
+four sharḥs: each sharḥ gets its own layout with its own matn, and no other matn is
+matched by quotation.
 
-- A choice is tied to its note's text "up to the next note" (`matnChoices.ts`), and a
-  phrase counts as a next note. A passage's note must run to the next passage (Q1).
-  To change before any choice is stored on such a sharḥ.

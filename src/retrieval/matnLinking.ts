@@ -1,8 +1,8 @@
 import type { PageMeta, StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, Book, MatnSharhAnswer, MatnSharhChoice, MatnSharhLink, MatnSharhResult } from '../types';
-import { makeChoice } from './matnChoices';
+import { makeChoice, quotesItsMatn } from './matnChoices';
 import type { Matches } from './matnMatches';
-import type { MatnSharhBook } from './matnSharh';
+import { MATCHER_VERSION, type MatnSharhBook } from './matnSharh';
 
 // Linking a matn to its sharḥ, and keeping the link's matches true to the two
 // books (docs/plans/matn-sharh.md, PR 5).
@@ -61,7 +61,7 @@ const unchanged = (before: MatnSharhLink | undefined, now: MatnSharhLink | undef
   return JSON.stringify(told(before)) === JSON.stringify(told(now));
 };
 
-async function matchBooks(storage: StorageAdapter, matn: Book, sharh: Book, before: Matches | null, signal: AbortSignal) {
+async function matchStored(storage: StorageAdapter, matn: Book, sharh: Book, before: Matches | null, signal: AbortSignal) {
   const [matnBook, sharhBook] = await Promise.all([readBook(storage, matn), readBook(storage, sharh)]);
   return matchInWorker(matnBook, sharhBook, before, signal);
 }
@@ -79,7 +79,7 @@ export async function linkSharh(
   signal: AbortSignal,
 ): Promise<MatnSharhLink | Exclude<MatnSharhResult, { kind: 'matched' }>> {
   const earlier = await findLink(storage, matn.shamelaId, sharh.shamelaId);
-  const matches = (await matchBooks(storage, matn, sharh, earlier ?? null, signal)) ?? earlier!;
+  const matches = (await matchStored(storage, matn, sharh, earlier ?? null, signal)) ?? earlier!;
   if (matches.result.kind !== 'matched') return matches.result;
   const stillThere = unchanged(earlier, await findLink(storage, matn.shamelaId, sharh.shamelaId));
   signal.throwIfAborted();
@@ -109,7 +109,7 @@ export async function refreshLink(
   sharh: Book,
   signal: AbortSignal,
 ): Promise<MatnSharhLink> {
-  const matches = await matchBooks(storage, matn, sharh, link, signal);
+  const matches = await matchStored(storage, matn, sharh, link, signal);
   signal.throwIfAborted();
   if (!matches) return link;
   // A row changed meanwhile is left as it is, and rebuilt when it is next shown.
@@ -157,7 +157,38 @@ async function putChoice(storage: StorageAdapter, link: MatnSharhLink, choice: M
   return answered;
 }
 
-/** Turns the link off. The row stays, and the owner's choices in it: linking the two again brings them back. */
+/**
+ * Stores the owner's word on all the matches of a sharḥ that quotes its matn
+ * (docs/plans/sharh-layouts.md, Q3), `open` taking it back, and returns the row
+ * as it now is. It is said of the matches in `link`, which the owner was shown:
+ * of any others it is refused, and so it is of a row no rebuild has seen since
+ * a restore.
+ */
+export async function judgeSharh(
+  storage: StorageAdapter,
+  link: MatnSharhLink,
+  verdict: NonNullable<MatnSharhLink['approval']>['verdict'],
+): Promise<MatnSharhLink> {
+  const now = await findLink(storage, link.matnShamelaId, link.sharhShamelaId);
+  const { matchedFrom } = link;
+  if (
+    !now || !quotesItsMatn(now.result) || matchedFrom.matcher !== MATCHER_VERSION ||
+    JSON.stringify(now.matchedFrom) !== JSON.stringify(matchedFrom)
+  ) {
+    throw new Error('the matches have changed. Open this page again.');
+  }
+  const decidedAt = Date.now();
+  const judged: MatnSharhLink = { ...now, approval: { verdict, of: matchedFrom, decidedAt }, updatedAt: decidedAt };
+  await storage.putMatnSharhLink(judged);
+  return judged;
+}
+
+/**
+ * Turns the link off. The row stays, and the owner's choices in it: linking the
+ * two again brings them back. The row as it is now, not as the page holds it:
+ * another window may have stored an answer since.
+ */
 export async function unlinkSharh(storage: StorageAdapter, link: MatnSharhLink): Promise<void> {
-  await storage.putMatnSharhLink({ ...link, active: false, updatedAt: Date.now() });
+  const now = await findLink(storage, link.matnShamelaId, link.sharhShamelaId);
+  if (now) await storage.putMatnSharhLink({ ...now, active: false, updatedAt: Date.now() });
 }

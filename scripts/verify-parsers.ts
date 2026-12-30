@@ -11475,11 +11475,169 @@ console.log('\n=== What the reader shows of a sharḥ under a paragraph (docs/pl
     pages: sheets.map((_, page) => ({ id: `s${page}`, volume: 1, printPage: page + 1 })),
     blocks: sheets.flatMap((lines, page) => lines.map((text, row) => ({ id: `s${page}.${row}`, pageId: `s${page}`, type: 'body' as const, text }))),
   };
-  const preview = notePreviews(sharh, ['s0.2', 's2.2', 's3.1']);
+  const preview = notePreviews(sharh, ['s0.2', 's2.2', 's3.1'].map((blockId) => ({ blockId })));
   check('a preview runs over the page, without the matn printed there, dots or a repeated line', preview('s0.2'), { text: '(١) أول الكلام. ثم بقيته. وتمامه هنا.', pages: 2 });
   check('  the matn at the top of the next page is not this note’s, dividing line or none', [preview('s2.2'), preview('s3.1'), preview('s9.9')], [
     { text: '(١) كلام قصير.', pages: 1 }, { text: '(١) كلام أخير.', pages: 1 }, null,
   ]);
+}
+
+console.log('\n=== What the reader shows of a sharḥ that quotes its matn (docs/plans/sharh-layouts.md, PR 3) ===');
+{
+  const { notePreviews, notesByParagraph, tappedFirst } = await import('../src/retrieval/matnNotes');
+  const { approvalOf, asJudged, carryChoices, makeChoice, noteStanding } = await import('../src/retrieval/matnChoices');
+  const { noteQuestions } = await import('../src/retrieval/matnPlaces');
+  const { matchQuotedMatn } = await import('../src/retrieval/matnQuotes');
+  const fixture = await import('./matnSharhFixture.mjs');
+  const { CROWDED, MISSED, SPLIT, UNSIGNED, QUOTE_BOOKS, crowd, phraseWords, quotedParagraph } = fixture;
+  type Books = Parameters<typeof makeChoice>[2];
+  type Link = Parameters<typeof asJudged>[0];
+  type Matched = Extract<Link['result'], { kind: 'matched' }>;
+  const [matn, sharh] = QUOTE_BOOKS.map((book) => {
+    const { blocks, pages } = fixture.rowsOf(book, 0);
+    return { blocks, pages };
+  }) as unknown as [Books['matn'], Books['sharh']];
+  const result = fixture.quotingResult() as Matched;
+  check('the pages made for the reader’s check: matched as written by hand', matchQuotedMatn(matn, sharh), result);
+
+  const link = {
+    matnShamelaId: 1, sharhShamelaId: 2, active: true, result, choices: [], matchedFrom: { matcher: 1, matn: 'a', sharh: 'b' }, linkedAt: 1, updatedAt: 1,
+  } as Link;
+  const matnId = (n: number) => matn.blocks[n]!.id;
+  const under = (n: number, of: Link = link) => {
+    const line = notesByParagraph(of, matn.blocks as never).get(matnId(n));
+    return line?.kind === 'notes' ? line.notes : line;
+  };
+  const list = (n: number, of: Link = link) => under(n, of) as Extract<ReturnType<typeof under>, unknown[]>;
+  const first = (text: string) => (text.split(' ').length > 12 ? `${text.split(' ').slice(0, 12).join(' ')} …` : text);
+  const second = list(CROWDED)[1]!;
+  check('four passages in a paragraph: in the matn’s order, each by its first words', list(CROWDED).map((note) => note.words?.replace('،', '')), crowd.map(first));
+  check('  the phrases inside one of them are with it, and not notes of their own', [list(CROWDED).map((note) => note.phrases?.length), second.phrases?.map((phrase) => phrase.words.replace('،', ''))], [[0, 2, 0, 0], phraseWords]);
+  const { summarise } = await import('../src/retrieval/matnMatches');
+  const passagesOnly = { ...result, notes: result.notes.filter((note) => note.within === null) };
+  const counts = [summarise(link, matn.blocks as never), passagesOnly.notes.length < result.notes.length];
+  check('  nor counted as notes on the Library’s Sharh page', counts, [summarise({ ...link, result: passagesOnly }, matn.blocks as never), true]);
+  check('a passage over two paragraphs stands under both, with the words of each', [list(SPLIT).length, list(SPLIT)[1]!.blockId === list(SPLIT + 1)[0]!.blockId, list(SPLIT)[1]!.span!.to, list(SPLIT + 1)[0]!.span!.from], [2, true, quotedParagraph(SPLIT).split(' ').length - 1, 0]);
+  check('a paragraph with no passage: "missed", and the next one', under(MISSED), { kind: 'missed', blockId: list(MISSED + 1)[0]!.blockId });
+  const word = second.span!.from + 2;
+  check('the passage of the word tapped comes first, the rest as they were', tappedFirst(list(CROWDED), word).map((note) => list(CROWDED).findIndex(({ blockId }) => blockId === note.blockId)), [1, 0, 2, 3]);
+  check('  a word no passage explains changes nothing', tappedFirst(list(CROWDED), 999), list(CROWDED));
+
+  const preview = notePreviews(sharh, result.notes);
+  check('a preview starts after the quotation and the line that says only "sharḥ"', preview(second.blockId)!.text.startsWith('كلام رقم'), true);
+  check('  a passage’s runs over its phrases, a phrase’s to the next', [preview(second.blockId)!.text.includes('العبارة الثانية'), preview(second.phrases![0]!.blockId)!.text], [true, 'بيان العبارة الأولى.']);
+
+  const approve = (verdict: 'right' | 'wrong' | 'open', of = link.matchedFrom): Link => ({ ...link, approval: { verdict, of, decidedAt: 1 } });
+  check('the owner’s word: none yet, given, taken back, and given of other matches', [
+    link, approve('right'), approve('wrong'), approve('open'), approve('right', { ...link.matchedFrom, matcher: 0 }),
+  ].map(approvalOf), ['unchecked', 'right', 'wrong', 'unchecked', 'unchecked']);
+  const numbered = { ...link, result: { ...result, notes: result.notes.map(({ from: _from, within: _within, ...note }) => note) } } as Link;
+  check('  a sharḥ with numbered notes is not asked about', approvalOf(numbered), null);
+  const { summarise: summed } = await import('../src/retrieval/matnMatches');
+  const wrongly = summed(asJudged(approve('wrong')), matn.blocks as never)!;
+  check('called wrong: no note is matched, and no paragraph said to have one', [wrongly.matched, wrongly.unsureParagraphs + wrongly.notFound.length], [0, matn.blocks.length - 1]);
+  check('called wrong: every note is not sure', list(CROWDED, asJudged(approve('wrong'))).map((note) => note.unsure), [true, true, true, true]);
+  check('  called right, or not yet: as matched', [approve('right'), link].map((of) => list(CROWDED, asJudged(of)).some((note) => note.unsure)), [false, false]);
+
+  const unsure = list(UNSIGNED)[0]!;
+  const ask = noteQuestions(matn, sharh);
+  const question = ask(link, unsure.blockId)!;
+  check('a passage not sure: the matcher’s place is offered first, with both its ends', [unsure.unsure, question.places[0]!.from, question.places[0]!.place], [
+    true, { blockId: matnId(UNSIGNED), word: 0 }, { blockId: matnId(UNSIGNED), word: quotedParagraph(UNSIGNED).split(' ').length - 1 },
+  ]);
+  check('  every place offered has a first word, and "none of these" names only ends', [question.places.every((place) => place.from), question.none.kind === 'none' && question.none.offered.every((place) => !('from' in place))], [true, true]);
+  const wrongAsk = ask(asJudged(approve('wrong')), second.blockId)!;
+  check('  one whose phrases stand inside it is not bounded by them', wrongAsk.places[0]!.place, result.notes.find((note) => note.blockId === second.blockId)!.place);
+
+  const books = { matn, sharh, result };
+  const { from, place } = question.places[0]!;
+  const answered = makeChoice(unsure.blockId, { kind: 'place', from, place }, books, 1)!;
+  check('answered: a passage still, no longer not sure', list(UNSIGNED, { ...link, choices: [answered] }).map(({ unsure: open, chosen, span }) => [open, chosen, span]), [[false, true, { from: 0, to: place.word }]]);
+  const passage = result.notes.find((note) => note.blockId === second.blockId)!;
+  const moved = makeChoice(second.blockId, { kind: 'place', from: { blockId: matnId(20), word: 0 }, place: { blockId: matnId(20), word: 5 } }, books, 1)!;
+  const movedLink = { ...link, choices: [moved] };
+  check('moved by the owner: under the other paragraph, without the phrases of the old one', [
+    list(CROWDED, movedLink).length, list(20, movedLink).map((note) => [note.blockId, note.phrases?.length]),
+  ], [3, [[second.blockId, 0], [list(20)[0]!.blockId, 0]]]);
+  const changed = (row: string, text: string) => ({ ...books, sharh: { ...sharh, blocks: sharh.blocks.map((block) => (block.id === row ? { ...block, text } : block)) } });
+  const kept = makeChoice(second.blockId, { kind: 'place', from: passage.from, place: passage.place! }, books, 1)!;
+  const phrase = second.phrases![0]!.blockId;
+  check('a passage’s answer lapses when a phrase inside it changes, and not when the next passage does', [phrase, list(CROWDED)[2]!.blockId].map((row) =>
+    noteStanding(passage, carryChoices([kept], changed(row, 'كلام آخر'))) === 'unsure'), [true, false]);
+
+  // What turns it on (PR 4).
+  const { matchBooks, rebuildMatches, samplesOf } = await import('../src/retrieval/matnMatches');
+  const { matchMatnSharh, MATCHER_VERSION } = await import('../src/retrieval/matnSharh');
+  const { passageWords } = await import('../src/retrieval/matnNotes');
+  const { judgeSharh, unlinkSharh } = await import('../src/retrieval/matnLinking');
+  type Source = Books['matn'];
+  const bookOf = (id: string, sheets: string[][]): Source => ({
+    pages: sheets.map((_, page) => ({ id: `${id}${page}`, volume: 1, printPage: page + 1 })),
+    blocks: sheets.flatMap((lines, page) => lines.map((text, row) => ({ id: `${id}${page}.${row}`, pageId: `${id}${page}`, type: 'body' as const, text }))),
+  });
+  const RULE = 'ـــــــــــــ';
+  const oneNote = [['اقطع خشب البلوط شتاء (١) ثم اتركه حتى يجف في الظل', RULE, '(١) كلام أول عن الموسم.']];
+  const wood = bookOf('w', [['اقطع خشب البلوط شتاء ثم اتركه حتى يجف في الظل']]);
+  check('a sharḥ that quotes is read as one', matchBooks(matn, sharh), result);
+  check('  numbered notes that are placed: the numbered matcher’s own answer', matchBooks(wood, bookOf('n', oneNote)), matchMatnSharh(wood, bookOf('n', oneNote)));
+  const strange = matchBooks(matn, bookOf('n', oneNote));
+  check('  numbered notes of another book: kept as they were, so the page can warn', strange, matchMatnSharh(matn, bookOf('n', oneNote)));
+  const stray = bookOf('n', [...oneNote, ...Array.from({ length: 30 }, () => ['كلام بلا أرقام ولا اقتباس'])]);
+  check('  one stray number in thirty pages is no such layout', [matchMatnSharh(matn, stray).kind, matchBooks(matn, stray).kind], ['matched', 'unsupported-layout']);
+  const verse = Array<string>(60).fill('قال الشيخ في كتابه').join(' ');
+  check('  one sentence repeated for pages: too long, and at once', matchBooks(bookOf('m', [Array<string>(40).fill(verse)]), bookOf('s', [Array<string>(5).fill(`«${verse}»`)])).kind, 'too-long');
+
+  // One sharḥ a line, over a matn of two paragraphs, for what a paragraph opens with.
+  const twoLines = bookOf('m', [['اغسل السلال كل صباح قبل طلوع الشمس (١) ثم انشرها فوق السطح', 'ورتب الأغصان اليابسة خلف الجدار القديم حتى الشتاء']]);
+  const opened = (...lines: string[]) => {
+    const found = matchQuotedMatn(twoLines, bookOf('s', [lines]));
+    return found.kind === 'matched' ? found.notes.map((note) => [note.blockId, note.certainty, note.from.word, note.place!.word]) : found.kind;
+  };
+  const [whole, next] = ['اغسل السلال كل صباح قبل طلوع الشمس (١) ثم انشرها فوق السطح', 'ورتب الأغصان اليابسة خلف الجدار القديم حتى الشتاء'];
+  const lastOf = (text: string) => text.replace('(١) ', '').split(' ').length - 1;
+  const both = [['s0.0', 'confident', 0, lastOf(whole)], ['s0.2', 'confident', 0, lastOf(next)]];
+  check('a footnote’s number inside round brackets does not close them', opened(`قوله: (${whole})`, 'بيان ذلك.', `قوله: (${next})`, 'بيانه.').slice(0, 1), both.slice(0, 1));
+  check('a prayer in brackets before the quotation is passed over', opened(`قال المؤلف (رحمه الله): «${whole}»`, 'بيان ذلك.', `قال المؤلف (حفظه الله): «${next}»`, 'بيانه.'), both);
+  const strong = 'عزيز القوم من زرع أرضه بيده ثم أطعم جاره';
+  const verse2 = matchQuotedMatn(bookOf('m', [[strong]]), bookOf('s', [[`قوله: (${strong})`, 'بيانه.']]));
+  check('  but not a quotation that only begins like one', verse2.kind === 'matched' && verse2.notes.map((note) => note.certainty), ['confident']);
+  check('a short quotation before any passage is not certain', opened('قوله: «اغسل السلال»', 'بيان ذلك.', `قوله: «${next}»`, 'بيانه.')[0]?.[1] ?? null, 'unsure');
+
+  const own = { ...link, matchedFrom: rebuildMatches(matn, sharh, null)!.matchedFrom } as Link;
+  const samples = samplesOf(own);
+  const certain = result.notes.filter((note) => note.within === null && note.certainty === 'confident');
+  const tenth = samples.map((sample) => Math.floor(((certain.findIndex((note) => note.blockId === sample.blockId) + 1) * 10 - 1) / certain.length));
+  check('ten matches to look at: certain passages, one from each tenth of the book', [samples.length, tenth], [10, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]]);
+  check('  the same when asked again', samplesOf(own), samples);
+  check('  fewer when there are fewer, none twice', samplesOf({ ...own, result: { ...result, notes: certain.slice(0, 3) } }).map((note) => note.blockId), certain.slice(0, 3).map((note) => note.blockId));
+  const over = result.notes.find((note) => note.from!.blockId !== note.place!.blockId)!;
+  check('  a passage over two paragraphs is shown whole', passageWords(over, matn.blocks as never), [
+    quotedParagraph(SPLIT).split(' ').slice(over.from!.word).join(' '), quotedParagraph(SPLIT + 1).split(' ').slice(0, over.place!.word + 1).join(' '),
+  ].join(' '));
+
+  let row: Link | undefined = own;
+  const storage = {
+    listMatnSharhLinks: async () => (row ? [row] : []),
+    putMatnSharhLink: async (stored: Link) => void (row = stored),
+  } as unknown as Parameters<typeof judgeSharh>[0];
+  const refused = (attempt: Promise<unknown>) => attempt.then(() => 'stored', (cause: Error) => cause.message);
+  await judgeSharh(storage, own, 'right');
+  check('the owner’s word is stored, of these matches', [approvalOf(row), row.approval?.of], ['right', own.matchedFrom]);
+  row = { ...own, choices: [kept] };
+  await judgeSharh(storage, own, 'wrong');
+  check('  beside an answer another window stored meanwhile', [approvalOf(row), row.choices.length], ['wrong', 1]);
+  await unlinkSharh(storage, own);
+  check('unlinked from a page opened earlier: the answer and the word are kept', [row.active, row.choices.length, approvalOf(row)], [false, 1, 'wrong']);
+  const CHANGED = 'the matches have changed. Open this page again.';
+  row = { ...own, matchedFrom: { ...own.matchedFrom, sharh: 'x' } };
+  const restored = { ...own, matchedFrom: { ...own.matchedFrom, matcher: 0 } };
+  const refusals = [await refused(judgeSharh(storage, own, 'right'))];
+  row = restored;
+  refusals.push(await refused(judgeSharh(storage, restored, 'right')));
+  row = { ...numbered, matchedFrom: own.matchedFrom };
+  refusals.push(await refused(judgeSharh(storage, row, 'right')));
+  check('  refused of other matches, of a restored row not yet judged, and of numbered notes', refusals, [CHANGED, CHANGED, CHANGED]);
+  check('  this matcher’s number', own.matchedFrom.matcher, MATCHER_VERSION);
 }
 
 console.log('\n=== The places offered for a note the matcher was not sure of (docs/plans/matn-sharh.md, PR 7) ===');

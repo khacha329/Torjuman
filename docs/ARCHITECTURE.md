@@ -308,7 +308,8 @@ flowchart TD
   open["The page opened on a linked matn: refreshLink<br/>retrieval/matnLinking.ts"]
   worker["In a worker: rebuildMatches<br/>retrieval/matnMatches.worker.ts"]
   same{"same two texts,<br/>same MATCHER_VERSION?"}
-  match["matchMatnSharh, then carryChoices<br/>retrieval/matnSharh.ts, matnChoices.ts"]
+  match["matchBooks: numbered notes (matnSharh.ts), or else<br/>a sharḥ that quotes its matn (matnQuotes.ts); then carryChoices<br/>retrieval/matnMatches.ts, matnChoices.ts"]
+  samples["A sharḥ that quotes: 10 matches called right or wrong<br/>samplesOf, judgeSharh; ui/SharhSamples.tsx"]
   store["matnSharhLinks: putMatnSharhLink"]
   say["summarise: the count, the warning, the paragraphs not found"]
   refused["too long, or a layout not supported: said, nothing written"]
@@ -320,6 +321,7 @@ flowchart TD
   same -- "no" --> match
   match --> store --> say
   match -. "a new link" .-> refused
+  say -.-> samples -. "the owner's word" .-> store
 ```
 
 In the reader, in Reading mode (PR 6). The same check first, then:
@@ -334,9 +336,18 @@ flowchart TD
   back["Back to matn, or Back: the paragraph, its translation and list open"]
   settle["A note not sure: noteQuestions, up to 3 places<br/>retrieval/matnPlaces.ts, ui/NotePlaces.tsx"]
   answer["answerNote: the choice, in matnSharhLinks<br/>retrieval/matnLinking.ts"]
+  judged["A sharḥ that quotes its matn: approvalOf, asJudged<br/>not checked yet, right, or wrong (every note not sure)<br/>retrieval/matnChoices.ts"]
+  word["Its passages: the one of the word tapped first<br/>wordAtPoint (selection.ts), tappedFirst (matnNotes.ts)"]
+  phrases["One tap more: the phrases explained in a passage"]
   open --> notes --> tap --> leave --> sharh --> back
+  open -.-> judged -.-> notes
+  tap -.-> word -.-> phrases -.-> leave
   tap --> settle --> answer --> notes
 ```
+
+Dotted: only for a sharḥ that quotes its matn (`docs/plans/sharh-layouts.md`,
+PR 3). Its word tapped and open phrases go into the history entry with the way
+back.
 
 ## Layer map
 

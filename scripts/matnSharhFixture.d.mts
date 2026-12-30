@@ -1,6 +1,6 @@
-// Types for matnSharhFixture.mjs, for scripts/verify-share-core.ts: only what
-// it reads, as tafsirFixture.d.mts explains.
-import type { Block, Book, HadithJsonEntry } from '../src/types';
+// Types for matnSharhFixture.mjs, for scripts/verify-share-core.ts and
+// scripts/verify-parsers.ts: only what they read, as tafsirFixture.d.mts explains.
+import type { Block, Book, HadithJsonEntry, MatnSharhResult } from '../src/types';
 
 export declare const READ_MATN: number;
 export declare const READ_SHARH: number;
@@ -17,3 +17,13 @@ export declare const rowsOf: (book: [number, string, string[][]], n: number, who
   pages: { id: string; pageIndex: number; volume: number; printPage: number }[];
   blocks: Block[];
 };
+/** The pair whose sharḥ quotes its matn, by what it has on each paragraph. */
+export declare const QUOTE_BOOKS: [number, string, string[][]][];
+export declare const CROWDED: number;
+export declare const SPLIT: number;
+export declare const MISSED: number;
+export declare const UNSIGNED: number;
+export declare const crowd: string[];
+export declare const phraseWords: string[];
+export declare const quotedParagraph: (n: number) => string;
+export declare const quotingResult: () => MatnSharhResult;

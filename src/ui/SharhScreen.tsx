@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { useApp } from '../app/AppContext';
 import { hrefFor } from '../app/router';
 import type { Block, Book, MatnSharhLink, MatnSharhResult } from '../types';
+import { approvalOf, asJudged, quotesItsMatn } from '../retrieval/matnChoices';
 import { linkSharh, refreshLink, unlinkSharh } from '../retrieval/matnLinking';
 import { suggestSharhs, summarise } from '../retrieval/matnMatches';
 import { Button, LinkButton, Spinner, TopBar } from './kit';
 import { NotesToSettle } from './NotesToSettle';
 import { SharePair } from './SharePair';
+import { SharhSamples } from './SharhSamples';
 
 // The "Sharh" page of a matn (docs/plans/matn-sharh.md, PR 5), from the
 // Library's book menu: which sharḥ it is linked to, how well the two matched,
@@ -162,10 +164,13 @@ export function SharhScreen({ bookId }: { bookId: string }) {
     }
   };
 
-  const summary = link && summarise(link, blocks);
+  // Called wrong by the owner, none of its notes counts as matched.
+  const judged = link && asJudged(link);
+  const summary = judged && summarise(judged, blocks);
+  const quoting = link !== null && quotesItsMatn(link.result);
   // Only matches known to be true of both books as they are.
   const shareable =
-    link?.result.kind === 'matched' && !unchecked && sharh !== undefined && isWhole(matn) && isWhole(sharh);
+    link?.result.kind === 'matched' && !quoting && !unchecked && sharh !== undefined && isWhole(matn) && isWhole(sharh);
 
   return (
     <Page title="Sharh" subtitle={<bdi className="arabic">{matn.title}</bdi>} box={box}>
@@ -208,7 +213,8 @@ export function SharhScreen({ bookId }: { bookId: string }) {
                     {summary.withoutNote === 1 ? 'its' : 'their'} own
                   </p>
                 )}
-                {summary.low && (
+                {quoting && <p className="mt-1 text-sm text-muted">This kind of sharh cannot be shared with students yet.</p>}
+                {summary.low && approvalOf(link) !== 'wrong' && (
                   <p className="mt-3 rounded-md border border-notice-edge bg-notice px-3 py-2 text-sm text-notice-ink">
                     Few notes matched. This may not be the sharh of this book.
                   </p>
@@ -257,19 +263,24 @@ export function SharhScreen({ bookId }: { bookId: string }) {
         sharh &&
         summary && (
           <>
-          {!unchecked && isWhole(matn) && isWhole(sharh) && <NotesToSettle key={link.sharhShamelaId} link={link} matn={matn} sharh={sharh} onLink={setLink} />}
+          {quoting && !unchecked && isWhole(matn) && isWhole(sharh) && (
+            <SharhSamples key={JSON.stringify(link.matchedFrom)} link={link} blocks={blocks} sharh={sharh} onLink={setLink} />
+          )}
+          {!unchecked && isWhole(matn) && isWhole(sharh) && <NotesToSettle key={link.sharhShamelaId} link={asJudged(link)} matn={matn} sharh={sharh} onLink={setLink} />}
           <section aria-label="Paragraphs not found">
             <h2 className="mb-1 text-sm font-semibold">
               {summary.notFound.length > 0
-                ? `${counted(summary.notFound.length, 'paragraph')} not found in the sharh`
-                : summary.unsureParagraphs === 0
+                ? `${counted(summary.notFound.length, 'paragraph')} ${quoting ? 'with no note found' : 'not found in the sharh'}`
+                : quoting && summary.unsureParagraphs === 0
+                  ? 'Every paragraph has a note'
+                  : summary.unsureParagraphs === 0
                   ? 'Every paragraph was found in the sharh'
                   : 'No paragraph is known to be missing from the sharh'}
             </h2>
             {/* With a wrong sharḥ this can be all of them, and none "not found". */}
             {summary.unsureParagraphs > 0 && (
               <p className="mb-1 text-xs text-muted">
-                {counted(summary.unsureParagraphs, 'paragraph')} not sure: the sharh may not have{' '}
+                {counted(summary.unsureParagraphs, 'paragraph')} not sure: the sharh may not {quoting ? 'explain' : 'have'}{' '}
                 {summary.unsureParagraphs === 1 ? 'it' : 'them'}.
               </p>
             )}
