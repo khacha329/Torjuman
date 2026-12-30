@@ -257,7 +257,7 @@ async function withHadithIdentified(
 }
 
 // ---------------------------------------------------------------------------
-// The one request shape both use
+// The one request shape both use, and a masʾala’s question (masala/question.ts)
 // ---------------------------------------------------------------------------
 
 /**
@@ -266,7 +266,7 @@ async function withHadithIdentified(
  * not the JSON asked for `parse`, each with what came back as `raw` and the
  * tokens it used, so the card keeps what was paid for.
  */
-async function askGemini(
+export async function askGemini(
   apiKey: string,
   model: string,
   system: string,

@@ -8,6 +8,7 @@ import type {
   LibraryFolder,
   MasalaAnswer,
   MasalaCard,
+  MasalaQuestion,
   MatnSharhLink,
   ShareVisitKey,
   ShareVisitRow,
@@ -650,6 +651,30 @@ export async function addMasalaAnswer(
   await tx.done;
 }
 
+/**
+ * Puts a question in the place of `was`, in the card as it is stored: nothing
+ * else in the row is written from what a screen last read. False, and nothing
+ * written, when the card is gone or its question is no longer `was`, for a
+ * question from Gemini can arrive after the owner has worded their own.
+ *
+ * `editedAt` when the owner asked for the change. A question the app fetched by
+ * itself is no edit (`MasalaCard.updatedAt`).
+ */
+export async function replaceMasalaQuestion(
+  handle: () => IDBPDatabase<Schema>,
+  id: string,
+  was: MasalaQuestion,
+  question: MasalaQuestion,
+  editedAt?: number,
+): Promise<boolean> {
+  const tx = handle().transaction('masalaCards', 'readwrite');
+  const stored = await tx.store.get(id);
+  const replaces = stored !== undefined && stored.question.from === was.from && stored.question.text === was.text;
+  if (replaces) await tx.store.put({ ...stored, question, updatedAt: editedAt ?? stored.updatedAt });
+  await tx.done;
+  return replaces;
+}
+
 export async function deleteMasalaCard(
   handle: () => IDBPDatabase<Schema>,
   id: string,
@@ -664,6 +689,10 @@ export async function deleteMasalaCard(
  * backup would undo the reviews since. Of a card in both, the one edited later
  * is kept (the file's, when equal), with the answers of both. The next date is
  * not in the row, so there is none to join: it follows from the answers.
+ *
+ * Where the one kept still asks the book's heading, it takes the other's
+ * question if that is a worded one: a question the app fetched is no edit, so
+ * the times do not say which copy has it.
  */
 export async function mergeMasalaCards(
   handle: () => IDBPDatabase<Schema>,
@@ -672,11 +701,13 @@ export async function mergeMasalaCards(
   const tx = handle().transaction('masalaCards', 'readwrite');
   for (const card of cards) {
     const own = await tx.store.get(card.id);
-    await tx.store.put(
-      own
-        ? { ...(own.updatedAt > card.updatedAt ? own : card), answers: joinAnswers(own.answers, card.answers) }
-        : card,
-    );
+    if (!own) {
+      await tx.store.put(card);
+      continue;
+    }
+    const [kept, other] = own.updatedAt > card.updatedAt ? [own, card] : [card, own];
+    const question = kept.question.from === 'heading' && other.question.from !== 'heading' ? other.question : kept.question;
+    await tx.store.put({ ...kept, question, answers: joinAnswers(own.answers, card.answers) });
   }
   await tx.done;
 }

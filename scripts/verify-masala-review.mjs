@@ -125,9 +125,16 @@ async function run(browser, base, name, viewport, colorScheme) {
   const is = (label, actual, expected) => check(name, label, actual, expected);
   page.on('pageerror', (error) => is('no error on the page', error.message, null));
   const asked = [];
+  // What Gemini words a question as, at the end of the run. Null: nothing is reached.
+  let wording = null;
   await page.route((url) => !url.href.startsWith(base), (route) => {
     asked.push(route.request().url());
-    return route.abort();
+    if (wording === null || !route.request().url().includes('generativelanguage')) return route.abort();
+    return route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ question: wording }) }] }, finishReason: 'STOP' }], usageMetadata: {} }),
+    });
   });
   const shot = (file) => page.screenshot({ path: join(dir, `${file}.png`) });
   const button = (label) => page.getByRole('button', { name: label, exact: true });
@@ -319,6 +326,75 @@ async function run(browser, base, name, viewport, colorScheme) {
   await review.tap();
   await until('many-0');
   is('  and it says that 3 wait', await page.getByText('20 to ask today · 3 more wait for another day').count(), 1);
+
+  // Gemini's question. The first one copies the book, and is refused.
+  const watering = async () => (await idb(page, 'all', 'masalaCards')).find((row) => row.id === 'watering');
+  const waiting = async (done) => {
+    const deadline = Date.now() + 15_000;
+    while (!done(await watering()) && Date.now() < deadline) await page.waitForTimeout(100);
+  };
+  const another = card.getByRole('button', { name: 'Another question' });
+  await reveal();
+  is('no key: no other question is offered', [await another.count(), await button('Edit question').count()], [0, 1]);
+  await library();
+  await idb(page, 'clear', 'masalaCards');
+  await idb(page, 'put', 'masalaCards', [CARDS[0]]);
+  // Looked through for its verses when half of it was there, as a book opened during its import is. Until all of it is, nothing is sent.
+  await idb(page, 'put', 'books', [{ ...bookRow, nameIndexSize: 0, importStatus: 'in-progress' }]);
+  await idb(page, 'put', 'entities', [{
+    id: `${BOOK}:e1`, bookId: BOOK, type: 'quran', startBlockId: idOf(VERSE), startOffset: 9, endBlockId: idOf(VERSE), endOffset: TEXTS[VERSE].length,
+    text: TEXTS[VERSE].slice(9), matchQuality: 'unresolved', reference: null,
+  }]);
+  wording = 'What if يسقى النخل مرة كل يوم?';
+  asked.length = 0;
+  await context.setOffline(false);
+  // A shared chapter first: its page asks for no card's question.
+  await page.goto(`${base}#/share/none/none`);
+  await page.evaluate(() => localStorage.setItem('shamela-reader.gemini-api-key', 'not-a-real-key'));
+  await page.reload();
+  await page.waitForTimeout(1500);
+  is('in a shared chapter: nothing is asked of Gemini', asked.filter((url) => url.includes('generativelanguage')), []);
+  await page.goto(`${base}#/review`);
+  await until('watering');
+  await page.waitForTimeout(1500);
+  is('a book whose import has not finished: nothing of it is sent', asked.filter((url) => url.includes('generativelanguage')), []);
+  await idb(page, 'put', 'books', [{ ...bookRow, nameIndexSize: 0 }]);
+  await page.reload();
+  await until('watering');
+  await waiting((row) => row.question.refused);
+  is('a question that copies the book: refused, the heading stays', (await watering()).question, { text: WATERING, from: 'heading', refused: true });
+  asked.length = 0;
+  await page.reload();
+  await until('watering');
+  await page.waitForTimeout(1000);
+  is('  and it is not asked for at each opening', asked, []);
+  is('  nor is another offered before the answer', await another.count(), 0);
+  wording = 'How often are النخل watered in summer?';
+  await reveal();
+  await another.tap();
+  const question = card.locator('[data-masala-question]');
+  await question.waitFor();
+  is('Another question: shown, labelled, one request', [await question.textContent(), await card.getByText('Question by Gemini').count(), asked.length], [wording, 1, 1]);
+  is('  with its chapter now under it', await card.getByText('باب سقي البستان').count(), 1);
+  is('  stored, as the owner’s change', [(await watering()).question.from, (await watering()).updatedAt > CARDS[0].updatedAt], ['model', true]);
+  await card.getByRole('button', { name: 'Another question' }).scrollIntoViewIfNeeded();
+  await shot('07-another');
+  await another.tap();
+  await card.getByRole('alert').waitFor();
+  is('  the same one again: said, and the question stays', [await card.getByRole('alert').textContent(), await question.textContent()], [
+    'No other question: Gemini’s could not be used: it is the same question again', wording,
+  ]);
+  wording = null;
+  await another.tap();
+  await card.getByText('Could not reach').waitFor();
+  is('  no network: said, and the card can still be graded', await grade('Knew it').isEnabled(), true);
+  page.once('dialog', (dialog) => dialog.accept('كم مرة يسقى النخل؟'));
+  await button('Edit question').tap();
+  await card.getByText('كم مرة يسقى النخل؟').waitFor();
+  is('Edit question: the owner’s words, in Arabic as well', (await watering()).question, { text: 'كم مرة يسقى النخل؟', from: 'owner' });
+  await grade('Knew it').tap();
+  await page.getByText('Nothing left to ask today').waitFor();
+  is('  and the answer beside it', [(await watering()).question.from, await answersOf('watering')], ['owner', ['knew']]);
   is('nothing is wider than the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await context.close();
 }

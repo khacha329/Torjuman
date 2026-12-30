@@ -13,6 +13,7 @@ import type {
   LibraryFolder,
   MasalaAnswer,
   MasalaCard,
+  MasalaQuestion,
   MatnSharhLink,
   Mark,
   WordGloss,
@@ -394,6 +395,8 @@ export interface StorageAdapter {
   putMasalaCard(card: MasalaCard): Promise<void>;
   /** Adds one answer; nothing else in the card changes, `updatedAt` included. */
   addMasalaAnswer(id: string, answer: MasalaAnswer): Promise<void>;
+  /** In the place of `was` only: false when the card is gone or asks something else by now. `editedAt` for the owner's own change. */
+  replaceMasalaQuestion(id: string, was: MasalaQuestion, question: MasalaQuestion, editedAt?: number): Promise<boolean>;
   deleteMasalaCard(id: string): Promise<void>;
 
   // The owner's confirmed ḥadīth per quoted passage, keyed

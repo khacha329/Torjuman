@@ -855,7 +855,11 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
       // Machine vowelling's request (reader-reading-mode-vowelled): each piece it
       // sent, with a fatḥa after every letter, which the letter check accepts.
       if (url.pathname.endsWith(':generateContent')) {
-        const pieces = JSON.parse(JSON.parse(route.request().postData() ?? '{}').contents?.[0]?.parts?.[0]?.text ?? '[]');
+        const sent = JSON.parse(route.request().postData() ?? '{}').contents?.[0]?.parts?.[0]?.text ?? '[]';
+        // Gemini's question for a saved masʾala is asked in words, not a list. Out of
+        // reach here, so that the card keeps its heading whenever it is captured.
+        if (!sent.startsWith('[')) return route.abort();
+        const pieces = JSON.parse(sent);
         const vowelled = pieces.map((piece) => piece.replace(/([ء-ي])/g, '$1َ'));
         return route.fulfill({
           status: 200,

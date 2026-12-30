@@ -700,6 +700,7 @@ const phases: Record<string, Phase> = {
       ['listMasalaCardsOfBook', 'listMasalaCardsOfBook', () => s.listMasalaCardsOfBook(990001)],
       ['putMasalaCard', 'putMasalaCard', () => s.putMasalaCard(r('masalaCards'))],
       ['addMasalaAnswer', 'addMasalaAnswer', () => s.addMasalaAnswer('masala-1', answered(3, 'knew') as never)],
+      ['replaceMasalaQuestion', 'replaceMasalaQuestion', () => s.replaceMasalaQuestion('masala-1', masala('masala-1', 990001).question as never, { text: 'What is it?', from: 'model', model: 'synthetic-quick-model' })],
       ['deleteMasalaCard', 'deleteMasalaCard', () => s.deleteMasalaCard('masala-1')],
       ['getHadithConfirmations', 'getHadithConfirmations', () => s.getHadithConfirmations(A)],
       ['putHadithConfirmation', 'putHadithConfirmation', () => s.putHadithConfirmation(r('hadithConfirmations', 1))],
@@ -1227,6 +1228,14 @@ const phases: Record<string, Phase> = {
     await record.step('putMasalaCard masala-1, edited from the row as first read', () =>
       s.putMasalaCard({ ...before, question: { text: 'سؤال آخر', from: 'owner' }, updatedAt: T0 + 5 } as never));
     await record.step('listMasalaCards (the edit and both answers)', () => s.listMasalaCards());
+    // Gemini's question, asked for while the heading stood: too late for one the owner worded.
+    const asked = { text: 'What is the ruling?', from: 'model', model: 'synthetic-quick-model' } as const;
+    const second = masala('masala-2', 990002).question as never;
+    await record.step('replaceMasalaQuestion masala-1, whose question is the owner’s by now', () => s.replaceMasalaQuestion('masala-1', before.question as never, asked));
+    await record.step('replaceMasalaQuestion masala-2, its heading', () => s.replaceMasalaQuestion('masala-2', second, asked));
+    await record.step('replaceMasalaQuestion masala-2, asked for again by the owner', () => s.replaceMasalaQuestion('masala-2', asked, { ...asked, text: 'When is it so?' }, T0 + 9));
+    await record.step('replaceMasalaQuestion masala-9, deleted', () => s.replaceMasalaQuestion('masala-9', second, asked));
+    await record.step('listMasalaCards (the questions; an edit only where the owner made one)', () => s.listMasalaCards());
     await record.step('listMasalaCardsOfBook 990003 (none)', () => s.listMasalaCardsOfBook(990003));
     await record.step('deleteMasalaCard masala-2', () => s.deleteMasalaCard('masala-2'));
     await record.step('addMasalaAnswer masala-2, deleted', () => s.addMasalaAnswer('masala-2', answered(2, 'knew') as never));
@@ -1508,13 +1517,17 @@ const phases: Record<string, Phase> = {
       const one = inFile?.find((row) => row.id === 'masala-1');
       if (one) Object.assign(one, { question: { text: 'سؤال الملف', from: 'owner' }, updatedAt: T0 + 9 });
       // masala-2: edited later here (no longer set aside), reviewed on day 3
-      // here and day 1 in the file.
+      // here and day 1 in the file. Gemini's question reached only the file's copy.
       const two = inFile?.find((row) => row.id === 'masala-2');
-      if (two) two.answers = [answered(1, 'knew')];
+      const fetched = { from: 'model', model: 'synthetic-quick-model' };
+      if (two) Object.assign(two, { answers: [answered(1, 'knew')], question: { text: 'What of the second?', ...fetched } });
+      // masala-4: the same in both but for the question, which only this tablet has fetched.
+      inFile?.push(masala('masala-4', 990001));
       await pageHelpers().put({
         masalaCards: [
           masala('masala-1', 990001, { answers: [answered(1, 'forgot'), answered(5, 'knew')] }),
           masala('masala-2', 990001, { updatedAt: T0 + 9, answers: [answered(3, 'partly')] }),
+          masala('masala-4', 990001, { question: { text: 'What of the fourth?', ...fetched } }),
           masala('masala-own', 990002, { answers: [answered(1, 'knew')] }),
         ],
       });

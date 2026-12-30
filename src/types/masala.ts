@@ -17,8 +17,12 @@ export interface MasalaAnswer {
 
 /** The question a card asks, and who worded it. The answer is never worded: it is the book's text. */
 export type MasalaQuestion =
-  /** The chapter's heading and the ruling's first words, copied from the book. */
-  | { text: string; from: 'heading' }
+  /**
+   * The chapter's heading and the ruling's first words, copied from the book.
+   * `refused`: Gemini was asked, and what came back may not be used. It is not
+   * asked again by itself, or every opening of the app would ask once more.
+   */
+  | { text: string; from: 'heading'; refused?: true }
   | { text: string; from: 'model'; model: string }
   /** The owner's own edit. */
   | { text: string; from: 'owner' };
@@ -57,9 +61,10 @@ export interface MasalaCard {
   setAside: boolean;
   createdAt: number;
   /**
-   * When the owner or the app last changed anything but `answers`. An answer
-   * leaves it alone: of two copies a restore keeps the one edited later, and a
-   * review on one tablet must not make its older question the later edit.
+   * When the owner last changed anything but `answers`. An answer leaves it
+   * alone, and so does a question the app fetched by itself: of two copies a
+   * restore keeps the one edited later, and neither may make an older copy the
+   * later edit.
    */
   updatedAt: number;
 }

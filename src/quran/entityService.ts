@@ -205,6 +205,11 @@ export async function regenerateEntities(
   }
   const entities = withInlineHadith(detected, inline);
 
+  // The stamps go before the marks do and come back after them, each write being
+  // its own: marks half written stand beside a row without stamps, for whoever
+  // reads them meanwhile (`entitiesAreCurrent`) and if the app is closed there.
+  const { hadithIndexStamp: _previous, nameIndexSize: _size, ...rest } = book;
+  await storage.putBook(rest);
   await storage.clearEntities(book.id);
   await storage.putEntities(entities);
 
@@ -213,7 +218,6 @@ export async function regenerateEntities(
   // The ḥadīth stamp only when a collection is imported: with none the
   // row is written exactly as before step 3c (check D's book rows), and a
   // stamp left from collections since removed goes.
-  const { hadithIndexStamp: _previous, ...rest } = book;
   await storage.putBook({
     ...rest,
     nameIndexSize: people.length,
@@ -224,6 +228,29 @@ export async function regenerateEntities(
     ...summarize(entities, unmatchedDelimitedSpans(blocks, detected)),
     detectedMs: Date.now() - started,
   };
+}
+
+/**
+ * Whether these are all of a book's entities, or `ensureEntities` would build
+ * them again: there are none, or what they were built with has changed since.
+ * A caller that is not the one to build them reads the row after the entities:
+ * read while they were being written, they come with a row that has no stamps.
+ */
+export async function entitiesAreCurrent(storage: StorageAdapter, book: Book, existing: readonly Entity[]): Promise<boolean> {
+  // "Present" is not "current".
+  //
+  // The marked-name layer is derived from the imported biographical works, so
+  // a book detected before one of those finished importing carries no names —
+  // and the old gate, "has any entities at all", then blocked the rebuild
+  // permanently, because the verse and ḥadīth entities were there in their
+  // thousands. Comparing against the index size the layer was built with makes
+  // finishing an import heal itself instead of needing Re-detect.
+  const indexSize = (await storage.listBiographyEntries()).length;
+  // The same for the imported ḥadīth collections, which the inline pass reads.
+  // An absent stamp is "none imported", so a book detected with none is
+  // current while there are none, and is not re-detected on every open.
+  const stamp = book.role === 'dictionary' ? '' : hadithIndexStamp(await storage.listQulResources());
+  return existing.length > 0 && book.nameIndexSize === indexSize && (book.hadithIndexStamp ?? '') === stamp;
 }
 
 /**
@@ -240,22 +267,7 @@ export async function ensureEntities(
   if (blocks === 0) return [];
 
   const existing = await storage.listEntities(book.id);
-
-  // "Present" is not "current".
-  //
-  // The marked-name layer is derived from the imported biographical works, so
-  // a book detected before one of those finished importing carries no names —
-  // and the old gate, "has any entities at all", then blocked the rebuild
-  // permanently, because the verse and ḥadīth entities were there in their
-  // thousands. Comparing against the index size the layer was built with makes
-  // finishing an import heal itself instead of needing Re-detect.
-  const indexSize = (await storage.listBiographyEntries()).length;
-  // The same for the imported ḥadīth collections, which the inline pass reads.
-  // An absent stamp is "none imported", so a book detected with none is
-  // current while there are none, and is not re-detected on every open.
-  const stamp = book.role === 'dictionary' ? '' : hadithIndexStamp(await storage.listQulResources());
-  const current = existing.length > 0 && book.nameIndexSize === indexSize && (book.hadithIndexStamp ?? '') === stamp;
-  if (current) return existing;
+  if (await entitiesAreCurrent(storage, book, existing)) return existing;
 
   await regenerateEntities(storage, book);
   return storage.listEntities(book.id);

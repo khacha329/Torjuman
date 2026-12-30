@@ -8462,3 +8462,11 @@ window answered a note or restored a backup meanwhile, those choices are
 overwritten. To fix before the owner's approval of a sharḥ is stored
 (`docs/plans/sharh-layouts.md`, PR 4), which would be lost the same way.
 **Fixed in that PR 4**: the row is read again, and only turned off.
+
+## 267. A book opened during its import shows no marks on the pages that come later (2026-12-28, by reading; found by the review of masala-cards PR 4)
+
+Opening a book whose import has not finished runs `ensureEntities`, which stamps the
+row with the marks of the pages there are. The importer keeps the stamps as it adds
+pages, so the later ones show no verses or ḥadīth until the import completes and
+looks through the whole book. For good, if it stays paused. `app/masalaQuestions.ts`
+sends nothing of such a book; the reader still shows it so.

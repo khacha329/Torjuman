@@ -3,7 +3,8 @@
 //
 //   npm run verify:masala
 //
-// And what a card is made of when it is saved (src/masala/draft.ts).
+// And what a card is made of when it is saved (src/masala/draft.ts), what of it
+// is sent to Gemini and which question may be used (src/masala/question.ts).
 //
 // Runs on Helsinki's clock, for its two clock changes, wherever it is run.
 // Needs no fixture and no network. That a restore joins two tablets' answers is
@@ -14,6 +15,7 @@ import type { Block, Entity, MasalaAnswer, MasalaCard, MasalaGrade, TocNode } fr
 process.env.TZ = 'Europe/Helsinki';
 const { cardsToReview, DAILY_LIMIT, daysAfter, dueDay, reviewQueue, studyDay } = await import('../src/masala/review');
 const { canSave, chapterOf, headingQuestion, neighbour, placesOf, startingRole } = await import('../src/masala/draft');
+const { headingToSend, proseOf, questionProblem } = await import('../src/masala/question');
 
 let failed = 0;
 let passed = 0;
@@ -157,6 +159,65 @@ check('the book numbers it differently now', place('b6', garden[4].text), { bloc
 check('its words changed', place('b4', 'كلام آخر'), { blockId: 'b4', changed: true });
 check('gone', place('b99', 'كلام آخر'), null);
 check('the same words in two other places: neither is chosen', place('b99', 'يجمع الثمر', [...garden, { ...garden[6], id: 'b8' }]), null);
+
+// --- Gemini's question ------------------------------------------------------------------
+const wet = 'لا يسقى النخل بعد المطر إلا أن تجف التربة';
+const cites = 'والدليل قول القائل (كلام في موضع الآية) فدل على المنع';
+const verseAt = { start: cites.indexOf('('), end: cites.indexOf(')') + 1 };
+const plot = book([['chapter_title', 'باب السقي', 's1'], ['body', wet, 's1'], ['body', cites, 's1'], ['hadith_matn', 'لفظ في موضع الحديث', 's1']]);
+const cardOf = (blocks: Block[], ...ids: number[]) =>
+  card('q', saved, { paragraphs: ids.map((n) => ({ blockId: `b${n}`, text: blocks[n].text, role: n === 1 ? 'ruling' as const : 'evidence' as const })) });
+const printed = plot.map((block, n) => (n === 2 ? { ...block, spans: [{ ...verseAt, kind: 'quran' as const }] } : block));
+const withoutVerse = `Ruling: ${wet}\n\nEvidence: والدليل قول القائل […] فدل على المنع`;
+check('sent: the prose, a verse the book prints cut out, a ḥadīth paragraph left out', proseOf(cardOf(printed, 1, 2, 3), printed, []), { text: withoutVerse });
+const marked = { id: 'e', type: 'quran', startBlockId: 'b2', startOffset: verseAt.start, endBlockId: 'b2', endOffset: verseAt.end } as Entity;
+check('  a verse the reader marked, the same', proseOf(cardOf(plot, 1, 2), plot, [marked]), { text: withoutVerse });
+const speaks = (text: string) => {
+  const said = printed.map((block, n) => (n === 1 ? { ...block, text } : block));
+  const found = proseOf(cardOf(said, 1), said, []);
+  return 'text' in found ? found.text : null;
+};
+check('  what is in quotation marks, whichever they are', ['قال: "كلام منقول" رواه فلان', 'قال: «كلام منقول» رواه فلان', 'قال: “كلام منقول” رواه فلان'].map(speaks), Array(3).fill('Ruling: قال: […] رواه فلان'));
+check('  one left open, or closed only: nothing of that paragraph', ['قال: "كلام يتم', 'تمام الكلام" رواه فلان', 'قال: «كلام يتم', 'تمام الكلام» رواه فلان'].map(speaks), [null, null, null, null]);
+check('  a verse or a ḥadīth in any other brackets, though nothing marks it', [
+  'قال: ﴿كلام منقول﴾ فدل', 'قال: ((كلام منقول)) فدل', 'قال: {كلام منقول} فدل', 'قال: (كلام منقول) [سورة: ٣] فدل',
+].map(speaks), ['Ruling: قال: […] فدل', 'Ruling: قال: […] فدل', 'Ruling: قال: […] فدل', 'Ruling: قال: […] [سورة: ٣] فدل']);
+check('  common brackets stay', speaks('يسقى (وقيل يترك) النخل'), 'Ruling: يسقى (وقيل يترك) النخل');
+const over = (...texts: string[]) => {
+  const pages = book([['chapter_title', 'باب', 's1'], ...texts.map((text): [Block['type'], string, string] => [text.startsWith('(١)') ? 'footnote' : 'body', text, 's1'])]);
+  return pages.slice(1).map((_, n) => {
+    const found = proseOf(cardOf(pages, n + 1), pages, []);
+    return 'text' in found;
+  });
+};
+check('  a quotation over three paragraphs and a note: none of them', over('يسقى النخل', 'قال: "كلام', '(١) حاشية', 'وسطه', 'وآخره" رواه فلان', 'ثم يقطع'), [true, false, false, false, false, true]);
+check('  one closed and another opened in one paragraph', over('قال: "كلام', 'آخره" رواه فلان، وقال: "كلام'), [false, false]);
+check('  the heading: brackets and quotations cut out of it', ['باب السقي:', 'باب السقي ﴿آية﴾', 'فصل [في السقي]', 'باب في معنى «كلام»', 'باب السقي (كلام) [سورة: ٥]'].map(headingToSend), [
+  'باب السقي:', 'باب السقي […]', 'فصل [في السقي]', 'باب في معنى […]', 'باب السقي […] [سورة: ٥]',
+]);
+check('  not sent when it brings in a verse or a ḥadīth in plain words, or is cut off', [
+  'باب السقي وقال الله تعالى كلام', 'باب السقي فقالت كلام', 'باب السقي كقوله كلام', 'باب السقي للحديث كلام', 'باب أمر النبي بكلام',
+  'بَابُ قَوْلِ اللهِ تعالى كلام', 'باب قوله تعالى كلام', 'باب قول النبي ﷺ كلام', 'باب «كلام', '﴿كلام﴾', null,
+].map(headingToSend), Array(11).fill(null));
+check('  nothing but scripture: nothing is sent', Object.keys(proseOf(cardOf(printed, 3), printed, [])), ['missing']);
+check('  the words changed, or the book gone: nothing, for nothing says where the scripture is', [
+  proseOf(cardOf(printed, 1), printed.map((block) => ({ ...block, text: `${block.text} زيادة` })), []), proseOf(cardOf(printed, 1), [], []),
+].map((found) => Object.keys(found)), [['missing'], ['missing']]);
+const problemOf = (question: string, before?: string) => questionProblem(question, cardOf(printed, 1, 2), before);
+check('a question that may be used', problemOf('What is the ruling on سقي النخل after rain?'), null);
+check('  three of the book’s words in a row', problemOf('When is it that يسقى النخل بعد rain?'), null);
+check('  a word misspelled, or not the book’s at all: refused, and named', [problemOf('What is the ruling on سقي النحل?'), problemOf('What is the ruling on سقي الزرع?')], [
+  'it has a word that is not in the book here (النحل)', 'it has a word that is not in the book here (الزرع)',
+]);
+check('  its words with vowels, joined on or with another ending are its words', problemOf('What of وَالنَّخْل, للمطر and النخلتين في summer?'), null);
+check('  four: refused', problemOf('What if يسقى النخل بعد المطر?'), 'it repeats the book’s own words');
+check('  four, vowelled and with a comma', problemOf('What if يُسْقَى النَّخْلُ، بَعْدَ المَطَر?'), 'it repeats the book’s own words');
+check('  four of the verse', problemOf('What does كلام في موضع الآية show?'), 'it repeats the book’s own words');
+check('  four that English parts: not in a row', problemOf('Is يسقى النخل the same as بعد المطر?'), null);
+check('  not English; not a question; two; too long; nothing', [
+  'ما حكم السقي؟', 'Watering after rain is disliked.', 'What? And when?', `What is ${'very '.repeat(60)}long?`, '',
+].map((question) => problemOf(question) !== null), [true, true, true, true, true]);
+check('  the same again', problemOf('What of rain?', 'What of rain? '), 'it is the same question again');
 
 console.log(`${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

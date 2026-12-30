@@ -1709,6 +1709,7 @@
         ["listMasalaCardsOfBook",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putMasalaCard",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["addMasalaAnswer",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["replaceMasalaQuestion",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["deleteMasalaCard",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["getHadithConfirmations",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1729,7 +1730,7 @@
         ["putStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["clearAllStores",{"rejected":"Error: StorageAdapter.init() has not been awaited"}]
       ],
-      "methodsCovered": 114,
+      "methodsCovered": 115,
       "rows": {"(no database)":[]},
       "localStorage": []
     },
@@ -3984,6 +3985,19 @@
             "value": [
               {"id":"masala-1","question":{"text":"سؤال آخر","from":"owner"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772043200000,"grade":"partly"},{"at":1772086400000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000005},
               {"id":"masala-2","question":{"text":"باب المثال: masala-2","from":"heading"},"shamelaId":990002,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990002:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990002:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000}
+            ]
+          }
+        ],
+        ["replaceMasalaQuestion masala-1, whose question is the owner’s by now",{"value":false}],
+        ["replaceMasalaQuestion masala-2, its heading",{"value":true}],
+        ["replaceMasalaQuestion masala-2, asked for again by the owner",{"value":true}],
+        ["replaceMasalaQuestion masala-9, deleted",{"value":false}],
+        [
+          "listMasalaCards (the questions; an edit only where the owner made one)",
+          {
+            "value": [
+              {"id":"masala-1","question":{"text":"سؤال آخر","from":"owner"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772043200000,"grade":"partly"},{"at":1772086400000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000005},
+              {"id":"masala-2","question":{"text":"When is it so?","from":"model","model":"synthetic-quick-model"},"shamelaId":990002,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990002:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990002:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000009}
             ]
           }
         ],
@@ -6367,7 +6381,7 @@
           ],
           [
             "days from saving to the next asking, by card",
-            {"value":[["masala-1",8],["masala-2",4],["masala-own",4]]}
+            {"value":[["masala-1",8],["masala-2",4],["masala-4",1],["masala-own",4]]}
           ]
         ],
         "snapshots": {
@@ -6389,6 +6403,7 @@
             "masalaCards": [
               {"id":"masala-1","question":{"text":"باب المثال: masala-1","from":"heading"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"forgot"},{"at":1772432000000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000},
               {"id":"masala-2","question":{"text":"باب المثال: masala-2","from":"heading"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772259200000,"grade":"partly"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000009},
+              {"id":"masala-4","question":{"text":"What of the fourth?","from":"model","model":"synthetic-quick-model"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000},
               {"id":"masala-own","question":{"text":"باب المثال: masala-own","from":"heading"},"shamelaId":990002,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990002:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990002:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000}
             ],
             "matnSharhLinks": [],
@@ -6446,6 +6461,7 @@
           "masalaCards": [
             {"id":"masala-1","question":{"text":"باب المثال: masala-1","from":"heading"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"forgot"},{"at":1772432000000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000},
             {"id":"masala-2","question":{"text":"باب المثال: masala-2","from":"heading"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772259200000,"grade":"partly"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000009},
+            {"id":"masala-4","question":{"text":"What of the fourth?","from":"model","model":"synthetic-quick-model"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000},
             {"id":"masala-own","question":{"text":"باب المثال: masala-own","from":"heading"},"shamelaId":990002,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990002:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990002:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000}
           ],
           "matnSharhLinks": [
@@ -6531,7 +6547,7 @@
           ],
           [
             "days from saving to the next asking, by card",
-            {"value":[["masala-1",12],["masala-2",6],["masala-3",1],["masala-own",4]]}
+            {"value":[["masala-1",12],["masala-2",6],["masala-3",1],["masala-4",1],["masala-own",4]]}
           ]
         ],
         "snapshots": {
@@ -6553,6 +6569,7 @@
             "masalaCards": [
               {"id":"masala-1","question":{"text":"باب المثال: masala-1","from":"heading"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"forgot"},{"at":1772432000000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000},
               {"id":"masala-2","question":{"text":"باب المثال: masala-2","from":"heading"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772259200000,"grade":"partly"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000009},
+              {"id":"masala-4","question":{"text":"What of the fourth?","from":"model","model":"synthetic-quick-model"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000},
               {"id":"masala-own","question":{"text":"باب المثال: masala-own","from":"heading"},"shamelaId":990002,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990002:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990002:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000}
             ],
             "matnSharhLinks": [],
@@ -6609,8 +6626,9 @@
           ],
           "masalaCards": [
             {"id":"masala-1","question":{"text":"سؤال الملف","from":"owner"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"forgot"},{"at":1772087264000,"grade":"knew","again":true},{"at":1772172800000,"grade":"knew"},{"at":1772432000000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000009},
-            {"id":"masala-2","question":{"text":"باب المثال: masala-2","from":"heading"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"knew"},{"at":1772259200000,"grade":"partly"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000009},
+            {"id":"masala-2","question":{"text":"What of the second?","from":"model","model":"synthetic-quick-model"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"knew"},{"at":1772259200000,"grade":"partly"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000009},
             {"id":"masala-3","question":{"text":"What is the ruling?","from":"model","model":"synthetic-quick-model"},"shamelaId":990009,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990009:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990009:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000},
+            {"id":"masala-4","question":{"text":"What of the fourth?","from":"model","model":"synthetic-quick-model"},"shamelaId":990001,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990001:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990001:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000},
             {"id":"masala-own","question":{"text":"باب المثال: masala-own","from":"heading"},"shamelaId":990002,"bookTitle":"كتاب المثال","chapter":"باب المثال","volume":1,"printPage":11,"paragraphs":[{"blockId":"shamela-990002:p1:0","text":"حكم المثال كذا.","role":"ruling"},{"blockId":"shamela-990002:p1:1","text":"ودليله كذا.","role":"evidence"}],"answers":[{"at":1772086400000,"grade":"knew"}],"setAside":false,"createdAt":1772000000000,"updatedAt":1772000000000}
           ],
           "matnSharhLinks": [
