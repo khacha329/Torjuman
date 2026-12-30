@@ -23,9 +23,11 @@
 // - What is not his to give. The source's English verses and ḥadīth are other
 //   people's published translations, and are dropped.
 //
-// It writes nothing if a mark cannot be placed or a book file is missing.
+// attributes.json is not written if a mark cannot be placed or a book file is
+// missing, and the one from an earlier run is gone by then, so a failed run
+// leaves nothing that could be imported by mistake.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodeTurathBook, type TurathBookFile } from '../src/ingest/turathBook';
 import { expandHonorifics, letterFold, mushafWords } from '../src/lib/arabic';
@@ -62,6 +64,8 @@ interface SourceCard {
   line: string;
   they: string;
   why: string | null;
+  /** Where its quotes also speak of other attributes: his notice saying so. */
+  shared: string | null;
   texts: SourceText[];
   groups: { cat: string; title: string; quotes: SourceQuote[] }[];
   commentary: SourceQuote[];
@@ -74,6 +78,9 @@ const quran = JSON.parse(readFileSync(join(process.cwd(), 'public', 'quran', 'ut
   counts: number[];
   ayat: string[];
 };
+
+const OUT = join(ROOT, 'attributes.json');
+rmSync(OUT, { force: true });
 
 const problems: string[] = [];
 
@@ -292,6 +299,7 @@ const attributes = source.cards.map((card) => ({
     .map((group) => ({ school: group.cat, name: group.title, quotes: quotesOf(card.title, group.quotes) }))
     .filter((group) => group.quotes.length > 0),
   tafsir: quotesOf(card.title, card.commentary),
+  sharedQuotes: card.shared ?? undefined,
   // Both are his own words, and the reader labels them so.
   otherReadings: card.they,
   reply: card.why ?? undefined,
@@ -312,7 +320,7 @@ for (const card of attributes) {
 writeFileSync(join(ROOT, 'quotes-to-settle.json'), JSON.stringify(toSettle, null, 2));
 
 if (problems.length > 0) {
-  console.error(`\nNothing written. ${problems.length} to settle:\n${problems.join('\n')}`);
+  console.error(`\nattributes.json not written. ${problems.length} to settle:\n${problems.join('\n')}`);
   process.exitCode = 1;
 } else {
   const out = JSON.stringify({
@@ -324,6 +332,6 @@ if (problems.length > 0) {
     mushaf: quran.edition,
     attributes,
   });
-  writeFileSync(join(ROOT, 'attributes.json'), out);
+  writeFileSync(OUT, out);
   console.log(`written: local-data/attributes/attributes.json, ${Math.round(Buffer.byteLength(out) / 1000)} KB`);
 }

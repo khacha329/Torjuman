@@ -69,7 +69,7 @@ is not shown for it.
 ## The file
 
 - `scripts/build-attributes-file.ts` (`npm run attributes`) turns the site's data into
-  `attributes.json` (628 KB).
+  `attributes.json` (629 KB).
   It drops the English verses and hadith, and places every mark by word number in the app's
   own muṣḥaf. It stops with a list if any mark is unplaced.
 - It is imported in Settings → Library, in a section of its own, with a preview before anything
@@ -103,8 +103,11 @@ one was read back out of the muṣḥaf by a separate script and compared with t
 brackets. Of the 221 quotes, 210 are on the page they cite; the other 11 (6 different quotes)
 run over a page's end, and are linked to the page they begin on. None is left out.
 
-The file also leaves out two things on the site's cards: 19 cards' notes on what a creature's
-attribute shares with Allah's, and the names tied to an attribute.
+The file keeps the notice 19 cards carry, that some of their quotes speak of several attributes
+together; PR 2 shows it with the quotes. It leaves out, besides the English verses and hadith:
+the section on 19 cards that compares how each school reads one verse or hadith, with its own
+quotes; a line of context on 25 hadith and the hadith's titles (PR 4 can take them); and the
+names tied to an attribute. A quote's `url` can hold several links, joined by " ; ".
 
 ## PRs
 
@@ -116,7 +119,7 @@ attribute shares with Allah's, and the names tied to an attribute.
    among the 153 on the cards. Smaller than it sounds: a sharḥ's quoted hadith are not tappable
    today, so this serves hadith books first.
 
-PR 2 starts after #124 and #125 are merged, since both touch the reader; PR 1 touches no app code. One PR at a time, reviewer
+PR 2 starts after #124 is merged, since it touches the reader (#125 is in already); PR 1 touches no app code. One PR at a time, reviewer
 once each. The owner sees screenshots of 2 and 3 at both tablet sizes before they merge, and the
 tablet check runs over USB.
 
