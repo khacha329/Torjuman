@@ -1461,7 +1461,7 @@ Measured on two pairs counted by hand (`npm run measure:matn-sharh`,
 wrong. A match is synchronous, and on the tablet took 0.25 s and 0.65 s for the
 two pairs, so the app runs it in a worker (below).
 
-**A sharḥ that quotes its matn has a reader of its own, not yet used.**
+**A sharḥ that quotes its matn has a reader of its own.**
 (`docs/plans/sharh-layouts.md`, PR 1.) `retrieval/matnQuotes.ts` is for a sharḥ
 with no numbered notes, which quotes a passage and then explains it. The signs
 that open a passage change inside one book, so none is relied on alone: every
@@ -1485,7 +1485,7 @@ writing over them, because one row holds every choice for a pair of books.
 For a sharḥ that quotes its matn the row can also hold a passage's first word,
 the passage a phrase belongs to, and the owner's word on the whole sharḥ
 (`approval`), which names the matches it was said of and holds for no others.
-These are optional fields, so the version did not move, and nothing writes them yet.
+These are optional fields, so the version did not move.
 
 Reading mode shows such a link by passage (PR 3, `retrieval/matnNotes.ts`): under
 every paragraph a passage covers, the passage of the word tapped first, and its
@@ -1493,6 +1493,18 @@ phrases one tap deeper. That word is found by `wordAtPoint`, and kept in the
 history entry with the open phrases, so Back finds the list as it was. Until the
 owner has approved these matches the line says "Not checked yet"; called wrong,
 every note is "Not sure". A paragraph with no passage says "No note found".
+
+Which reader a sharḥ gets is decided by `matchBooks` (PR 4,
+`retrieval/matnMatches.ts`): the numbered one first, and the quoting one when
+that places under half its notes with certainty. When neither works, numbered
+notes are kept with the page's warning only at one or more for every ten pages;
+fewer are stray numbers, and the layout is "not supported yet". The owner approves such a sharḥ
+once, on its Sharh page (`ui/SharhSamples.tsx`): ten certain passages, one from
+each tenth of the book, drawn by a hash of the two texts (`samplesOf`). Ten
+called right approve it, one called wrong makes every note "Not sure", and either
+can be taken back. `judgeSharh` stores it, only of the matches that were shown.
+Changed texts, or another `MATCHER_VERSION`, ask for the owner's word again. Such
+a pair cannot be shared with students yet (`buildPair` refuses it).
 
 **The owner links a matn to its sharḥ on the Library's Sharh page, and the
 matches are checked each time it opens.** (PR 5; `ui/SharhScreen.tsx`, from a

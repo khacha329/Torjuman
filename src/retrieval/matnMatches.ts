@@ -1,7 +1,8 @@
-import type { Block, Book, MatnSharhLink } from '../types';
+import type { Block, Book, MatchedNote, MatnSharhLink, MatnSharhResult } from '../types';
 import { sha256 } from '../lib/hash';
 import { wordsOf } from './matnAlign';
-import { carryChoices, noteStanding } from './matnChoices';
+import { carryChoices, noteStanding, quotesItsMatn } from './matnChoices';
+import { matchQuotedMatn } from './matnQuotes';
 import { MATCHER_VERSION, matchMatnSharh, type MatnSharhBook } from './matnSharh';
 import { matnFold } from './sharh';
 
@@ -27,6 +28,29 @@ export function textIdentity({ blocks, pages }: MatnSharhBook): string {
   );
 }
 
+/** Under this share of certain notes a numbered sharḥ is tried as one that quotes its matn. */
+const PLACED = 0.5;
+/** A sharḥ with fewer numbered notes than this for a page has only stray numbers, not that layout. */
+const NOTES_PER_PAGE = 0.1;
+
+/**
+ * Whichever of the two layouts the sharḥ has. The numbered one is read first
+ * and stands when it places its notes, so that a sharḥ of that layout is never
+ * read another way (docs/plans/sharh-layouts.md). Numbered notes that are not
+ * placed, where the sharḥ does not quote this matn either, are another book's:
+ * they are kept, and the page warns.
+ */
+export function matchBooks(matn: MatnSharhBook, sharh: MatnSharhBook): MatnSharhResult {
+  const numbered = matchMatnSharh(matn, sharh);
+  if (numbered.kind === 'too-long') return numbered;
+  const notes = numbered.kind === 'matched' ? numbered.notes : [];
+  const placed = notes.filter((note) => note.certainty === 'confident').length;
+  if (notes.length > 0 && placed >= notes.length * PLACED) return numbered;
+  const quoted = matchQuotedMatn(matn, sharh);
+  if (quoted.kind === 'matched') return quoted;
+  return notes.length > 0 && notes.length >= sharh.pages.length * NOTES_PER_PAGE ? numbered : quoted;
+}
+
 /**
  * The matches of these two books as they are now, with the owner's choices
  * carried over; or null when `before` was made from the same texts by the same
@@ -38,7 +62,7 @@ export function rebuildMatches(matn: MatnSharhBook, sharh: MatnSharhBook, before
   if (from && from.matcher === matchedFrom.matcher && from.matn === matchedFrom.matn && from.sharh === matchedFrom.sharh) {
     return null;
   }
-  const result = matchMatnSharh(matn, sharh);
+  const result = matchBooks(matn, sharh);
   return { result, choices: carryChoices(before?.choices ?? [], { matn, sharh, result }), matchedFrom };
 }
 
@@ -63,7 +87,11 @@ export interface MatchSummary {
   withoutNote: number;
   /** Matn paragraphs that only unsure notes may be about: whether the sharḥ prints them is not known. */
   unsureParagraphs: number;
-  /** Matn paragraphs not found in the sharḥ, in book order, headings left out. */
+  /**
+   * Matn paragraphs not found in the sharḥ, in book order, headings left out.
+   * Of a sharḥ that quotes its matn, all with no note: whether it has their
+   * words somewhere says nothing, since it may explain them without quoting.
+   */
   notFound: Block[];
 }
 
@@ -81,16 +109,38 @@ export function summarise({ result, choices }: Pick<MatnSharhLink, 'result' | 'c
     if (typeof standing === 'object' && standing.kind === 'place') status.set(standing.place.blockId, 'noted');
   }
   const headings = headingIds(matn);
+  const quotes = quotesItsMatn(result);
   const paragraphs = matn.filter((block) => !headings.has(block.id) && wordsOf(block.text).length > 0);
   return {
     notes: standings.length,
     matched,
     unsure: standings.filter((standing) => standing === 'unsure').length,
     low: matched < standings.length * LOW_SHARE || standings.length === 0,
-    withoutNote: paragraphs.filter((block) => status.get(block.id) === 'printed').length,
+    withoutNote: quotes ? 0 : paragraphs.filter((block) => status.get(block.id) === 'printed').length,
     unsureParagraphs: paragraphs.filter((block) => status.get(block.id) === 'unsure').length,
-    notFound: paragraphs.filter((block) => status.get(block.id) === 'absent'),
+    notFound: paragraphs.filter((block) => status.get(block.id) === 'absent' || (quotes && status.get(block.id) === 'printed')),
   };
+}
+
+/** How many matches the owner is shown before a sharḥ that quotes its matn is trusted (the owner's Q3). */
+const SAMPLES = 10;
+
+/**
+ * The passages to show: one from each tenth of the book's certain ones, since
+ * the signs that open a passage change inside one book. Which one in each is
+ * drawn by a hash of the two texts, so nobody picks them, and the page opened
+ * again shows the same.
+ */
+export function samplesOf({ result, matchedFrom }: Pick<MatnSharhLink, 'result' | 'matchedFrom'>): MatchedNote[] {
+  if (result.kind !== 'matched') return [];
+  const certain = result.notes.filter((note) => note.within === null && note.certainty === 'confident');
+  const parts = Math.min(SAMPLES, certain.length);
+  return Array.from({ length: parts }, (_, part) => {
+    const first = Math.floor((part * certain.length) / parts);
+    const size = Math.floor(((part + 1) * certain.length) / parts) - first;
+    const drawn = Number.parseInt(sha256(`${matchedFrom.matn} ${matchedFrom.sharh} ${part}`).slice(0, 8), 16);
+    return certain[first + (drawn % size)]!;
+  });
 }
 
 /**

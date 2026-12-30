@@ -49,8 +49,15 @@ const BRINGS_A_PROOF = word(
   'لقوله', 'كقوله', 'مثل', 'دليل', 'الدليل', 'ودليل', 'والدليل', 'كما', 'لقول', 'كقول', 'ولهذا', 'لأن', 'أيضا',
 );
 const SAYS_ALLAH = new RegExp(`${anyOf('قال', 'يقول', 'قول')}\\s+(?:${anyOf('الله', 'تعالى', 'النبي', 'الرسول')})`, 'u');
-/** «الآية الثالثة: قوله تعالى»: numbered among the matn's own. */
-const NUMBERED = new RegExp(`${anyOf('الآية', 'الحديث', 'الموضع')}\\s+${anyOf('ال')}[${LETTER}]`, 'u');
+/** «الآية الثالثة: قوله تعالى»: numbered among the matn's own. Not «الحديث الصحيح», so the numbers are named. */
+const NUMBERED = new RegExp(
+  `${anyOf('الآية', 'الحديث', 'الموضع')}\\s+${anyOf(
+    'الأول', 'الأولى', 'الثاني', 'الثانية', 'الثالث', 'الثالثة', 'الرابع', 'الرابعة', 'الخامس', 'الخامسة', 'السادس', 'السادسة',
+    'السابع', 'السابعة', 'الثامن', 'الثامنة', 'التاسع', 'التاسعة', 'العاشر', 'العاشرة', 'الحادي', 'الحادية',
+    'العشرون', 'العشرين', 'الثلاثون', 'الثلاثين', 'الأخير', 'الأخيرة',
+  )}(?![${LETTER}])`,
+  'u',
+);
 /** A line that says only that the explanation starts. */
 const EXPLANATION_LINE = new RegExp(`^[\\s*•/:.\\[\\]]*(?:${anyOf('الشرح', 'شرح')}|ش)[\\s*•/:.\\[\\]]*$`, 'u');
 const BULLET = /^\s*[*•]/;
@@ -67,17 +74,46 @@ const MARKS: readonly [open: RegExp, close: string][] = [
   [/\((?!\s*[٠-٩\d]+\s*\))/, ')'],
   [/\[(?![^\]]*[٠-٩\d]\s*\])/, ']'],
 ];
+/**
+ * Between round brackets, a prayer for the one who is named, and no quotation.
+ * By its first two words: a verse may begin with «عزيز» or «عليه» alone.
+ */
+const PRAYER = [
+  `${anyOf('رحمه', 'رحمهم', 'رضي', 'حفظه', 'صلى')}\\s+${anyOf('الله')}[^()]{0,40}`,
+  `${anyOf('عليه')}\\s+${anyOf('السلام', 'الصلاة')}[^()]{0,40}`,
+  `${anyOf('عز')}\\s+${anyOf('وجل')}`,
+  `${anyOf('سبحانه')}\\s+${anyOf('وتعالى')}`,
+  `${anyOf('تعالى')}`,
+  '[ﷺﷻ﷿﵀﵁]',
+].join('|');
+const PRAYS = new RegExp(`\\(\\s*(?:${PRAYER})\\s*\\)`, 'gu');
 /** How many letters may stand before the quotation, and how many paragraphs it may run over. */
 const LONGEST_LEAD = 90;
 const LONGEST_RUN = 4;
 /** A quotation is alone in its paragraph when only so many words, «وقوله تعالى», stand before it. */
 const SHORT_LEAD = 3;
-/** A quotation of fewer words is certain only near where the passage before it ended. */
+/** A quotation of so many words or fewer is certain only near where the passage before it ended. */
 const SURE_WORDS = 3;
 
-/** Where a quotation that starts at `from` ends in `text`, or -1. A straight mark may open one inside it. */
+const OPENS: Record<string, string> = { '»': '«', ')': '(', ']': '[', '}': '{', '”': '“' };
+
+/**
+ * Where a quotation that starts at `from` ends in `text`, or -1. The same mark
+ * may open another inside it: a quotation in one, a footnote's number between
+ * round brackets, a verse's reference between square ones. A straight mark too,
+ * where the letters beside it say so.
+ */
 function closingOf(text: string, from: number, close: string): number {
-  if (close !== '"') return text.indexOf(close, from);
+  if (close !== '"') {
+    const open = OPENS[close];
+    let depth = 1;
+    for (let at = from; open && at < text.length; at++) {
+      if (text[at] === open) depth++;
+      else if (text[at] === close && --depth === 0) return at;
+    }
+    // Opened more often than closed, which a misprint does: the first that closes.
+    return text.indexOf(close, from);
+  }
   let depth = 1;
   for (let at = text.indexOf('"', from); at >= 0; at = text.indexOf('"', at + 1)) {
     const opens = /[\s:(]/.test(text[at - 1] ?? ' ') && /[^\s.:،؛)"]/.test(text[at + 1] ?? ' ');
@@ -120,8 +156,10 @@ interface Opening {
 function openingOf(rows: readonly Pick<SourceBlock, 'text'>[], row: number): Opening | null {
   const block = rows[row]!;
   let first: { at: number; length: number; close: string } | null = null;
+  // Blanked, letter for letter, so that what is found stands where it is printed.
+  const searched = block.text.replace(PRAYS, (prayer) => ' '.repeat(prayer.length));
   for (const [open, close] of MARKS) {
-    const at = open.exec(block.text);
+    const at = open.exec(searched);
     if (at && (!first || at.index < first.at)) first = { at: at.index, length: at[0].length, close };
   }
   if (!first || first.at > LONGEST_LEAD) return null;
@@ -338,6 +376,12 @@ function bestRun(steps: readonly Step[], length: number): Step[] {
 
 /** How many words after the passage before it a short quotation may start and be certain. */
 const NEAR = 40;
+/**
+ * The most steps of comparing words before the two books are "too long". Ten
+ * times what the two sharḥs of the plan take with their matn, 0.4 and 1 million
+ * (2026-12-28); a matn that repeats one sentence for pages takes thousands.
+ */
+const MOST_WORK = 10_000_000;
 /** The least share of the matn's paragraphs with a certain note for the layout to be this one. */
 const LEAST_NOTED = 0.5;
 
@@ -358,6 +402,12 @@ export function matchQuotedMatn(matnBook: MatnSharhBook, sharhBook: MatnSharhBoo
   if (!matn.length || !quotes.length) return { kind: 'unsupported-layout' };
 
   const pairs = indexPairs(matn);
+  // Each pair of words the two share is followed over the quotation, at the most.
+  let work = 0;
+  for (const { words } of quotes) {
+    for (let q = 0; q + 1 < words.length; q++) work += words.length * (pairs.get(`${words[q]!.bare} ${words[q + 1]!.bare}`)?.length ?? 0);
+  }
+  if (work > MOST_WORK) return { kind: 'too-long', cells: work };
   const found = quotes.map((quote) => placesOf(quote.words, matn, pairs));
   const signedBefore: Place[] = [];
   const steps: Step[] = [];
@@ -384,7 +434,8 @@ export function matchQuotedMatn(matnBook: MatnSharhBook, sharhBook: MatnSharhBoo
     const rival = found[index]!.some(
       (other) => other !== place && other.agree >= place.agree && other.from > start - SHARED && other.to < end + SHARED,
     );
-    const near = place.from - start <= NEAR;
+    // Of the first passage two words are too few even there: an introduction names the matn's chapters.
+    const near = place.from - start <= NEAR && (i > 0 || place.agree >= SURE_WORDS);
     const sure = quote.signed && !rival && (near || place.agree > SURE_WORDS);
     for (let at = place.from; at <= place.to; at++) (sure ? noted : doubted).add(places[at]!.blockId);
     const note = (blockId: string, where: Place, within: string | null, certain: boolean): QuotedNote => ({

@@ -2,7 +2,7 @@
 
 Status: **approved by the owner on 2026-12-27**, who had answered the five questions
 the same day, pass marks included, before anything was measured.
-PR 1 is built and measured: `sharh-layouts-results.md`.
+All four PRs are built; the figures: `sharh-layouts-results.md`.
 Base commit: 0bcc6a1   Builds on: `docs/plans/matn-sharh.md`
 
 Goal: al-Wāsiṭiyya (matn 18098) linked to Ibn ʿUthaymīn's sharḥ (11250), as

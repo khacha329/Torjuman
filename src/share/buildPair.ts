@@ -1,6 +1,7 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import { ensureEntities } from '../quran/entityService';
 import { asMatcherReads } from '../retrieval/matnLinking';
+import { quotesItsMatn } from '../retrieval/matnChoices';
 import { textIdentity } from '../retrieval/matnMatches';
 import { MATCHER_VERSION } from '../retrieval/matnSharh';
 import type { MatnSharhLink, ShareReader } from '../types';
@@ -28,6 +29,8 @@ export interface BuildPairOptions {
  */
 export async function buildPair(storage: StorageAdapter, { link, reader, previous }: BuildPairOptions): Promise<PairBundle> {
   if (link.result.kind !== 'matched') throw new Error('These two books are not matched.');
+  // A student's app of an older version would show its passages as numbered notes.
+  if (quotesItsMatn(link.result)) throw new Error('A sharh that quotes its matn cannot be shared with students yet.');
 
   // 0 too: a restore's row, whose choices no rebuild has judged yet.
   if (link.matchedFrom.matcher !== MATCHER_VERSION) throw new Error(OUT_OF_DATE);

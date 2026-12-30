@@ -8461,3 +8461,4 @@ by its text". The file of a shared matn and sharḥ leaves such an answer out.
 window answered a note or restored a backup meanwhile, those choices are
 overwritten. To fix before the owner's approval of a sharḥ is stored
 (`docs/plans/sharh-layouts.md`, PR 4), which would be lost the same way.
+**Fixed in that PR 4**: the row is read again, and only turned off.

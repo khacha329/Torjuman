@@ -63,6 +63,17 @@ export function printedWords(text: string, from: number, to: number): string {
   return kept.join(' ');
 }
 
+/** All the matn words a passage explains, as printed, over the paragraphs it covers. */
+export function passageWords({ from, place }: Pick<MatchedNote, 'from' | 'place'>, matn: readonly Pick<Block, 'id' | 'type' | 'text'>[]): string {
+  if (!from || !place) return '';
+  const row = (id: string) => matn.findIndex((block) => block.id === id);
+  return matn
+    .slice(row(from.blockId), row(place.blockId) + 1)
+    .filter(({ type }) => type !== 'footnote' && type !== 'chapter_title')
+    .map(({ id, text }) => printedWords(text, id === from.blockId ? from.word : 0, id === place.blockId ? place.word : Infinity))
+    .join(' ');
+}
+
 /** For each paragraph of the matn, by block id. A chapter heading has no entry: it shows nothing of the sharḥ. */
 export function notesByParagraph(
   { result, choices }: Pick<MatnSharhLink, 'result' | 'choices'>,

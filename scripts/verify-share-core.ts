@@ -1065,6 +1065,8 @@ console.log('\n=== a matn and its sharḥ in one file (src/share/pairBundle.ts) 
   check('matches made from another text of the sharḥ are refused', await refusal(() => buildPair(owner, { link: { ...link, matchedFrom: { ...link.matchedFrom, sharh: 'x' } }, reader })), 'A book has changed since the two were matched. Open the matn’s Sharh page, then try again.');
   check('and of the matn', (await refusal(() => buildPair(owner, { link: { ...link, matchedFrom: { ...link.matchedFrom, matn: 'x' } }, reader }))).startsWith('A book has changed'), true);
   check('matches whose restored choices no rebuild has judged are refused', (await refusal(() => buildPair(owner, { link: { ...link, matchedFrom: { ...link.matchedFrom, matcher: 0 } }, reader }))).startsWith('A book has changed'), true);
+  const passages = link.result.kind === 'matched' ? { ...link.result, notes: link.result.notes.map((note) => ({ ...note, within: null })) } : link.result;
+  check('a sharḥ that quotes its matn is refused in this version', await refusal(() => buildPair(owner, { link: { ...link, result: passages }, reader })), 'A sharh that quotes its matn cannot be shared with students yet.');
   check('two books that do not match are refused', await refusal(() => buildPair(owner, { link: { ...link, result: { kind: 'unsupported-layout' } }, reader })), 'These two books are not matched.');
   check('a sharḥ not in the library is refused', await refusal(() => buildPair(owner, { link: { ...link, sharhShamelaId: 5 }, reader })), 'Both books must be in the library.');
   sharh.book.nameIndexSize = undefined;
