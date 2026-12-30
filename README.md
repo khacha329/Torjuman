@@ -25,6 +25,7 @@ Other scripts:
 | `npm run verify` | Runs the parsers and the ingest pipeline over real Shamela HTML in `fixtures/`. 70 checks. |
 | `npm run glossary` | Merges `glossary-sources/*.json` into `glossary-import.json`, reporting every overridden term. |
 | `npm run catalog` | Rebuilds `public/catalog.json` by reading each recommended book's page off Shamela. Needs the dev server running. |
+| `npm run attributes` | Turns Yunus Blum's attribute cards into the private file the app will import, checking each quote on its page. Needs `local-data/attributes/` ([plan](docs/plans/attributes.md)). |
 | `npm run build` | Type-checks and produces a production bundle. |
 | `npm run typecheck` | Types only. |
 

@@ -48,6 +48,7 @@
     "repro:compare": "node scripts/repro-compare.mjs",
     "verify:compare": "node scripts/verify-compare.mjs",
     "glossary": "vite build --ssr scripts/build-glossary.ts --outDir .verify --logLevel warn && node .verify/build-glossary.js",
+    "attributes": "vite build --ssr scripts/build-attributes-file.ts --outDir .verify/attributes --logLevel warn && node .verify/attributes/build-attributes-file.js",
     "catalog": "vite build --ssr scripts/build-catalog.ts --outDir .verify --logLevel warn && node .verify/build-catalog.js"
   },
   "dependencies": {
