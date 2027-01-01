@@ -6,6 +6,7 @@ import type {
   AttributeCard,
   AttributeQuote,
   AttributesForAyah,
+  Entity,
   QulEntry,
   QulResource,
   ResourceCredit,
@@ -255,6 +256,37 @@ export async function attributesFor(
     const record = cards.get(cardKey(key));
     return record?.t === 'attribute' && resource.credit ? [{ card: record.card, credit: resource.credit, verses }] : [];
   });
+}
+
+/** An attribute a paragraph's verses prove, and the verse to open for it. */
+export interface ParagraphAttribute {
+  key: string;
+  name: string;
+  /** The first verse of the paragraph that proves it. */
+  verse: Entity;
+}
+
+/**
+ * The attributes the verses of a paragraph prove, for the line under it in
+ * Reading mode, in the order the paragraph comes to them.
+ *
+ * A verse whose wording is in more than one place of the muṣḥaf ('partial') is
+ * passed over: its sheet says "ambiguous", and the line has no room to.
+ */
+export async function attributesOfVerses(
+  storage: StorageAdapter,
+  resources: QulResource[],
+  verses: { entity: Entity; quoted: string }[],
+  quran: QuranIndex,
+): Promise<ParagraphAttribute[]> {
+  const found = new Map<string, ParagraphAttribute>();
+  for (const { entity, quoted } of verses) {
+    if (entity.type !== 'quran' || entity.matchQuality !== 'exact') continue;
+    for (const { card } of await attributesFor(storage, resources, entity.reference, quoted, quran)) {
+      if (!found.has(card.key)) found.set(card.key, { key: card.key, name: card.name, verse: entity });
+    }
+  }
+  return [...found.values()];
 }
 
 /** The schools whose quotes come first; the rest are the other readings. */

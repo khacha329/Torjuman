@@ -116,6 +116,22 @@ tafsīr note on the tapped verse is shown folded, under "Tafsīr of this verse",
 are by scholars of several schools; and where a verse proves several attributes, their names are
 buttons at the top and one is shown at a time.
 
+**PR 3, the rule and the test, frozen 2027-01-01 before 8352 was opened.** The line shows the
+attributes that the paragraph's own verses prove: every verse the finder is sure of whose quoted
+words hold the words that prove the attribute, in the order of the paragraph
+(`attributesOfVerses`, `src/qul/attributes.ts`). Ambiguous verses are passed over. The test is
+`npm run measure:attributes -- 8352 60 1` and is run once:
+
+- *Reference.* Of the verses that bring a line, those with a printed reference right after them
+  are compared with it. Every disagreement is listed and goes to the owner.
+- *Cases.* A case is one attribute under one paragraph: 60 at random, no paragraph twice. The
+  paragraph is read with the two before it and the one after, without the line's answer, and the
+  attributes of Allah it speaks of are written down from the file's 68 names. Then the two are
+  compared. It fits when the paragraph, or the argument it is a step of, speaks of that
+  attribute; it does not when the verse is quoted for something else.
+- The labels are written by Claude. The owner judges 20 of the 60, the first 20 drawn, and
+  his judgement replaces Claude's.
+
 ## PRs
 
 1. **The file.** Build script, quote check, the plan. No app change.
