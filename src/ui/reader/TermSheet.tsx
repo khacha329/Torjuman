@@ -4,6 +4,7 @@ import { BidiText } from '../../components/BidiText';
 import type { TermGlossary } from '../../qul/termsFile';
 import type { TermCard, TermQuote } from '../../types';
 import { AnchoredPanel } from './AnchoredPanel';
+import { TermsList, type TermsFilter } from './TermsList';
 
 // A technical term's card: in a sheet of its own for a clear term, and folded
 // under the dictionary for that and for an everyday word (docs/plans/terms.md). Everything in
@@ -11,7 +12,7 @@ import { AnchoredPanel } from './AnchoredPanel';
 // senses all are shown, since which one is meant here is not known.
 
 export interface TermLookup {
-  /** The clear terms in the selection, in the text's order. */
+  /** The clear terms in the selection, in the text's order. None: the list of all terms. */
   cards: TermCard[];
   anchor: HTMLElement;
 }
@@ -24,7 +25,7 @@ export function TermSheet({ lookup, glossary, onClose }: { lookup: TermLookup; g
       preferSheet
       title={<span className="rounded-full bg-ink/5 px-2 py-0.5 text-[10px] font-medium">Term</span>}
     >
-      <TermView cards={lookup.cards} glossary={glossary} />
+      <TermView cards={lookup.cards} glossary={glossary} withList />
     </AnchoredPanel>
   );
 }
@@ -47,21 +48,32 @@ export function AlsoTerms({ cards, glossary }: { cards: TermCard[]; glossary: Te
 
 const CHOICE = 'min-h-11 rounded-full border px-4 text-[13px]';
 
-function TermView({ cards, glossary }: { cards: TermCard[]; glossary: TermGlossary }) {
-  // The cards opened one from another, the one shown last.
-  const [trail, setTrail] = useState([cards[0]]);
+/** The list of all terms, as a step among the cards. */
+const LIST = 'list';
+const nameOf = (step: TermCard | typeof LIST) => (step === LIST ? 'all terms' : step.translit);
+
+function TermView({ cards, glossary, withList = false }: { cards: TermCard[]; glossary: TermGlossary; withList?: boolean }) {
+  // What was opened one from another, cards and the list, the one shown last.
+  const [trail, setTrail] = useState<(TermCard | typeof LIST)[]>([cards[0] ?? LIST]);
+  const [filter, setFilter] = useState<TermsFilter>({ query: '', field: null });
   const shown = trail[trail.length - 1];
   const top = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
+  const before = useRef(trail);
 
-  // A related term is tapped at the foot of a card, and the next one starts at its head.
+  // A related term is tapped at the foot of a card, and the next one starts at
+  // its head. Back in the list, the term just read is in front again.
   useEffect(() => {
-    if (first.current) first.current = false;
-    else top.current?.scrollIntoView({ block: 'nearest' });
-  }, [shown]);
+    const was = before.current;
+    if (was === trail) return;
+    before.current = trail;
+    top.current?.scrollIntoView({ block: 'nearest' });
+    const left = was[was.length - 1];
+    if (shown !== LIST || left === LIST || was.length < trail.length) return;
+    top.current?.parentElement?.querySelector(`[data-term-row="${CSS.escape(left.key)}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [trail, shown]);
 
   return (
-    <div data-term={shown.key}>
+    <div data-term={shown === LIST ? undefined : shown.key}>
       <div ref={top} />
       {cards.length > 1 && trail.length === 1 && (
         <div role="group" aria-label="Terms in the selected words" className="mb-3 flex flex-wrap gap-2">
@@ -79,10 +91,20 @@ function TermView({ cards, glossary }: { cards: TermCard[]; glossary: TermGlossa
       )}
       {trail.length > 1 && (
         <button onClick={() => setTrail(trail.slice(0, -1))} className={`${CHOICE} mb-3 border-rule`}>
-          ← Back to {trail[trail.length - 2].translit}
+          ← Back to {nameOf(trail[trail.length - 2])}
         </button>
       )}
-      <Card key={shown.key} card={shown} glossary={glossary} onOpen={(card) => setTrail([...trail, card])} />
+      {shown === LIST ? (
+        <TermsList glossary={glossary} filter={filter} onFilter={setFilter} onOpen={(card) => setTrail([...trail, card])} />
+      ) : (
+        <Card key={shown.key} card={shown} glossary={glossary} onOpen={(card) => setTrail([...trail, card])} />
+      )}
+      {/* Once: a card opened from the list has Back to it. */}
+      {withList && !trail.includes(LIST) && (
+        <button onClick={() => setTrail([...trail, LIST])} className={`${CHOICE} mt-1 border-rule`}>
+          All terms
+        </button>
+      )}
     </div>
   );
 }

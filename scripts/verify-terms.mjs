@@ -61,7 +61,7 @@ const FILE = {
     card('blue qalam', 'القلم الأزرق', { clear: ['القلم الأزرق'] }, {
       more: [quote('Another book', { url: 'javascript:alert(1)' })], related: ['misṭara', 'ʿamal', 'of no card'], opposite: ['ʿamal'],
     }),
-    card('misṭara', 'المسطرة', { clear: ['المسطرة'] }, { related: ['blue qalam'] }),
+    card('misṭara', 'المسطرة', { clear: ['المسطرة'] }, { field: 'tools', related: ['blue qalam'] }),
     card('ʿamal', 'العمل', { everyday: ['العمل'] }),
     card('old ḥibr', 'حبر قديم', { everyday: ['حبر قديم'] }),
   ],
@@ -184,6 +184,15 @@ async function run(browser, base, name, viewport, colorScheme) {
     await kept(), await section.getByText('Invented author, example.org').count(),
     await page.locator('section', { has: page.getByRole('heading', { name: 'QUL resources' }) }).getByText('Invented author').count(),
   ], [1, 1, 0]);
+  await section.getByRole('button', { name: 'All terms' }).tap();
+  await sheet.locator('[data-term-row="misṭara"]').tap();
+  await page.waitForTimeout(300);
+  is('All terms, from Settings: the list, and a card from it', await sheet.locator('[data-term]').getAttribute('data-term'), 'misṭara');
+  await sheet.getByRole('button', { name: '← Back to all terms' }).tap();
+  await page.waitForTimeout(300);
+  await shot('10-from-settings');
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'detached' });
 
   // The Term button.
   await open();
@@ -209,7 +218,7 @@ async function run(browser, base, name, viewport, colorScheme) {
   await shot('03-card');
   await view.getByText('More quotes (1)').tap();
   is('  a quote whose address is no web page has no link', [await seen('Another book'), await view.getByRole('link', { name: 'source' }).count()], [true, 1]);
-  is('  an opposite is not a related term too, and a term with no card is not named', await view.locator('button').allTextContents(), ['ʿamal', 'misṭara']);
+  is('  an opposite is not a related term too, and a term with no card is not named', await view.locator('button').allTextContents(), ['ʿamal', 'misṭara', 'All terms']);
   is('  everything to tap is a finger high, and nothing is wider than the sheet', [
     await sheet.locator('[data-term] button, [data-term] summary, [data-term] a').evaluateAll((all) => all.filter((e) => e.checkVisibility()).every((e) => e.offsetHeight >= 44)),
     await view.evaluate((element) => element.scrollWidth <= element.clientWidth),
@@ -221,6 +230,40 @@ async function run(browser, base, name, viewport, colorScheme) {
   await shot('04-related');
   await back.tap();
   is('  and Back returns', [(await title())[1], await view.getByRole('button', { name: /Back/ }).count()], ['blue qalam', 0]);
+
+  // All terms, from a card.
+  await view.getByRole('button', { name: 'misṭara' }).tap();
+  const list = sheet.locator('[data-all-terms]');
+  const rows = () => list.locator('[data-term-row]').evaluateAll((all) => all.map((row) => row.getAttribute('data-term-row')));
+  await sheet.getByRole('button', { name: 'All terms' }).tap();
+  await list.waitFor();
+  is('All terms, from a card: each once, in order', await rows(), ['ʿamal', 'blue qalam', 'misṭara', 'old ḥibr']);
+  await page.waitForTimeout(300);
+  await shot('08-all-terms');
+  const search = list.getByRole('searchbox');
+  const top = async () => Math.round((await search.boundingBox()).y);
+  const before = await top();
+  is('  from its head', await search.evaluate((e) => {
+    const { x, y, width } = e.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + 4) === e;
+  }), true);
+  await search.fill('mistara');
+  is('  searched as typed, without the dots; the box stays where it was', [await rows(), await top() === before], [['misṭara'], true]);
+  await shot('09-search');
+  await search.fill('xyz');
+  is('  no match: said', [await rows(), await list.getByRole('status').textContent()], [[], '0 of 4 terms']);
+  await search.fill('حبر');
+  await list.locator('[data-term-row]').tap();
+  is('  in Arabic; a term opens its card, which does not offer the list again', [(await title())[1], await sheet.getByRole('button', { name: 'All terms', exact: true }).count()], ['old ḥibr', 0]);
+  await view.getByRole('button', { name: '← Back to all terms' }).tap();
+  is('  Back: the list as it was left', [await rows(), await search.inputValue()], [['old ḥibr'], 'حبر']);
+  await search.fill('');
+  await list.getByRole('button', { name: 'tools' }).tap();
+  is('  one field only', await rows(), ['misṭara']);
+  await list.getByRole('button', { name: 'tools' }).tap();
+  is('  everything to tap is a finger high, and nothing is wider than the sheet', [
+    await list.locator('button, input').evaluateAll((all) => all.every((e) => e.offsetHeight >= 44)), await list.evaluate((e) => e.scrollWidth <= e.clientWidth),
+  ], [true, true]);
   await close();
   await select('الأزرق أداة للكتابة، والمسطرة');
   await button('Term').tap();

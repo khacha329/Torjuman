@@ -2771,7 +2771,10 @@ words around the selection, so one word of a phrase is enough. A spelling is eit
 the button, or also an everyday word. Those fitted their sentence in only 28 of 40 tries, so they
 never take the button: they are a closed line, "Also a term", under the dictionary's entry, and
 the sheet opens for that line even where no dictionary is imported. Nothing is named unasked: a
-line under each paragraph was tried on four books and missed its mark on the fiqh one. Plan:
+line under each paragraph was tried on four books and missed its mark on the fiqh one.
+
+**All terms**, on a card in the Term sheet and in Settings, lists the whole glossary for studying without a book, by
+field and with a search (`searchTerms`) that needs no dots, no ʿayn and no article. Plan:
 `docs/plans/terms.md`.
 
 ### Compile generates, and is fenced accordingly

@@ -129,3 +129,31 @@ export function termsOfSelection(text: string, start: number, end: number, index
     (hit) => !seen.has(hit.key) && seen.add(hit.key),
   );
 }
+
+// ------------------------------------------------------------------ the list
+
+/** A transliteration as it is typed: no dots, lines, ʿayn or hamza, and a hyphen is a space. */
+const plainLatin = (text: string): string =>
+  text.normalize('NFD').replace(/[\u0300-\u036fʿʾʻʼ‘’'`]/g, '').replace(/[-\u2010-\u2013]/g, ' ').toLowerCase();
+
+/** The cards in the order of their transliteration, the article left out of it as in an Arabic index. */
+export function termsInOrder(cards: Iterable<TermCard>): TermCard[] {
+  const sorted = (card: TermCard) => plainLatin(card.translit).replace(/^al /, '');
+  return [...cards].sort((a, b) => sorted(a).localeCompare(sorted(b), 'en'));
+}
+
+/**
+ * The cards a typed query finds: every word of it in the term's name, its
+ * literal meaning or its Arabic spellings. Not in the explanation, where a
+ * common word would find most of the list.
+ */
+export function searchTerms(cards: TermCard[], query: string): TermCard[] {
+  const words = (text: string) => text.split(/\s+/).filter(Boolean);
+  const latin = words(plainLatin(query));
+  const arabic = words(normalize(query));
+  return cards.filter((card) => {
+    const english = plainLatin(`${card.translit} ${card.literal}`);
+    const written = normalize([card.arabic, ...card.spellings.clear, ...card.spellings.everyday].join(' '));
+    return latin.every((word) => english.includes(word)) || (arabic.length > 0 && arabic.every((word) => written.includes(word)));
+  });
+}

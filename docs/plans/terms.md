@@ -1,7 +1,7 @@
 # The glossary of terms: what a word means as a technical term
 
-Status: **approved by the owner on 2027-01-01.** PR 1 of 3 is on `claude/terms-file` (#130), PR 2 on
-`claude/terms-card`, on top of it.
+Status: **approved by the owner on 2027-01-01.** PRs 1 and 2 are merged (#130,
+#131); PR 3, the last, is on `claude/terms-list`.
 Base commit: 42b3ee0. Second of four parts: attributes (done), **terms**, scholar cards, colours.
 
 While reading, the owner selects a word such as «المنطوق» or «القوانين الوضعية» and presses
@@ -131,7 +131,13 @@ dictionary looks up one word; without that the term could not be reached. And Me
 dictionary in the Library used to say that no entry was found; it now says that there is none.
 A term selected inside a quoted verse is not treated apart, and was not tested.
 
-**Only the tablet can show:** whether a two-word term is easily selected by finger; whether the
+**PR 3, as built.** "All terms" stands at the foot of a card, and beside Remove in Settings. The
+list has a search box (a name without its dots, a word of the literal meaning, or Arabic), a button
+for each of the file's six fields, and the cards open in place with Back. The explanation is not
+searched: its common words would find most of the list. A card folded under the dictionary has no
+"All terms", since the list needs the whole sheet.
+
+**Only the tablet can show:** whether the keyboard leaves enough of the list in landscape; whether a two-word term is easily selected by finger; whether the
 rail with one more button fits at 600 px; the import in DuckDuckGo; the card with the network off.
 By adb over USB, with a synthetic book.
 
