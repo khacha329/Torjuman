@@ -30,6 +30,15 @@ export interface AttributeVerse {
   words: { ayah: string; words: WordRun[] }[];
 }
 
+export interface AttributeHadith {
+  /** "Bukhari 7410", as the source cites it. */
+  ref: string;
+  narrator: string | null;
+  /** The words that prove the attribute stand between ⟦ and ⟧. */
+  arabic: string;
+  url: string;
+}
+
 export interface AttributeCard {
   key: string;
   name: string;
@@ -38,7 +47,7 @@ export interface AttributeCard {
   category: string;
   meaning: string;
   verses: AttributeVerse[];
-  hadith: { ref: string; narrator: string | null; arabic: string; url: string }[];
+  hadith: AttributeHadith[];
   groups: { school: string; name: string; quotes: AttributeQuote[] }[];
   tafsir: AttributeQuote[];
   /** The source's own notice that some of the quotes speak of several attributes. */
@@ -61,6 +70,17 @@ export interface AttributeRecord {
 export interface AttributesForAyah {
   t: 'attributes-for-ayah';
   marks: { key: string; words: WordRun[] }[];
+}
+
+/** A card's ḥadīth, with the card it is on. */
+export interface HadithProof extends AttributeHadith {
+  key: string;
+}
+
+/** Every card's ḥadīth in one row, built at import: a ḥadīth is found by its words, so all are looked through. */
+export interface HadithProofs {
+  t: 'hadith-proofs';
+  proofs: HadithProof[];
 }
 
 /** Whose work a resource is, shown wherever it is. */

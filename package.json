@@ -22,6 +22,7 @@
     "measure:turath-import": "vite build --ssr scripts/measure-turath-import.ts --outDir .verify/turath-import --logLevel warn && node .verify/turath-import/measure-turath-import.js",
     "measure:reference-works": "vite build --ssr scripts/measure-reference-works.ts --outDir .verify/reference-works --logLevel warn && node --max-old-space-size=12000 .verify/reference-works/measure-reference-works.js",
     "measure:attributes": "vite build --ssr scripts/measure-attributes.ts --outDir .verify/measure-attributes --logLevel warn && node .verify/measure-attributes/measure-attributes.js",
+    "measure:hadith-attributes": "vite build --ssr scripts/measure-hadith-attributes.ts --outDir .verify/measure-hadith-attributes --logLevel warn && node .verify/measure-hadith-attributes/measure-hadith-attributes.js",
     "measure:matn-sharh": "vite build --ssr scripts/measure-matn-sharh.ts --outDir .verify/matn-sharh --logLevel warn && node --expose-gc .verify/matn-sharh/measure-matn-sharh.js",
     "measure:hadith-corpus": "vite build --ssr scripts/measure-hadith-corpus.ts --outDir .verify/corpus --logLevel warn && node .verify/corpus/measure-hadith-corpus.js",
     "measure:share-hadith": "vite build --ssr scripts/measure-share-hadith.ts --outDir .verify/share-hadith --logLevel warn && node .verify/share-hadith/measure-share-hadith.js",

@@ -20,10 +20,12 @@ import type {
 } from '../../types';
 import { commentaryWorks } from '../../retrieval/sharh';
 import { AnchoredPanel } from './AnchoredPanel';
+import { HadithAttributes } from './HadithAttributes';
 import { Button, Spinner } from '../kit';
 
 // The ḥadīth sheet, which EntitySheet opens for a tapped ḥadīth: dorar.net's
-// gradings, sunnah.com's English, a button per imported commentary,
+// gradings, sunnah.com's English, the attributes its words prove
+// (HadithAttributes.tsx), a button per imported commentary,
 // "Translate all…" and dorar's diagnostics. `Diagnostic` is its own part.
 // Moved verbatim from EntitySheet.tsx in restructure Phase 5 step 5e1
 // (docs/refactor/plans/phase5-big-ui-files.md).
@@ -402,6 +404,8 @@ export function HadithSheet({
           )}
         </p>
       )}
+
+      <HadithAttributes text={sourceText} />
 
       {gradings.find((grading) => grading.takhrij) && (
         <p dir="rtl" lang="ar" className="arabic mt-3 text-[12px] text-muted">

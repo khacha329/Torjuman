@@ -26,6 +26,7 @@ Other scripts:
 | `npm run glossary` | Merges `glossary-sources/*.json` into `glossary-import.json`, reporting every overridden term. |
 | `npm run catalog` | Rebuilds `public/catalog.json` by reading each recommended book's page off Shamela. Needs the dev server running. |
 | `npm run attributes` | Turns Yunus Blum's attribute cards into the private file that Settings → Library imports, checking each quote on its page. Needs `local-data/attributes/` ([plan](docs/plans/attributes.md)). |
+| `npm run measure:hadith-attributes -- <book> [Bukhari\|Muslim]` | Which attributes a book's ḥadīth reach by their words. Needs the private file and the book's turath file. |
 | `npm run measure:attributes -- <book>` | How often the attributes a paragraph's verses prove are what it speaks of. Needs the private file and the book's turath file ([plan](docs/plans/attributes.md)). |
 | `npm run build` | Type-checks and produces a production bundle. |
 | `npm run typecheck` | Types only. |
@@ -2748,7 +2749,12 @@ marks are among those quoted. The numbers are `mushafWords`' over the bundled mu
 made for another edition is refused. The Salaf and Ahl al-Ḥadīth stand open; every other school is
 folded, under its own name. It is shown only for a verse the reader asks about: a line under each
 paragraph was tried on a whole book and named something else than the paragraph's subject one
-time in three. Plan: `docs/plans/attributes.md`.
+time in three.
+
+A ḥadīth's sheet has the same, in a fold under the ḥadīth, and also by words
+(`qul/hadithAttributes.ts`): a proving word must stand with the words beside it on the card, five in
+all. Not by number, since Riyāḍ and the sharḥs number ḥadīth their own way. All the cards' ḥadīth are
+one row, looked through on the tap. Plan: `docs/plans/attributes.md`.
 
 ### Compile generates, and is fenced accordingly
 

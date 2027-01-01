@@ -2,13 +2,15 @@ import { useState, type ReactNode } from 'react';
 import { useApp } from '../../app/AppContext';
 import { BidiText } from '../../components/BidiText';
 import { groupsInOrder, type ProvenAttribute } from '../../qul/attributes';
+import { provingPieces } from '../../qul/hadithAttributes';
 import { labelForAyah, renderAyah } from '../../qul/service';
 import type { QuranEnglish, QuranIndex } from '../../quran/quranIndex';
-import type { AttributeCard, AttributeQuote, AttributeVerse } from '../../types';
+import type { AttributeCard, AttributeQuote, AttributeVerse, HadithProof } from '../../types';
 import { ArabicVerse, RelatedAyahView } from './QuranTabs';
 
-// The verse sheet's Attributes tab: which of Allah's attributes the quoted
-// words prove, and what was said of each (docs/plans/attributes.md).
+// The verse sheet's Attributes tab, and the same under a ḥadīth in its sheet:
+// which of Allah's attributes the words prove, and what was said of each
+// (docs/plans/attributes.md).
 //
 // Everything here is the imported file's, in its author's words and order; the
 // verses are the bundled muṣḥaf's. The Salaf and Ahl al-Ḥadīth stand open. The
@@ -29,7 +31,7 @@ export function AttributesTab({
   return (
     <div data-attributes>
       {attributes.length > 1 && (
-        <div role="group" aria-label="Attributes in this verse" className="mb-3 flex flex-wrap gap-2">
+        <div role="group" aria-label={`Attributes in this ${shown.hadith ? 'ḥadīth' : 'verse'}`} className="mb-3 flex flex-wrap gap-2">
           {attributes.map(({ card }) => (
             <button
               key={card.key}
@@ -51,12 +53,12 @@ export function AttributesTab({
 }
 
 function Attribute({ shown, quran, english }: { shown: ProvenAttribute; quran: QuranIndex; english: QuranEnglish }) {
-  const { card, credit, verses } = shown;
+  const { card, credit, verses, hadith = [] } = shown;
   const { first, others } = groupsInOrder(card);
   const here = new Set(verses.map(({ ayahKey }) => ayahKey));
   const isHere = (verse: AttributeVerse) => verse.words.some(({ ayah }) => here.has(ayah));
   const more = card.verses.filter((verse) => !isHere(verse));
-  const tafsir = card.tafsir.filter(({ explains }) => card.verses.some((verse) => verse.ref === explains && isHere(verse)));
+  const tafsir = card.tafsir.filter(({ explains }) => hadith.some(({ ref }) => ref === explains) || card.verses.some((verse) => verse.ref === explains && isHere(verse)));
 
   return (
     <article>
@@ -80,13 +82,17 @@ function Attribute({ shown, quran, english }: { shown: ProvenAttribute; quran: Q
         );
       })}
 
+      {hadith.map((proof) => (
+        <Proof key={proof.ref} proof={proof} />
+      ))}
+
       {first.map((group) => (
         <Quotes key={group.school} name={group.name} quotes={group.quotes} />
       ))}
       {card.sharedQuotes && <Notice>{card.sharedQuotes}</Notice>}
 
       {tafsir.length > 0 && (
-        <Folded title={`Tafsīr of this verse (${tafsir.length})`}>
+        <Folded title={`${shown.hadith ? 'On this ḥadīth' : 'Tafsīr of this verse'} (${tafsir.length})`}>
           <Quotes quotes={tafsir} />
         </Folded>
       )}
@@ -105,6 +111,39 @@ function Attribute({ shown, quran, english }: { shown: ProvenAttribute; quran: Q
         </a>
       </p>
     </article>
+  );
+}
+
+/** The card's own wording of the ḥadīth, which can differ from the book's, with where it is cited from. */
+function Proof({ proof }: { proof: HadithProof }) {
+  const { settings } = useApp();
+  return (
+    <div className="mb-3">
+      <p
+        dir="rtl"
+        lang="ar"
+        className="arabic text-[18px]"
+        style={{ fontFamily: `'${settings.fontFamily}', 'Amiri', serif`, ['--reader-line-height' as string]: '1.9' }}
+      >
+        {provingPieces(proof.arabic).map((piece, index) =>
+          index % 2 === 1 ? (
+            <mark key={index} className="rounded bg-accent/15 text-ink">
+              {piece}
+            </mark>
+          ) : (
+            piece
+          ),
+        )}
+      </p>
+      <p dir="ltr" className="ltr-isolate mt-1 text-[11px] text-muted">
+        {proof.ref}, in the card’s wording
+        {/^https?:\/\//.test(proof.url) && (
+          <a href={proof.url} target="_blank" rel="noreferrer" className="ml-1 inline-flex min-h-11 items-center px-2 text-[12px] text-accent underline">
+            source
+          </a>
+        )}
+      </p>
+    </div>
   );
 }
 

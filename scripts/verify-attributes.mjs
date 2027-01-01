@@ -7,8 +7,8 @@
 //
 // What it drives, with the network off: a wrong file refused; the preview, then
 // the import; a verse tapped in Study, with its tab; a quotation of another part
-// of the same verse, with no tab; the same tab from Reading mode; Remove, after
-// which nothing is left.
+// of the same verse, with no tab; the same tab from Reading mode; a ḥadīth
+// with the proving words, and one without; Remove, after which nothing is left.
 //
 // The book and every card are invented, and the verses are the bundled
 // muṣḥaf's, so the screenshots in .verify/attributes/ may be published with a
@@ -35,9 +35,13 @@ const PARAGRAPHS = [
   `قال المؤلف المخترع: ﴿${words(0, 9)}﴾ ثم انتهى كلامه.`,
   `وقال في موضع آخر: ﴿${words(30, 37)}﴾ ثم انتهى كلامه.`,
   FILLER,
+  'حديث مخترع للتجربة: كتب الكاتب المخترع سبع كلمات هنا ثم سكت.',
+  'حديث مخترع آخر: كتب الكاتب رسالة قصيرة ثم سكت.',
 ];
 const BOTH = 1;
 const NEITHER = 2;
+const PROVES = 4;
+const PROVES_NOT = 5;
 const idOf = (n) => `${BOOK}:p1:${n}`;
 const ROWS = {
   books: [{
@@ -46,8 +50,8 @@ const ROWS = {
   }],
   pages: [{ id: `${BOOK}:p1`, bookId: BOOK, pageIndex: 1, volume: 1, printPage: 1, rawHtml: '', fetchedAt: 1 }],
   blocks: PARAGRAPHS.map((text, n) => ({
-    id: idOf(n), bookId: BOOK, pageId: `${BOOK}:p1`, order: n, type: 'body', text, normalized: text, contentHash: `invented-${n}`,
-    hadithNumber: null, tocNodeId: null, anchor: null, spans: [],
+    id: idOf(n), bookId: BOOK, pageId: `${BOOK}:p1`, order: n, type: n >= PROVES ? 'hadith_matn' : 'body', text, normalized: text, contentHash: `invented-${n}`,
+    hadithNumber: n >= PROVES ? String(n) : null, tocNodeId: null, anchor: null, spans: [],
   })),
 };
 
@@ -58,7 +62,7 @@ const quote = (who, school, extra = {}) => ({
 const card = (key, name, runs, extra = {}) => ({
   key, name, translit: name, arabic: 'صفة مخترعة', category: 'invented', meaning: `What ${name} means, in one invented line.`,
   verses: [{ ref: '2:255', words: [{ ayah: '2:255', words: runs }] }, { ref: '112:1', words: [{ ayah: '112:1', words: [[3, 3]] }] }],
-  hadith: [], tafsir: [quote('Invented mufassir', 'tafsir', { explains: '2:255' }), quote('Mufassir of another verse', 'tafsir', { explains: '112:1' })],
+  hadith: [], tafsir: [quote('Invented commentator', 'on the hadith', { explains: 'Invented 7' }), quote('Invented mufassir', 'tafsir', { explains: '2:255' }), quote('Mufassir of another verse', 'tafsir', { explains: '112:1' })],
   groups: [
     { school: 'later_ashari', name: 'The later school', quotes: [quote('Scholar of the later school', 'later')] },
     { school: 'salaf', name: 'The Salaf', quotes: [quote('Scholar of the Salaf', 'salaf', { url: 'https://example.org/1 ; https://example.org/2' })] },
@@ -68,7 +72,9 @@ const card = (key, name, runs, extra = {}) => ({
 });
 const FILE = {
   format: 'torjuman-attributes', version: 1, credit: { name: 'Invented author', site: 'example.org', url: 'https://example.org/' },
-  made: '2026-01-02', mushaf: mushaf.edition, attributes: [card('first', 'First attribute', [[3, 4]]), card('second', 'Second attribute', [[5, 6]])],
+  made: '2026-01-02', mushaf: mushaf.edition, attributes: [card('first', 'First attribute', [[3, 4]]), card('second', 'Second attribute', [[5, 6]], {
+    hadith: [{ ref: 'Invented 7', narrator: null, arabic: 'كتب الكاتب المخترع ⟦سبع⟧ كلمات هنا', url: 'https://example.org/7' }],
+  })],
 };
 const upload = (content) => ({ name: 'invented.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) });
 
@@ -142,7 +148,7 @@ async function run(browser, base, name, viewport, colorScheme) {
   await input.setInputFiles(upload(FILE));
   await section.getByText('2 attributes, by Invented author').waitFor();
   is('what the file holds, before anything is written', [
-    await section.getByText('4 verses').count(), await section.getByText('10 quotes').count(), await section.getByRole('alert').count(), await kept(),
+    await section.getByText('4 verses').count(), await section.getByText('12 quotes').count(), await section.getByRole('alert').count(), await kept(),
   ], [1, 1, 0, 0]);
   await section.getByRole('heading', { name: 'Allah’s attributes' }).scrollIntoViewIfNeeded();
   await shot('01-preview');
@@ -217,8 +223,44 @@ async function run(browser, base, name, viewport, colorScheme) {
   is('Reading mode: the verse’s button under the translation leads to the same tab', await body.getByRole('group').getByRole('button').allTextContents(), ['First attribute', 'Second attribute']);
   await shot('06-reading-mode');
   await page.reload();
+  await page.locator(`p[data-block-id="${idOf(PROVES)}"]`).waitFor();
+  await page.waitForTimeout(400);
+  await page.locator(`p[data-block-id="${idOf(PROVES)}"]`).tap({ position: { x: 30, y: 12 } });
+  await page.locator('[data-quick-entities]').getByRole('button', { name: /^Ḥadīth/ }).tap();
+  await sheet.locator('[data-hadith-attributes]').waitFor();
+  is('  and a ḥadīth’s button to its sheet, with the attribute', await sheet.locator('[data-hadith-attributes] > summary').textContent(), 'Attributes: Second attribute');
+  await page.reload();
   // The mode is remembered, and the last look below is in Study.
   await page.getByRole('button', { name: 'Study', exact: true }).tap();
+
+  // A ḥadīth, by its words.
+  const tapHadith = async (n) => {
+    await page.goto(`${base}#/`);
+    await page.locator(`[data-book-card="${NUMBER}"]`).waitFor();
+    await page.goto(`${base}#/read/${BOOK}`);
+    // A tap while a page just loaded is still settling can open nothing.
+    await page.locator(`p[data-block-id="${idOf(n)}"] .entity-hadith`).first().waitFor();
+    await page.waitForTimeout(400);
+    await page.locator(`p[data-block-id="${idOf(n)}"] .entity-hadith`).first().tap();
+    await sheet.getByText('Ḥadīth', { exact: true }).waitFor();
+  };
+  const fold = sheet.locator('[data-hadith-attributes]');
+  await tapHadith(PROVES);
+  await fold.waitFor();
+  is('a ḥadīth with the proving words: the attribute named on a closed fold', [await fold.locator('> summary').textContent(), await body.isVisible()], ['Attributes: Second attribute', false]);
+  await fold.locator('> summary').tap();
+  is('  opened: the card’s ḥadīth, its proving word highlighted, and where it is from', [
+    await marked(), await seen('Invented 7, in the card’s wording'), await body.getByText('On this ḥadīth (1)').count(), await body.getByText('More proofs (2)').count(),
+  ], [['سبع'], true, 1, 1]);
+  is('  everything to tap is a finger high, and nothing is wider than the sheet', [
+    await fold.locator('button, summary').evaluateAll((all) => all.filter((e) => e.checkVisibility()).every((e) => e.offsetHeight >= 44)),
+    await fold.evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ], [true, true]);
+  await fold.scrollIntoViewIfNeeded();
+  await shot('07-hadith');
+  await tapHadith(PROVES_NOT);
+  await page.waitForTimeout(600);
+  is('a ḥadīth without them: nothing', await fold.count(), 0);
 
   // Removed.
   await page.goto(`${base}#/settings/library`);
@@ -228,6 +270,9 @@ async function run(browser, base, name, viewport, colorScheme) {
   is('removed: no row is left', [await kept(), (await idb(page, 'all', 'qulEntries')).filter((row) => /attribute|ayah:/.test(row.key) && JSON.stringify(row).includes('attribute')).length], [0, 0]);
   await tapVerse(BOTH);
   is('  and no tab', await tab.count(), 0);
+  await tapHadith(PROVES);
+  await page.waitForTimeout(600);
+  is('  and nothing under the ḥadīth', await fold.count(), 0);
   await context.close();
 }
 

@@ -6,6 +6,7 @@ import type {
   AttributeCard,
   AttributeQuote,
   AttributesForAyah,
+  HadithProof,
   QulEntry,
   QulResource,
   ResourceCredit,
@@ -52,11 +53,14 @@ const isVerse = (value: unknown): boolean =>
   isRecord(value) && isText(value.ref) && Array.isArray(value.words) &&
   value.words.every((entry) => isRecord(entry) && isText(entry.ayah) && Array.isArray(entry.words) && entry.words.every((run) => Array.isArray(run) && run.length === 2 && run.every(Number.isInteger)));
 
+const isHadith = (value: unknown): boolean =>
+  isRecord(value) && [value.ref, value.arabic, value.url].every(isText) && (value.narrator === null || isText(value.narrator));
+
 const isCard = (value: unknown): value is AttributeCard =>
   isRecord(value) && [value.key, value.name, value.arabic, value.meaning, value.otherReadings].every(isText) &&
   [value.reply, value.sharedQuotes].every(isOptionalText) &&
   Array.isArray(value.verses) && Array.isArray(value.hadith) &&
-  value.verses.every(isVerse) &&
+  value.verses.every(isVerse) && value.hadith.every(isHadith) &&
   Array.isArray(value.groups) &&
   value.groups.every((group) => isRecord(group) && isText(group.school) && isText(group.name) && Array.isArray(group.quotes) && group.quotes.every(isQuote)) &&
   Array.isArray(value.tafsir) && value.tafsir.every(isQuote);
@@ -105,7 +109,10 @@ export function inspectAttributes(text: string, fileName: string, byteSize: numb
 const cardKey = (key: string) => `attribute:${key}`;
 const ayahEntryKey = (ayah: string) => `ayah:${ayah}`;
 
-/** The cards, and the āyah index over them. */
+/** The row that holds every card's ḥadīth (hadithAttributes.ts). */
+export const HADITH_PROOFS_KEY = 'hadith-proofs';
+
+/** The cards, the āyah index over them, and their ḥadīth in one row. */
 function rowsOf(cards: AttributeCard[]): Pick<QulEntry, 'key' | 'value'>[] {
   const byAyah = new Map<string, AttributesForAyah>();
   for (const card of cards) {
@@ -119,6 +126,7 @@ function rowsOf(cards: AttributeCard[]): Pick<QulEntry, 'key' | 'value'>[] {
   }
   return [
     ...cards.map((card) => ({ key: cardKey(card.key), value: { t: 'attribute' as const, card } })),
+    { key: HADITH_PROOFS_KEY, value: { t: 'hadith-proofs', proofs: cards.flatMap((card) => card.hadith.map((hadith) => ({ ...hadith, key: card.key }))) } },
     ...[...byAyah].map(([ayah, value]) => ({ key: ayahEntryKey(ayah), value })),
   ];
 }
@@ -173,12 +181,14 @@ export async function commitAttributes(storage: StorageAdapter, inspection: Attr
 
 // ------------------------------------------------------------------ lookup
 
-/** An attribute that a quotation proves. */
+/** An attribute that a quotation, or a ḥadīth, proves. */
 export interface ProvenAttribute {
   card: AttributeCard;
   credit: ResourceCredit;
   /** The āyāt of the quotation that prove it, each with its proving words. */
   verses: { ayahKey: string; words: WordRun[] }[];
+  /** For a ḥadīth, the card's own that prove it. */
+  hadith?: HadithProof[];
 }
 
 /**
