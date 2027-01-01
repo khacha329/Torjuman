@@ -56,10 +56,9 @@ export interface SelectionRailProps {
 export function SelectionRail({ actions, span, run }: SelectionRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState<number | null>(null);
-  // The word actions are offered exactly when the selection is one word
-  // (actionsFor). The rail is placed again when that changes, as it was when
-  // it took `singleWord` itself.
-  const singleWord = actions.some((action) => action.group === 'word');
+  // The rail is placed again when it grows or shrinks: one word is offered
+  // more than a phrase, and a technical term more than another word.
+  const length = actions.length;
 
   // Placed when the selection settles, and again once a scroll or a resize has
   // moved it: Android's bar follows the selected text, so a rail left where the
@@ -88,7 +87,7 @@ export function SelectionRail({ actions, span, run }: SelectionRailProps) {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll);
     };
-  }, [span, singleWord]);
+  }, [span, length]);
 
   return (
     <div
@@ -162,6 +161,10 @@ const RAIL_BUTTONS: Record<
         ? 'Biography — look this name up in the imported biographical works'
         : 'Biography — none imported; Settings → Library → Add from catalog',
     icon: <BiographyIcon />,
+  }),
+  term: () => ({
+    label: 'Term — what it means as a technical term',
+    icon: <TermIcon />,
   }),
   meaning: (state) => ({
     label:
@@ -287,6 +290,16 @@ function SourcesIcon() {
       <path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.9-.9 1.5v.7" />
       <circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none" />
       <circle cx="12" cy="12" r="8.5" />
+    </svg>
+  );
+}
+
+/** A label on its string: the word's name in a science. */
+function TermIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" {...stroke} aria-hidden>
+      <path d="M4.5 11.5V5.5a1 1 0 0 1 1-1h6l8 8a1.4 1.4 0 0 1 0 2l-5 5a1.4 1.4 0 0 1-2 0z" />
+      <circle cx="8.5" cy="8.5" r="1.2" />
     </svg>
   );
 }

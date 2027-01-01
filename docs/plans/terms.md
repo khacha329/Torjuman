@@ -1,6 +1,7 @@
 # The glossary of terms: what a word means as a technical term
 
-Status: **approved by the owner on 2027-01-01.** PR 1 of 3 is on `claude/terms-file`.
+Status: **approved by the owner on 2027-01-01.** PR 1 of 3 is on `claude/terms-file` (#130), PR 2 on
+`claude/terms-card`, on top of it.
 Base commit: 42b3ee0. Second of four parts: attributes (done), **terms**, scholar cards, colours.
 
 While reading, the owner selects a word such as «المنطوق» or «القوانين الوضعية» and presses
@@ -123,6 +124,12 @@ The 9 other definitions are shown with the source Yunus gives, and not claimed a
 
 Checks: `typecheck`, `build`, `layers`, `verify:terms`, `verify:selection`, `verify:attributes`,
 `verify:storage`, `verify:contrast`; `verify:markup` if a shared piece changes.
+
+**PR 2, as built.** Two small things the plan did not say. A phrase that is only an everyday term
+(two words, as «حبر قديم» would be) also gets the Dictionary button, and the sheet says that the
+dictionary looks up one word; without that the term could not be reached. And Meaning with no
+dictionary in the Library used to say that no entry was found; it now says that there is none.
+A term selected inside a quoted verse is not treated apart, and was not tested.
 
 **Only the tablet can show:** whether a two-word term is easily selected by finger; whether the
 rail with one more button fits at 600 px; the import in DuckDuckGo; the card with the network off.

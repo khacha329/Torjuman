@@ -37,3 +37,9 @@ export interface TermCard {
   opposite: string[];
   spellings: TermSpellings;
 }
+
+/** The glossary as stored: one row, since a selection is looked for among all spellings. */
+export interface TermsRecord {
+  t: 'terms';
+  cards: TermCard[];
+}

@@ -1,9 +1,12 @@
-// Which technical term a selected word is (src/qul/terms.ts,
-// docs/plans/terms.md). Every term and sentence here is invented.
+// Which technical term a selected word is (src/qul/terms.ts), and the import of
+// their file (src/qul/termsFile.ts, docs/plans/terms.md). Every term and
+// sentence here is invented. What the reader shows is driven by
+// scripts/verify-terms.mjs, which the same command runs after this.
 //
 //   npm run verify:terms
 
 import type { TermCard, TermSpellings } from '../src/types';
+import { memory } from './memoryQul';
 
 const { buildTermIndex, termsIn, termsOfSelection } = await import('../src/qul/terms');
 
@@ -61,6 +64,56 @@ check('a space alone asks nothing', termsOfSelection(text, 3, 4, index), []);
 check('five words may ask', asked('القلم في بيت مسكون بعيد'), ['pencil', 'house']);
 check('six words are a passage', asked('القلم في بيت مسكون بعيد عن'), []);
 check('a term twice is given once', termsOfSelection('القلم والقلم', 0, 12, index).length, 1);
+
+// The file.
+const { commitTerms, inspectTerms, loadTermGlossary } = await import('../src/qul/termsFile');
+const { commitPrivate, privateResource, removePrivate } = await import('../src/qul/privateFile');
+const { ShareStorageAdapter } = await import('../src/share/ShareStorageAdapter');
+const term = card('pencil', { clear: ['القلم'], everyday: ['قلم'] });
+const file = (changes: Record<string, unknown> = {}) => JSON.stringify({
+  format: 'torjuman-terms', version: 1, credit: { name: 'Invented author', site: 'example.org', url: 'https://example.org/' }, made: '2026-01-02', terms: [term], ...changes,
+});
+const inspect = (content: string) => inspectTerms(content, 'invented.json', content.length);
+const refused = (content: string) => {
+  try {
+    inspect(content);
+    return 'taken';
+  } catch (error) {
+    return (error as Error).message;
+  }
+};
+const DAMAGED = 'That terms file is damaged: a part of it is missing.';
+check('not JSON', refused('{'), 'That file is not JSON.');
+check('another file', refused(file({ format: 'torjuman-attributes' })), 'That is not a terms file. The one to choose is made by "npm run terms".');
+check('a later version', refused(file({ version: 2 })), 'That terms file is of another version than this app reads.');
+check('damaged files', [
+  file({ terms: [] }), file({ credit: { name: 'Invented author', site: 'example.org', url: 'javascript:alert(1)' } }),
+  file({ terms: [{ ...term, meaning: undefined }] }), file({ terms: [{ ...term, spellings: { clear: ['القلم'] } }] }), file({ terms: [{ ...term, definition: { arabic: 'قول' } }] }),
+].map(refused), Array(5).fill(DAMAGED));
+check('a whole file', refused(file()), 'taken');
+
+const { storage, rows, resources } = memory();
+check('no file: no glossary', await loadTermGlossary(storage), null);
+await commitTerms(storage, inspect(file()));
+await commitTerms(storage, inspect(file({ made: '2026-02-03' })));
+const loaded = await loadTermGlossary(storage);
+check('imported twice: one copy, the later', [resources.size, rows.size, [...resources.values()][0].madeAt], [1, 1, '2026-02-03']);
+check('the glossary read back: its author, and its spellings', [loaded?.credit.name, loaded && termsIn('هذا القلم', loaded.index).map((hit) => loaded.cards.get(hit.key)?.translit)], ['Invented author', ['pencil']]);
+await commitPrivate(storage, { kind: 'attributes', name: '', fileName: '', byteSize: 0, entryCount: 0 }, []);
+const shared = new ShareStorageAdapter({ blocks: [], pageMeta: [], sourceBook: {}, resolved: { narrators: [], hadiths: [] } } as unknown as ConstructorParameters<typeof ShareStorageAdapter>[0], storage);
+check('a shared view on a device that has the file: no glossary', [await shared.listQulResources(), await loadTermGlossary(shared)], [[], null]);
+await removePrivate(storage, 'terms');
+const left = await storage.listQulResources();
+check('removed: none of it is left, and the other private file stays', [privateResource(left, 'terms'), rows.size, left.map(({ kind }) => kind)], [null, 0, ['attributes']]);
+
+// What the rail offers.
+const { actionsFor } = await import('../src/ui/reader/selectionActions');
+const offered = (singleWord: boolean, level: 'clear' | 'everyday' | null, dictionaryAvailable: boolean) =>
+  actionsFor({ singleWord, shortSelection: true }, { readOnly: true, busy: false, dictionaryAvailable, meaningAvailable: false, biographyAvailable: true, term: level })
+    .filter(({ group }) => group === 'word').map(({ id, state }) => `${id} ${state}`);
+check('a word that is no term: as before', [offered(true, null, true), offered(true, null, false), offered(false, null, true)], [['dictionary ready'], ['dictionary unavailable'], []]);
+check('a clear term: a button of its own', [offered(true, 'clear', true), offered(false, 'clear', true)], [['term ready', 'dictionary ready'], ['term ready']]);
+check('an everyday word: under the dictionary, also with none imported, or of two words', [offered(true, 'everyday', false), offered(false, 'everyday', false)], [['dictionary ready'], ['dictionary ready']]);
 
 console.log(`${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

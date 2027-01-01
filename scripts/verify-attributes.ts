@@ -8,8 +8,8 @@
 // same command runs after this.
 
 import { readFileSync } from 'node:fs';
-import type { AttributeCard, QulEntry, QulResource } from '../src/types';
-import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
+import type { AttributeCard } from '../src/types';
+import { memory } from './memoryQul';
 
 const { buildQuranIndex } = await import('../src/quran/quranIndex');
 const { attributesFor, attributesResource, commitAttributes, groupsInOrder, inspectAttributes, markedPieces, removeAttributes } = await import('../src/qul/attributes');
@@ -55,21 +55,6 @@ const file = (changes: Record<string, unknown> = {}) =>
     made: '2026-01-02', mushaf: quran.edition, attributes: [one, two], ...changes,
   });
 const inspect = (text: string) => inspectAttributes(text, 'invented.json', text.length, quran);
-
-/** The store's part this module uses, in memory. */
-function memory() {
-  const rows = new Map<string, QulEntry>();
-  const resources = new Map<string, QulResource>();
-  const state = { failResource: false };
-  const storage = {
-    async putQulEntries(entries: QulEntry[]) { for (const entry of entries) rows.set(entry.id, entry); if (state.failResource) throw new Error('full'); },
-    async putQulResource(resource: QulResource) { resources.set(resource.id, resource); },
-    async listQulResources() { return [...resources.values()]; },
-    async deleteQulResource(id: string) { resources.delete(id); for (const [key, row] of rows) if (row.resourceId === id) rows.delete(key); },
-    async getQulEntries(id: string, keys: string[]) { return keys.flatMap((key) => rows.get(`${id}|${key}`) ?? []); },
-  } as unknown as StorageAdapter;
-  return { storage, rows, resources, state };
-}
 
 // ------------------------------------------------------------------ reading
 

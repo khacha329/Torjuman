@@ -1,4 +1,3 @@
-import { newId } from '../lib/id';
 import { mushafWords } from '../lib/arabic';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { QuranIndex } from '../quran/quranIndex';
@@ -12,17 +11,14 @@ import type {
   ResourceCredit,
   WordRun,
 } from '../types';
+import { PrivateFileError, commitPrivate, isCredit, isRecord, isText, privateResource, removePrivate } from './privateFile';
 
 // Allah's attributes: the private file's import, and what a quoted verse
 // proves (docs/plans/attributes.md).
 //
 // The file is made on the PC by `npm run attributes` and is never in the
-// repository. It is kept in the store of the QUL resources, as a kind of its
-// own, because it has their shape: a key and a row, and one delete that takes
-// all of it away. Looking an āyah up is a keyed read, with no model and no
-// network.
-
-export class AttributesFormatError extends Error {}
+// repository. How it is kept is privateFile.ts's. Looking an āyah up is a keyed
+// read, with no model and no network.
 
 interface AttributesFile {
   format: 'torjuman-attributes';
@@ -41,9 +37,7 @@ export interface AttributesInspection {
   quotes: number;
 }
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 const isOptionalText = (value: unknown) => value === undefined || isText(value);
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isQuote = (value: unknown): value is AttributeQuote =>
   isRecord(value) && isText(value.who) && isText(value.work) && isText(value.arabic) && isText(value.english) &&
@@ -71,21 +65,21 @@ export function inspectAttributes(text: string, fileName: string, byteSize: numb
   try {
     root = JSON.parse(text);
   } catch {
-    throw new AttributesFormatError('That file is not JSON.');
+    throw new PrivateFileError('That file is not JSON.');
   }
   if (!isRecord(root) || root.format !== 'torjuman-attributes') {
-    throw new AttributesFormatError('That is not an attributes file. The one to choose is made by "npm run attributes".');
+    throw new PrivateFileError('That is not an attributes file. The one to choose is made by "npm run attributes".');
   }
   if (root.version !== 1) {
-    throw new AttributesFormatError('That attributes file is of another version than this app reads.');
+    throw new PrivateFileError('That attributes file is of another version than this app reads.');
   }
   // The marks are word numbers in one text, so another edition would put them on other words.
   if (root.mushaf !== quran.edition) {
-    throw new AttributesFormatError('That attributes file was made for another edition of the muṣḥaf than the one in this app.');
+    throw new PrivateFileError('That attributes file was made for another edition of the muṣḥaf than the one in this app.');
   }
   const { credit, attributes } = root;
-  if (!isRecord(credit) || ![credit.name, credit.site, credit.url, root.made].every(isText) || !/^https?:\/\//.test(String(credit.url)) || !Array.isArray(attributes) || attributes.length === 0 || !attributes.every(isCard)) {
-    throw new AttributesFormatError('That attributes file is damaged: a part of it is missing.');
+  if (!isCredit(credit) || !isText(root.made) || !Array.isArray(attributes) || attributes.length === 0 || !attributes.every(isCard)) {
+    throw new PrivateFileError('That attributes file is damaged: a part of it is missing.');
   }
   const cards: AttributeCard[] = attributes;
   for (const card of cards) {
@@ -93,7 +87,7 @@ export function inspectAttributes(text: string, fileName: string, byteSize: numb
       const [surah, number] = ayah.split(':').map(Number);
       const count = mushafWords(quran.textOf(surah, number) ?? '').length;
       if (!words.every(([first, last]) => first >= 0 && first <= last && last < count)) {
-        throw new AttributesFormatError(`That attributes file marks words that verse ${ayah} does not have.`);
+        throw new PrivateFileError(`That attributes file marks words that verse ${ayah} does not have.`);
       }
     }
   }
@@ -131,52 +125,17 @@ function rowsOf(cards: AttributeCard[]): Pick<QulEntry, 'key' | 'value'>[] {
   ];
 }
 
-/**
- * The imported file, the newest if there are two: an import closed between
- * writing the new copy and finishing the old one's removal leaves both.
- */
-export function attributesResource(resources: QulResource[]): QulResource | null {
-  return resources.filter(({ kind }) => kind === 'attributes').sort((a, b) => b.importedAt - a.importedAt)[0] ?? null;
-}
+export const attributesResource = (resources: QulResource[]) => privateResource(resources, 'attributes');
 
-/** Take every copy off the device, or every copy but one. */
-export async function removeAttributes(storage: StorageAdapter, keep?: string): Promise<void> {
-  for (const resource of await storage.listQulResources()) {
-    if (resource.kind === 'attributes' && resource.id !== keep) await storage.deleteQulResource(resource.id);
-  }
-}
+export const removeAttributes = (storage: StorageAdapter) => removePrivate(storage, 'attributes');
 
-/**
- * Write an inspected file, replacing an earlier one.
- *
- * Rows before the resource row, which every lookup starts from, and the old
- * copy deleted only once the new one is whole: an interrupted import leaves
- * what was there.
- */
-export async function commitAttributes(storage: StorageAdapter, inspection: AttributesInspection): Promise<QulResource> {
-  const { file } = inspection;
-  const id = newId('qul');
-  const resource: QulResource = {
-    id,
-    kind: 'attributes',
-    name: `Allah’s attributes (${file.credit.name})`,
-    fileName: inspection.fileName,
-    byteSize: inspection.byteSize,
-    entryCount: file.attributes.length,
-    format: 'json',
-    importedAt: Date.now(),
-    credit: file.credit,
-    madeAt: file.made,
-  };
-  try {
-    await storage.putQulEntries(rowsOf(file.attributes).map((row) => ({ ...row, id: `${id}|${row.key}`, resourceId: id })));
-    await storage.putQulResource(resource);
-  } catch (error) {
-    await storage.deleteQulResource(id);
-    throw error;
-  }
-  await removeAttributes(storage, id);
-  return resource;
+/** Write an inspected file, replacing an earlier one (privateFile.ts). */
+export async function commitAttributes(storage: StorageAdapter, { file, fileName, byteSize }: AttributesInspection): Promise<QulResource> {
+  return commitPrivate(
+    storage,
+    { kind: 'attributes', name: `Allah’s attributes (${file.credit.name})`, fileName, byteSize, entryCount: file.attributes.length, credit: file.credit, madeAt: file.made },
+    rowsOf(file.attributes),
+  );
 }
 
 // ------------------------------------------------------------------ lookup

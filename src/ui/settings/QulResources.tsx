@@ -19,7 +19,7 @@ import { Button, Spinner, SettingsSection } from '../kit';
 // Import is two steps on purpose. What was detected is shown first, with real
 // counts and a real excerpt from the file, and only then is anything written.
 
-const KIND_LABELS: Record<Exclude<QulResource['kind'], 'hadith-json' | 'attributes'>, string> = {
+const KIND_LABELS: Record<Exclude<QulResource['kind'], 'hadith-json' | 'attributes' | 'terms'>, string> = {
   tafsir: 'Tafsīr',
   'ayah-matching': 'Ayah matching',
   topics: 'Topics',
@@ -43,13 +43,13 @@ export function QulResources() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
-    // The hadith-json collections and the attributes share the store but have
-    // their own sections (HadithJsonResources, AttributesSection); they are
-    // not QUL's, and have no label here.
+    // The hadith-json collections, the attributes and the terms share the store
+    // but have their own sections (HadithJsonResources, AttributesSection,
+    // TermsSection); they are not QUL's, and have no label here.
     setResources(
       (await storage.listQulResources()).filter(
         (resource): resource is QulResource & { kind: keyof typeof KIND_LABELS } =>
-          resource.kind !== 'hadith-json' && resource.kind !== 'attributes',
+          resource.kind !== 'hadith-json' && resource.kind !== 'attributes' && resource.kind !== 'terms',
       ),
     );
   }, [storage]);

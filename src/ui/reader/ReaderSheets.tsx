@@ -1,4 +1,4 @@
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type {
   Block,
   Entity,
@@ -30,6 +30,9 @@ import { SelectionRail } from './SelectionRail';
 import { actionsFor } from './selectionActions';
 import type { useTranslator } from './useTranslator';
 import type { useWordLookup } from './useWordLookup';
+import type { TermGlossary } from '../../qul/termsFile';
+import { TermSheet, type TermLookup } from './TermSheet';
+import { cardsOf, termsAt, useSelectionTerms } from './useTerms';
 import type { useReaderNavigation } from './useReaderNavigation';
 
 // The reader's sheets and popovers: the selection rail, the biography and
@@ -43,6 +46,7 @@ export function ReaderSheets({
   selection,
   translator,
   dictionary,
+  termGlossary,
   biographyAvailable,
   withSelection,
   setBiography,
@@ -92,6 +96,8 @@ export function ReaderSheets({
   };
   translator: ReturnType<typeof useTranslator>;
   dictionary: ReturnType<typeof useWordLookup>['dictionary'];
+  /** The imported glossary of technical terms (useTerms.ts). */
+  termGlossary: TermGlossary | null;
   biographyAvailable: boolean;
   withSelection: (action: SelectionActionId, act: (anchor: SelectionAnchor) => void) => void;
   setBiography: Dispatch<SetStateAction<{ selection: string; anchor: HTMLElement } | null>>;
@@ -134,6 +140,9 @@ export function ReaderSheets({
   masala: Masala;
 }) {
   const meaningAvailable = useMeaningAvailable(selection.text, selection.singleWord);
+  // The clear terms come first, so the first hit says what the selection is.
+  const term = useSelectionTerms(selection, termGlossary, blocks)[0]?.level ?? null;
+  const [termLookup, setTermLookup] = useState<TermLookup | null>(null);
   // The rail's actions: which are offered (actionsFor, selectionActions.ts)
   // and what each does to the selection it resolves (`run`). The rail only
   // presents them (docs/plans/selection.md, step P4b).
@@ -143,6 +152,7 @@ export function ReaderSheets({
     dictionaryAvailable: dictionary !== null,
     meaningAvailable,
     biographyAvailable,
+    term,
   });
   const actionFor: Record<SelectionActionId, (anchor: SelectionAnchor) => void> = {
     biography: (anchor) => {
@@ -157,8 +167,14 @@ export function ReaderSheets({
       const element = blockElementFor(anchor.startBlockId);
       if (element) {
         setGloss(null);
-        lookUpWord(anchor.sourceText, element);
+        lookUpWord(anchor.sourceText, element, cardsOf(termGlossary, termsAt(termGlossary, blocks, anchor)));
       }
+    },
+    term: (anchor) => {
+      const element = blockElementFor(anchor.startBlockId);
+      // The words selected can hold two terms, and the sheet offers both.
+      const cards = cardsOf(termGlossary, termsAt(termGlossary, blocks, anchor).filter(({ level }) => level === 'clear'));
+      if (element && cards.length > 0) setTermLookup({ cards, anchor: element });
     },
     meaning: (anchor) => {
       const element = blockElementFor(anchor.startBlockId);
@@ -166,8 +182,8 @@ export function ReaderSheets({
       if (element && block) {
         // Both results share one sheet, so the dictionary entry is
         // fetched alongside — asking for one never blocks the other.
-        if (dictionary) lookUpWord(anchor.sourceText, element);
-        void requestGloss(anchor.sourceText, block.text, block.type, element);
+        lookUpWord(anchor.sourceText, element, cardsOf(termGlossary, termsAt(termGlossary, blocks, anchor)));
+        void requestGloss(anchor.sourceText, block.text, block.type);
       }
     },
     markRead: (anchor) => void marks.markSelection(anchor, 'read'),
@@ -191,9 +207,9 @@ export function ReaderSheets({
 
       {lookup && (
         <DictionarySheet
-          result={lookup.result}
+          lookup={lookup}
+          glossary={termGlossary}
           gloss={gloss}
-          anchor={lookup.anchor}
           onClose={() => {
             setLookup(null);
             setGloss(null);
@@ -216,6 +232,10 @@ export function ReaderSheets({
             });
           }}
         />
+      )}
+
+      {termLookup && termGlossary && (
+        <TermSheet lookup={termLookup} glossary={termGlossary} onClose={() => setTermLookup(null)} />
       )}
 
       {marginMenu && !readOnly && (

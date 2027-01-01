@@ -2,6 +2,7 @@
 // Re-exported by index.ts: outside types/, import them from `types`.
 
 import type { AttributeRecord, AttributesForAyah, HadithProofs, ResourceCredit } from './attributes';
+import type { TermsRecord } from './terms';
 import type { ProviderId, TranslationUsage } from './translation';
 
 // ------------------------------------------------------------------ QUL
@@ -25,7 +26,10 @@ export type QulResourceKind =
   | 'hadith-json'
   // Not QUL's either, kept here for the same reasons: Allah's attributes, from
   // a private file (qul/attributes.ts, docs/plans/attributes.md).
-  | 'attributes';
+  | 'attributes'
+  // The glossary of technical terms, from another private file (qul/termsFile.ts,
+  // docs/plans/terms.md).
+  | 'terms';
 
 export interface QulResource {
   id: string;
@@ -68,7 +72,7 @@ export interface QulResource {
   sourceConvertedAt?: string;
   /** `numbering: 'sunnah'` only: how the converter wrote the honorific (owner's answer to Q7: 'normalize'). */
   honorifics?: 'normalize' | 'keep';
-  /** `attributes` only: whose work it is, and the day the file was made. */
+  /** `attributes` and `terms` only: whose work it is, and the day the file was made. */
   credit?: ResourceCredit;
   madeAt?: string;
 }
@@ -108,7 +112,8 @@ export type QulEntryValue =
   | HadithNumbers
   | AttributeRecord
   | AttributesForAyah
-  | HadithProofs;
+  | HadithProofs
+  | TermsRecord;
 
 /**
  * A passage of commentary, with every āyah it covers.
