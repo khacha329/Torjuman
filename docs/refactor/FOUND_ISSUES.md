@@ -8483,3 +8483,18 @@ should close it.
 It prints «١٦ - (٢٣٣)», the number within the chapter and then the standard one. The
 detection (`shamela/structure.ts`) takes 397 of them for ḥadīth where there are more than
 3,000, and keeps the first number, so a marked ḥadīth can carry another's.
+
+## 270. A tap just after a page opens in Reading mode can be lost (2026-12-28 and 2027-01-01, by running `verify:sharh`)
+
+The check reloads a matn in Reading mode and taps a paragraph at once, while the link to
+its sharḥ is still being looked for. Three times the sharḥ's note never came, in 15
+seconds: twice in some twenty runs on 2026-12-28, and once on 2027-01-01 (600×960, dark,
+main at 2c5c187), where the next two runs passed. 120 repeats of the tap alone on
+2026-12-28 never showed it. The first two were before the glossary, so it did not bring
+this in.
+
+The third was the first with a log of what the page heard: `pointerdown`, `pointerup` and
+`click`, all on the right paragraph, about 0.44 s after the page began to load, with no
+selection left. So the tap arrived and the app lost it; the check did not miss. Cause not
+known. Not tried: whether a second tap then works, and whether a tap for a translation is
+lost the same way.
