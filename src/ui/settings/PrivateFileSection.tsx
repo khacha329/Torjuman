@@ -6,7 +6,8 @@ import type { StorageAdapter } from '../../platform/storage/StorageAdapter';
 import type { QulResource, ResourceCredit } from '../../types';
 import { Button, Spinner, SettingsSection } from '../kit';
 
-// A Settings section for one private file (AttributesSection, TermsSection):
+// A Settings section for one private file (AttributesSection, TermsSection,
+// ScholarsSection):
 // what the file holds is shown before anything is written, as in the QUL and
 // ḥadīth sections beside them.
 

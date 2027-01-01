@@ -1,6 +1,7 @@
 # Scholar cards: who is the man this book quotes
 
-Status: **approved by the owner on 2027-01-01.** PR 1 is on `claude/scholars-file`.
+Status: **approved by the owner on 2027-01-01.** PR 1 is #134; PR 2 is on
+`claude/scholars-card`, on top of it.
 Base commit: 2c5c187. Third of four parts: attributes (done), terms (done), **scholar cards**, colours.
 
 While reading, the owner selects «القرافي» or «ابن عبد البر» and presses **Biography**. The first
@@ -131,6 +132,17 @@ year of death) over all the main text of the eight books, 159,929 paragraphs and
 
 Yunus marks some teachers (`^`, `*`, `~`) and works (1, 2) and explains the marks nowhere that was
 found. The file keeps them; PR 2 shows none of them unless he says what they mean.
+
+**PR 2, as built, 2027-01-02.** As described above, with these differences:
+
+- **The full name is not looked up in the owner's books: it missed its mark.** Of the first 25 random
+  men who died before 700 AH, at least eight who are in Siyar were not among the first three: al-Tirmidhī,
+  al-Bazzār, al-Ḥākim, Ibn ʿAdī, al-Jaṣṣāṣ, al-Qushayrī, al-Samʿānī and Muslim al-Zanjī. Siyar writes their
+  names in another order. Six misses were allowed, so the rest were not counted.
+- The 37 teachers with a mark and the 17 works marked 2 are left out of the card. One such teacher died
+  centuries before his student, and most of the 17 are said to be wrongly attributed.
+- A name the words do not settle, of one man only («مالك»), says so and offers him as one who it may be.
+- Biography is offered whenever the file is imported, also with no biographical work on the device.
 
 Checks: `typecheck`, `build`, `layers`, `verify:scholars`, `verify:selection`, `verify:terms`,
 `verify:attributes`, `verify:storage`, `verify:share` (the new kind must stay out of shared links),

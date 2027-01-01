@@ -62,6 +62,7 @@ import {
   RAIL_WIDTH,
 } from '../useLayoutMode';
 import { useWordLookup } from './useWordLookup';
+import { scholarsAt, useScholarship, type BiographyAsked } from './useScholars';
 import { cardsOf, cardsOfWord, termsAt, useTermGlossary } from './useTerms';
 import { useReadingPosition } from './useReadingPosition';
 import { useReaderNavigation } from './useReaderNavigation';
@@ -145,10 +146,7 @@ export function ReaderScreen({
   const [sheetOpen, setSheetOpen] = useState(false);
 
   /** The name being looked up, and what the sheet anchors to. */
-  const [biography, setBiography] = useState<{
-    selection: string;
-    anchor: HTMLElement;
-  } | null>(null);
+  const [biography, setBiography] = useState<BiographyAsked | null>(null);
   /** Whether any biographical work is imported, so the rail can say so. */
   const [biographyAvailable, setBiographyAvailable] = useState(false);
   const [activeCardId, setActiveCardIdState] = useState<string | null>(null);
@@ -316,6 +314,7 @@ export function ReaderScreen({
   const { dictionary, lookup, setLookup, gloss, setGloss, requestGloss, lookUpWord } =
     useWordLookup({ storage });
   const termGlossary = useTermGlossary(storage);
+  const scholarship = useScholarship(storage);
   /** A double-tapped word. Where the browser selected it, a term of several words is found by it too. */
   const lookUpTapped = useCallback(
     (word: string, element: HTMLElement, anchor: SelectionAnchor | null) =>
@@ -944,6 +943,7 @@ export function ReaderScreen({
                   setBiography({
                     selection: entity.label ?? entity.reference,
                     anchor: anchorElement,
+                    scholars: scholarsAt(scholarship, blocks, entity),
                   });
                   return;
                 }
@@ -1118,6 +1118,7 @@ export function ReaderScreen({
         translator={translator}
         dictionary={dictionary}
         termGlossary={termGlossary}
+        scholarship={scholarship}
         biographyAvailable={biographyAvailable}
         withSelection={withSelection}
         setBiography={setBiography}

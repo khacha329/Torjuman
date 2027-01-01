@@ -6,6 +6,8 @@ import { entryBlocks, lookupName, type EntryReading, type NameLookup } from '../
 import type { BiographyHit } from '../../biography/lookup';
 import { lookupNarrator, type NarratorCandidate } from '../../biography/narratorService';
 import { NarratorCard } from './NarratorCard';
+import { ScholarView } from './ScholarView';
+import type { NamedScholars } from './useScholars';
 import { AnchoredPanel } from './AnchoredPanel';
 import { withHonorifics } from './HonorificText';
 import { Spinner } from '../kit';
@@ -15,7 +17,8 @@ import { Spinner } from '../kit';
 // ---------------------------------------------------------------------------
 // Retrieval, and nothing else
 //
-// Every word of Arabic below comes verbatim out of a book the user imported.
+// Every word of Arabic below comes verbatim out of a book the user imported,
+// but for the scholar's card, which is the private file's (ScholarView.tsx).
 // Nothing is summarised, nothing is generated, and no model is called at any
 // point — not for the lookup, not for the ranking, not for the display. The
 // ranking is a table lookup on how specific the matched alias was.
@@ -37,10 +40,13 @@ const MATCH_LABELS: Record<string, string> = {
 
 export function BiographySheet({
   selection,
+  scholars,
   anchor,
   onClose,
 }: {
   selection: string;
+  /** Who the selected name is, where the scholars file is imported and knows. */
+  scholars: NamedScholars | null;
   anchor: HTMLElement;
   onClose: () => void;
 }) {
@@ -132,6 +138,9 @@ export function BiographySheet({
         </>
       }
     >
+      {/* First of all: it also covers the men after 700 AH, where Siyar ends. */}
+      {scholars && <ScholarView key={selection} named={scholars} />}
+
       {!result && <Spinner label="Searching the imported works…" />}
 
       {/* The structured card first: it is the direct answer to "who is this",
@@ -174,28 +183,30 @@ export function BiographySheet({
           </p>
           {/* Nothing is guessed here. A nearest match would be a different
               person, which is worse than no answer. */}
-          <p className="mt-2">
-            No nearest match is offered — a name that is close is a different
-            person. Try a shorter form of the name
-            {/* A visitor cannot usefully import a biographical work to improve
-                a chapter someone else prepared, so they are not sent to. The
-                substantive half — that nothing close is offered, and why —
-                stays, because it is about the lookup rather than the app. */}
-            {readOnly ? (
-              '.'
-            ) : (
-              <>
-                , or add another work in{' '}
-                <button
-                  className="underline"
-                  onClick={() => navigate({ name: 'settings', tab: 'library' })}
-                >
-                  Settings → Library → Add from catalog
-                </button>
-                .
-              </>
-            )}
-          </p>
+          {!scholars && (
+            <p className="mt-2">
+              No nearest match is offered — a name that is close is a different
+              person. Try a shorter form of the name
+              {/* A visitor cannot usefully import a biographical work to improve
+                  a chapter someone else prepared, so they are not sent to. The
+                  substantive half — that nothing close is offered, and why —
+                  stays, because it is about the lookup rather than the app. */}
+              {readOnly ? (
+                '.'
+              ) : (
+                <>
+                  , or add another work in{' '}
+                  <button
+                    className="underline"
+                    onClick={() => navigate({ name: 'settings', tab: 'library' })}
+                  >
+                    Settings → Library → Add from catalog
+                  </button>
+                  .
+                </>
+              )}
+            </p>
+          )}
         </div>
       )}
 

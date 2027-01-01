@@ -2780,12 +2780,18 @@ field and with a search (`searchTerms`) that needs no dots, no ʿayn and no arti
 
 ### Scholars, from a private file
 
-**In the code, not yet in the app.** `npm run scholars` makes a third private file from Yunus Blum's
-tree: 693 scholars with school, death, works and teachers, and 463 short names as the books write
-them («الباجي»). `scholarsIn` (`qul/scholars.ts`) finds the names in a paragraph. It names a man only
+**Biography** on a selected name begins with who he is: school and death, a line about him, works,
+teachers and students that open in place, and under "More" his creed label and the sources. It is
+Yunus Blum's tree of 693 scholars, private and credited as the other two files are: `npm run scholars`
+makes it, Settings → Library imports it, and a shared view leaves it out. The narrator card and the
+entries of the biographical works stay below, and the button works without any of those.
+
+The file also holds 463 short names as the books write them («الباجي»). `scholarsIn`
+(`qul/scholars.ts`) finds the names in a paragraph. It names a man only
 when the name is his alone or the words beside it settle it; every other name comes with everyone it
 may be. Tested once on four unopened books, it named the right man in 97 of 100 cases. Those books
-are spent, so its rules may only be changed to name less. Plan: `docs/plans/scholars.md`.
+are spent, so its rules may only be changed to name less. Teachers and works with one of the author's marks
+that he explains nowhere are not shown. Plan: `docs/plans/scholars.md`.
 
 ### Compile generates, and is fenced accordingly
 

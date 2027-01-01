@@ -14,6 +14,7 @@ import { Collapsible, LinkButton, TopBar } from '../kit';
 import { EntitySection } from './EntitySection';
 import { GlossaryTable } from './GlossaryTable';
 import { AttributesSection } from './AttributesSection';
+import { ScholarsSection } from './ScholarsSection';
 import { TermsSection } from './TermsSection';
 import { HadithJsonResources } from './HadithJsonResources';
 import { HadithSourceSection } from './HadithSourceSection';
@@ -165,6 +166,9 @@ const PANELS: Record<SettingsTab, ReactNode> = {
       </Collapsible>
       <Collapsible>
         <TermsSection />
+      </Collapsible>
+      <Collapsible>
+        <ScholarsSection />
       </Collapsible>
       <Collapsible>
         <NarratorSources />
