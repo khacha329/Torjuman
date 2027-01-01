@@ -26,6 +26,7 @@ Other scripts:
 | `npm run glossary` | Merges `glossary-sources/*.json` into `glossary-import.json`, reporting every overridden term. |
 | `npm run catalog` | Rebuilds `public/catalog.json` by reading each recommended book's page off Shamela. Needs the dev server running. |
 | `npm run attributes` | Turns Yunus Blum's attribute cards into the private file that Settings → Library imports, checking each quote on its page. Needs `local-data/attributes/` ([plan](docs/plans/attributes.md)). |
+| `npm run terms` | Turns Yunus Blum's glossary into the private file of technical terms, checking each definition on its page. Needs `local-data/terms/` ([plan](docs/plans/terms.md)). |
 | `npm run measure:hadith-attributes -- <book> [Bukhari\|Muslim]` | Which attributes a book's ḥadīth reach by their words. Needs the private file and the book's turath file. |
 | `npm run measure:attributes -- <book>` | How often the attributes a paragraph's verses prove are what it speaks of. Needs the private file and the book's turath file ([plan](docs/plans/attributes.md)). |
 | `npm run build` | Type-checks and produces a production bundle. |

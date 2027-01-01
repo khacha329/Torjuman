@@ -19,6 +19,7 @@ export * from './catalog';
 export * from './cards';
 export * from './qul';
 export * from './attributes';
+export * from './terms';
 export * from './persistence';
 export * from './share';
 export * from './biography';

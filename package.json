@@ -45,6 +45,7 @@
     "verify:masala-review": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-masala-review.mjs",
     "verify:madhhab-reader": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-madhhab-reader.mjs",
     "verify:attributes": "vite build --ssr scripts/verify-attributes.ts --outDir .verify/attributes-core --logLevel warn && node .verify/attributes-core/verify-attributes.js && vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-attributes.mjs",
+    "verify:terms": "vite build --ssr scripts/verify-terms.ts --outDir .verify/terms --logLevel warn && node .verify/terms/verify-terms.js",
     "verify:hadith-text": "vite build --ssr scripts/verify-hadith-text.ts --outDir .verify/hadith-text --logLevel warn && node .verify/hadith-text/verify-hadith-text.js",
     "repro": "node scripts/repro.mjs",
     "repro:find": "node scripts/repro-find.mjs",
@@ -52,6 +53,7 @@
     "verify:compare": "node scripts/verify-compare.mjs",
     "glossary": "vite build --ssr scripts/build-glossary.ts --outDir .verify --logLevel warn && node .verify/build-glossary.js",
     "attributes": "vite build --ssr scripts/build-attributes-file.ts --outDir .verify/attributes --logLevel warn && node .verify/attributes/build-attributes-file.js",
+    "terms": "vite build --ssr scripts/build-terms-file.ts --outDir .verify/terms-file --logLevel warn && node .verify/terms-file/build-terms-file.js",
     "catalog": "vite build --ssr scripts/build-catalog.ts --outDir .verify --logLevel warn && node .verify/build-catalog.js"
   },
   "dependencies": {
