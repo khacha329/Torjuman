@@ -27,7 +27,18 @@ const proofs: HadithProof[] = cards.flatMap((card) => card.hadith.map((hadith) =
 const western = (digits: string) => Number(digits.replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660)));
 
 const { blocks } = loadTurath(id, String(id), '', 'attributes/books', 'hadith-commentary');
-const matn = blocks.filter((block) => block.type === 'hadith_matn');
+/**
+ * ʿAbd al-Bāqī's Muslim prints «١٦ - (٢٣٣)», the number within the chapter and
+ * then the standard one, which the app does not read as a ḥadīth's. Here the
+ * text is cut at the standard numbers instead, so what is measured is the words.
+ */
+const MUSLIM_NUMBER = /(?<![٠-٩])[٠-٩]+\s*-\s*\(([٠-٩]+)\)/gu;
+function cutAtStandardNumbers(): { hadithNumber: string | null; text: string }[] {
+  const text = blocks.map((block) => block.text).join('\n');
+  const starts = [...text.matchAll(MUSLIM_NUMBER)];
+  return starts.map((start, index) => ({ hadithNumber: start[1], text: text.slice(start.index, starts[index + 1]?.index) }));
+}
+const matn = collection === 'Muslim' ? cutAtStandardNumbers() : blocks.filter((block) => block.type === 'hadith_matn');
 const byNumber = new Map<number, string>();
 const pairs: { number: string | null; attribute: string; ref: string; text: string; proof: string }[] = [];
 let slowest = 0;

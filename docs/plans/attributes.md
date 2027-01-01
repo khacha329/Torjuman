@@ -171,6 +171,12 @@ ends with the page). The test is Ṣaḥīḥ Muslim (1727), run once with
 
 If one of the first two fails, the ḥadīth sheet does not show attributes.
 
+*The first run measured nothing.* This edition prints «١٦ - (٢٣٣)», the chapter's number and then the
+standard one. The app read 397 of its ḥadīth, under the wrong number, and the rule was not put to
+any cited ḥadīth. So the measuring script, not the rule, was changed to cut the book at its standard
+numbers, and the run was made again. It measures the words; that the app itself marks few ḥadīth in
+this edition is a limit that was there before.
+
 ## PRs
 
 1. **The file.** Build script, quote check, the plan. No app change.
