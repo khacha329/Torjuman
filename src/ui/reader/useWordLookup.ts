@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { useApp } from '../../app/AppContext';
 import { secrets } from '../../services/secrets';
 import type { Block, TermCard, WordGloss } from '../../types';
@@ -24,8 +24,11 @@ export type GlossState =
 /** What the sheet was opened for. */
 export interface WordLookup {
   surface: string;
-  /** Null where the dictionary was not asked: none is imported, or `surface` is not one word. */
-  result: LookupResult | null;
+  /**
+   * Null where the dictionary was not asked: none is imported, or `surface` is
+   * not one word. `loading` while it is still being read from storage.
+   */
+  result: LookupResult | 'loading' | null;
   /** The technical terms it can also be (useTerms.ts). */
   terms: TermCard[];
   anchor: HTMLElement;
@@ -34,8 +37,8 @@ export interface WordLookup {
 export function useWordLookup({ storage }: { storage: ReturnType<typeof useApp>['storage'] }) {
   // The dictionary is loaded once per session and held in memory, so a lookup
   // mid-reading is instant and needs neither network nor a model.
-  const [dictionary, setDictionary] = useState<Dictionary | null>(null);
-  const [lookup, setLookup] = useState<WordLookup | null>(null);
+  const [loaded, setDictionary] = useState<Dictionary | null | undefined>(undefined);
+  const [asked, setLookup] = useState<Omit<WordLookup, 'result'> | null>(null);
   const [gloss, setGloss] = useState<GlossState | null>(null);
 
   /**
@@ -76,11 +79,18 @@ export function useWordLookup({ storage }: { storage: ReturnType<typeof useApp>[
 
   const lookUpWord = useCallback(
     (surface: string, anchor: HTMLElement, terms: TermCard[]) => {
-      const result = dictionary && isSingleWord(surface) ? dictionary.lookup(surface) : null;
-      setLookup({ surface, result, terms, anchor });
+      setLookup({ surface, terms, anchor });
     },
-    [dictionary],
+    [],
   );
 
-  return { dictionary, lookup, setLookup, gloss, setGloss, requestGloss, lookUpWord };
+  // Looked up here and not on the tap, so that a sheet opened before the
+  // dictionary had loaded gets its entry, and never says that there is none.
+  const lookup = useMemo<WordLookup | null>(() => {
+    if (!asked) return null;
+    if (!isSingleWord(asked.surface) || loaded === null) return { ...asked, result: null };
+    return { ...asked, result: loaded?.lookup(asked.surface) ?? 'loading' };
+  }, [asked, loaded]);
+
+  return { dictionary: loaded ?? null, lookup, setLookup, gloss, setGloss, requestGloss, lookUpWord };
 }

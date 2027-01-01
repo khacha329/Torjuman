@@ -18,7 +18,7 @@ import { Button, Spinner } from '../kit';
 // that needs the network.
 
 export function DictionarySheet({
-  lookup: { surface, result, terms, anchor },
+  lookup: { surface, result: answer, terms, anchor },
   glossary,
   gloss,
   onClose,
@@ -36,6 +36,7 @@ export function DictionarySheet({
   const readOnly = useReadOnly();
   const [selected, setSelected] = useState(0);
 
+  const result = answer === 'loading' ? null : answer;
   const hit = result?.hits[selected];
   const entryText = hit ? hit.blocks.map((block) => block.text).join('\n\n') : '';
 
@@ -129,7 +130,9 @@ export function DictionarySheet({
         </h4>
       )}
 
-      {result === null ? (
+      {answer === 'loading' ? (
+        <Spinner label="Loading the dictionary…" />
+      ) : result === null ? (
         <p className="text-sm text-muted">
           {isSingleWord(surface)
             ? 'No dictionary is imported. One can be added in Settings → Library → Reference works.'
@@ -192,7 +195,8 @@ export function DictionarySheet({
         </>
       )}
 
-      {/* Closed: the word usually has its everyday meaning, which is above. */}
+      {/* Closed: an everyday word usually has its everyday meaning. A clear term
+          is here too, for a double-tap, which shows no rail. */}
       {glossary && <AlsoTerms cards={terms} glossary={glossary} />}
     </AnchoredPanel>
   );

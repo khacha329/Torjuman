@@ -6,12 +6,12 @@ import type { TermCard, TermQuote } from '../../types';
 import { AnchoredPanel } from './AnchoredPanel';
 
 // A technical term's card: in a sheet of its own for a clear term, and folded
-// under the dictionary for an everyday word (docs/plans/terms.md). Everything in
+// under the dictionary for that and for an everyday word (docs/plans/terms.md). Everything in
 // it is the imported file's, in its author's words. Where he gives several
 // senses all are shown, since which one is meant here is not known.
 
 export interface TermLookup {
-  /** The terms the selection asks about, the clear ones first. */
+  /** The clear terms in the selection, in the text's order. */
   cards: TermCard[];
   anchor: HTMLElement;
 }
