@@ -177,6 +177,17 @@ any cited ḥadīth. So the measuring script, not the rule, was changed to cut t
 numbers, and the run was made again. It measures the words; that the app itself marks few ḥadīth in
 this edition is a limit that was there before.
 
+*The result, 2027-01-01: all three marks met.* 46 of the 51 cited ḥadīth are found, 90%; the other
+five are worded or spelled otherwise («قيام السماوات», «شئ», «يا ذا الجلال»). 59 of 60 cases are right, 98%
+(the one counted wrong: «ما مثله آمن عليه البشر», which is about people believing); 111 ḥadīth show an
+attribute, 131 in all. The slowest look-up took 32 ms. In four cases the words found stand in a chapter
+heading the cut left at the end of a ḥadīth.
+
+**In the sheet** it is a fold under the ḥadīth, "Attributes: Hands · Anger", closed until tapped, with the
+same card as the verse's tab: the card's own wording of the ḥadīth with the proving words
+highlighted, then the quotes. A file imported before this has no such row: import it again. In
+Reading mode it is reached by the ḥadīth's button under the translation, as a verse is.
+
 ## PRs
 
 1. **The file.** Build script, quote check, the plan. No app change.

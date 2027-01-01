@@ -102,12 +102,12 @@ check('a verse the muṣḥaf does not have', badMark('112:9', [[0, 0]]), 'That 
 const store = memory();
 const first = await commitAttributes(store.storage, read);
 check('its row: whose it is, and when it was made', [first.kind, first.credit?.name, first.madeAt, first.entryCount], ['attributes', 'Invented author', '2026-01-02', 2]);
-check('  two cards and three āyāt', store.rows.size, 5);
+check('  two cards, three āyāt, and the row of ḥadīth', store.rows.size, 6);
 const again = await commitAttributes(store.storage, inspect(file({ attributes: [one], made: '2026-02-03' })));
-check('imported again: the new one replaces the old, rows and all', [[...store.resources.keys()], store.rows.size], [[again.id], 2]);
+check('imported again: the new one replaces the old, rows and all', [[...store.resources.keys()], store.rows.size], [[again.id], 3]);
 store.state.failResource = true;
 await commitAttributes(store.storage, read).catch(() => null);
-check('an import that fails leaves what was there', [[...store.resources.keys()], store.rows.size], [[again.id], 2]);
+check('an import that fails leaves what was there', [[...store.resources.keys()], store.rows.size], [[again.id], 3]);
 store.state.failResource = false;
 // As an import closed before the old copy was gone leaves it.
 await store.storage.putQulResource({ ...again, id: 'older', importedAt: again.importedAt - 1 });
@@ -136,6 +136,42 @@ check('the second of them alone', await proven('112:2', verse(112, 2)), [['two',
 check('an āyah with no attribute', await proven('112:3', verse(112, 3)), []);
 check('a reference that is no verse, and no words', [await proven('x', 'كلمة'), await proven('2:255', '')], [[], []]);
 check('no file imported', await attributesFor(memory().storage, [], '2:255', verse(2, 255), quran), []);
+
+// ----------------------------------------------------------- what a ḥadīth proves
+
+const { attributesOfHadith } = await import('../src/qul/hadithAttributes');
+const cited = (ref: string, arabic: string) => ({ ref, narrator: null, arabic, url: 'https://example.org/' });
+const withHadith = (hadith: unknown[]) => file({ attributes: [{ ...one, hadith }, two] });
+check('a file whose ḥadīth has lost its words', (() => {
+  try {
+    return inspect(withHadith([{ ref: 'Invented 1', narrator: null, url: '' }]));
+  } catch (error) {
+    return (error as Error).message;
+  }
+})(), 'That attributes file is damaged: a part of it is missing.');
+const sayings = memory();
+await commitAttributes(sayings.storage, inspect(withHadith([
+  cited('Invented 1', 'جلس النجار في الورشة ⟦يصنع⟧ كرسيا كبيرا من الخشب'),
+  cited('Invented 2', 'ثم ⟦ضحك⟧ رسول الله صلى الله عليه وسلم من قوله هذا كله'),
+  cited('Invented 3', 'بداية مخترعة ⟦هذه كلمات كثيرة مخترعة للتجربة فقط لا غير⟧ نهاية'),
+  cited('Invented 4', '⟦كلمتان⟧ اثنتان'),
+])));
+const said = async (text: string) => (await attributesOfHadith(sayings.storage, await sayings.storage.listQulResources(), text)).flatMap(({ hadith = [] }) => hadith.map(({ ref }) => ref));
+check('the proving word with the words beside it, vowelled and in a longer text', await said('قال: النجار في الوَرْشَةِ يَصْنَعُ كُرْسِيًّا، ثم خرج'), ['Invented 1']);
+check('the word alone, or in other company: none', [await said('يصنع'), await said('كان الحداد يصنع كرسيا صغيرا')], [[], []]);
+check('the company without the word: none', await said('جلس النجار في الورشة'), []);
+check('an act the card gives to the Prophet proves nothing', await said('ثم ضحك رسول الله ﷺ من قوله هذا كله'), []);
+check('a long mark: five of its words are enough', [await said('وقال كلمات كثيرة مخترعة للتجربة فقط'), await said('وقال كلمات كثيرة مخترعة للتجربة')], [['Invented 3'], []]);
+check('a ḥadīth shorter than five words: all of it', await said('وفي الدرج كلمتان اثنتان لا غير'), ['Invented 4']);
+check('no file imported, or one imported before this', [
+  await attributesOfHadith(memory().storage, [], 'كلمتان اثنتان'),
+  await (async () => {
+    const old = memory();
+    await commitAttributes(old.storage, read);
+    for (const id of [...old.rows.keys()]) if (id.includes('hadith-proofs')) old.rows.delete(id);
+    return attributesOfHadith(old.storage, await old.storage.listQulResources(), 'كلمتان اثنتان');
+  })(),
+], [[], []]);
 
 // A shared view reads the device's own resources, and must not show these.
 const { ShareStorageAdapter } = await import('../src/share/ShareStorageAdapter');
