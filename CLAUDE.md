@@ -45,6 +45,7 @@ The owner is on a small plan.
 | `npm run verify:masala-reader` | "Save masʾala" in Reading mode: the line, the sheet, delete, Gemini's question (~1 min) |
 | `npm run verify:madhhab-reader` | the schools' names in the reader, their switch in the Library menu (~1.5 min) |
 | `npm run verify:attributes` | the attributes file, `qul/attributes.ts`, the verse sheet's Attributes tab (~20 s) |
+| `npm run verify:terms` | `qul/terms.ts`: which technical term a selected word is (~5 s) |
 | `npm run verify:markup` | shared UI pieces (~13 min) |
 | `npm run verify:contrast` | colours, `index.css`, the theme (the deploy runs it) |
 | `npm run layers -- --check` | imports (the deploy runs it) |

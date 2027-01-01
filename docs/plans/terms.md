@@ -1,6 +1,6 @@
 # The glossary of terms: what a word means as a technical term
 
-Status: **waiting for the owner's approval.** Plan and trial of 2027-01-01; no app code yet.
+Status: **approved by the owner on 2027-01-01.** PR 1 of 3 is on `claude/terms-file`.
 Base commit: 42b3ee0. Second of four parts: attributes (done), **terms**, scholar cards, colours.
 
 While reading, the owner selects a word such as «المنطوق» or «القوانين الوضعية» and presses
@@ -110,6 +110,14 @@ Marks for these, set now:
 | The 105 definitions and 13 further quotes that link to Shamela are on the page they cite | all; one that fails is corrected or left out |
 | The app's matcher agrees with the trial on the eight books | the same words, or each difference explained |
 | Looking a selection up | at most 50 ms on the PC |
+
+**PR 1's marks, 2027-01-01: all three met.** The file has 113 terms (Ṭāwūs is left out) and 324
+spellings. All 117 definitions and quotes that link to Shamela are on their page (Ṭāwūs had the
+118th). Two needed another link: the words of `tabdil` and `tahkim` are in the book they name, on
+another page than the link's (corrected in `links`, in the private spelling list). The matcher
+gives 26,671 words in the eight books. It differs from the trial in 18: 15 times a longer phrase
+takes the word («كفر» in «كفر أكبر»), and 3 times «المقيد» is also found after «حمل المطلق». The
+slowest look-up took 1 ms.
 
 The 9 other definitions are shown with the source Yunus gives, and not claimed as checked.
 

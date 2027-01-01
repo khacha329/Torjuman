@@ -27,10 +27,10 @@
 // missing, and the one from an earlier run is gone by then, so a failed run
 // leaves nothing that could be imported by mistake.
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { decodeTurathBook, type TurathBookFile } from '../src/ingest/turathBook';
-import { expandHonorifics, letterFold, mushafWords } from '../src/lib/arabic';
+import { mushafWords } from '../src/lib/arabic';
+import { quoteFinder, type Checked } from './quotesOnPage';
 
 interface SourceText {
   kind: 'q' | 'h';
@@ -173,68 +173,7 @@ function placeMarks(card: string, text: SourceText): PlacedVerse[] {
 
 // ------------------------------------------------------------------ quotes
 
-const books = new Map<number, TurathBookFile | null>();
-
-function bookFile(id: number): TurathBookFile | null {
-  if (!books.has(id)) {
-    const path = join(ROOT, 'books', `${id}.json`);
-    const book = existsSync(path) ? decodeTurathBook(JSON.parse(readFileSync(path, 'utf8'))) : null;
-    if (!book) problems.push(`book ${id}: no readable books/${id}.json (https://files.turath.io/books-v3/${id}.json)`);
-    books.set(id, book);
-  }
-  return books.get(id) ?? null;
-}
-
-const letters = (text: string) => letterFold(expandHonorifics(text.replace(/<[^>]*>/g, ''))).replace(/\s/g, '');
-
-/** The pieces of a quote that its author's ellipses separate, letters only. */
-const piecesOf = (quote: string) => quote.split(/…|\.{3}/).map(letters).filter(Boolean);
-
-interface PageLink {
-  id: number;
-  page: number;
-}
-
-const linksOf = (quote: SourceQuote): PageLink[] =>
-  [...(quote.url ?? '').matchAll(/shamela\.ws\/book\/(\d+)\/(\d+)/g)].map(([, id, page]) => ({
-    id: Number(id),
-    page: Number(page),
-  }));
-
-/** The letters of some pages. turath's page ids are Shamela's, counted from 1. */
-const lettersOn = (pages: PageLink[]) =>
-  pages.map(({ id, page }) => letters(bookFile(id)?.pages[page - 1]?.text ?? '')).join('');
-
-type Checked = 'on-page' | 'beside-page' | 'not-found' | 'no-shamela-link';
-
-/**
- * Looks for every piece of a quote on the pages it cites, then with the page on
- * either side: a quote can run over a page's end, and a link can be one page
- * off. One found that way is given the first page it is really on.
- */
-function check(quote: SourceQuote): { result: Checked; url: string | null } {
-  const links = linksOf(quote);
-  if (links.length === 0) return { result: 'no-shamela-link', url: quote.url };
-  const pieces = piecesOf(quote.ar);
-  const holds = (pages: PageLink[]) => {
-    const text = lettersOn(pages);
-    return pieces.length > 0 && pieces.every((piece) => text.includes(piece));
-  };
-  if (holds(links)) return { result: 'on-page', url: quote.url };
-  const [first, last] = [links[0], links[links.length - 1]];
-  const before = { id: first.id, page: first.page - 1 };
-  const after = { id: last.id, page: last.page + 1 };
-  // A page that is nearly all footnotes can hold a few words of the text.
-  const third = { id: last.id, page: last.page + 2 };
-  // A neighbour alone comes first, so a link one page off is corrected.
-  for (const pages of [[before], [after], [...links, after], [before, ...links], [...links, after, third]]) {
-    if (holds(pages)) {
-      const url = pages[0] === first ? quote.url : `https://shamela.ws/book/${pages[0].id}/${pages[0].page}`;
-      return { result: 'beside-page', url };
-    }
-  }
-  return { result: 'not-found', url: quote.url };
-}
+const { check, letters, linksOf, lettersOn } = quoteFinder(join(ROOT, 'books'), problems);
 
 const counts: Record<Checked, number> = { 'on-page': 0, 'beside-page': 0, 'not-found': 0, 'no-shamela-link': 0 };
 const toSettle: { card: string; who: string; url: string | null; ref: string | null; arabic: string; missing: string[] }[] = [];
