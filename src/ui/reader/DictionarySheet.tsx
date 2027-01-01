@@ -3,15 +3,12 @@ import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
 import { toArabicNumerals } from '../../lib/arabic';
 import { BidiText } from '../../components/BidiText';
-import type { LookupResult } from '../../dictionary/dictionaryService';
-import type { WordGloss } from '../../types';
+import { isSingleWord } from '../../dictionary/roots';
+import type { TermGlossary } from '../../qul/termsFile';
 import { AnchoredPanel } from './AnchoredPanel';
+import { AlsoTerms } from './TermSheet';
+import type { GlossState, WordLookup } from './useWordLookup';
 import { Button, Spinner } from '../kit';
-
-export type GlossState =
-  | { status: 'loading' }
-  | { status: 'ready'; gloss: WordGloss }
-  | { status: 'error'; message: string };
 
 // The dictionary entry for a looked-up word.
 //
@@ -21,16 +18,17 @@ export type GlossState =
 // that needs the network.
 
 export function DictionarySheet({
-  result,
+  lookup: { surface, result, terms, anchor },
+  glossary,
   gloss,
-  anchor,
   onClose,
   onTranslateEntry,
 }: {
-  result: LookupResult;
+  lookup: WordLookup;
+  /** The cards `terms` are from; null where there are none. */
+  glossary: TermGlossary | null;
   /** The English gloss, when one has been asked for. */
   gloss: GlossState | null;
-  anchor: HTMLElement;
   onClose: () => void;
   onTranslateEntry: (text: string) => void;
 }) {
@@ -38,7 +36,7 @@ export function DictionarySheet({
   const readOnly = useReadOnly();
   const [selected, setSelected] = useState(0);
 
-  const hit = result.hits[selected];
+  const hit = result?.hits[selected];
   const entryText = hit ? hit.blocks.map((block) => block.text).join('\n\n') : '';
 
   return (
@@ -59,7 +57,7 @@ export function DictionarySheet({
             </span>
           ) : (
             <span className="arabic text-[15px]" dir="rtl" lang="ar">
-              {result.surface}
+              {surface}
             </span>
           )}
           {hit && (
@@ -125,18 +123,24 @@ export function DictionarySheet({
         </section>
       )}
 
-      {gloss && result.hits.length > 0 && (
+      {gloss && hit && (
         <h4 className="mb-1.5 text-[10px] font-medium tracking-wide text-muted uppercase">
           Dictionary
         </h4>
       )}
 
-      {result.hits.length === 0 ? (
+      {result === null ? (
+        <p className="text-sm text-muted">
+          {isSingleWord(surface)
+            ? 'No dictionary is imported. One can be added in Settings → Library → Reference works.'
+            : 'The dictionary looks up one word at a time.'}
+        </p>
+      ) : result.hits.length === 0 ? (
         <div className="text-sm">
           <p className="mb-1 font-medium">No entry found</p>
           <p className="text-muted">
             Neither the root index nor a full-text search of the dictionary matched{' '}
-            <bdi className="arabic-inline">{result.surface}</bdi>. Nothing is guessed here —
+            <bdi className="arabic-inline">{surface}</bdi>. Nothing is guessed here —
             try translating the passage instead.
           </p>
         </div>
@@ -187,6 +191,9 @@ export function DictionarySheet({
           </div>
         </>
       )}
+
+      {/* Closed: the word usually has its everyday meaning, which is above. */}
+      {glossary && <AlsoTerms cards={terms} glossary={glossary} />}
     </AnchoredPanel>
   );
 }

@@ -1,4 +1,5 @@
 import type { SelectionAction } from '../../types';
+import type { TermLevel } from '../../qul/terms';
 import type { SelectionPeek } from './selection';
 
 // Which actions the selection rail offers, decided apart from the rail
@@ -18,6 +19,12 @@ export interface SelectionActionContext {
   meaningAvailable: boolean;
   /** Whether any biographical work is imported and indexed. */
   biographyAvailable: boolean;
+  /**
+   * What the imported glossary has for the selection (useTerms.ts): a clear
+   * term, which has a button of its own, or only an everyday word that is also
+   * a term, which is found under the dictionary. Null in a shared view.
+   */
+  term: TermLevel | null;
 }
 
 /** The actions offered for a selection, in the rail's order. */
@@ -26,7 +33,7 @@ export function actionsFor(
   context: SelectionActionContext,
 ): SelectionAction[] {
   const { singleWord, shortSelection } = peek;
-  const { readOnly, busy, dictionaryAvailable, meaningAvailable, biographyAvailable } = context;
+  const { readOnly, busy, dictionaryAvailable, meaningAvailable, biographyAvailable, term } = context;
   const actions: SelectionAction[] = [];
 
   // Translate spends somebody's money on somebody's key, and Sources
@@ -62,6 +69,10 @@ export function actionsFor(
     });
   }
 
+  // Absent when there is nothing to show, not greyed out: most words are no
+  // technical term, and the reader cannot make one of them.
+  if (term === 'clear') actions.push({ id: 'term', group: 'word', state: 'ready' });
+
   // The word actions, for a selection of exactly one word.
   if (singleWord) {
     // Meaning is a model call; Dictionary is a lookup in a book the
@@ -73,10 +84,15 @@ export function actionsFor(
         state: meaningAvailable ? 'ready' : 'unavailable',
       });
     }
+  }
+  // The dictionary looks up one word. An everyday word that is also a term has
+  // its card folded in the same sheet, so the sheet is offered for that alone
+  // too: with no dictionary imported, and for a phrase.
+  if (singleWord || term === 'everyday') {
     actions.push({
       id: 'dictionary',
       group: 'word',
-      state: dictionaryAvailable ? 'ready' : 'unavailable',
+      state: (singleWord && dictionaryAvailable) || term ? 'ready' : 'unavailable',
     });
   }
 

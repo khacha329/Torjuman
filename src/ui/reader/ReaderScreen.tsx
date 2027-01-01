@@ -62,6 +62,7 @@ import {
   RAIL_WIDTH,
 } from '../useLayoutMode';
 import { useWordLookup } from './useWordLookup';
+import { cardsOf, cardsOfWord, termsAt, useTermGlossary } from './useTerms';
 import { useReadingPosition } from './useReadingPosition';
 import { useReaderNavigation } from './useReaderNavigation';
 import { useSelectionController } from './useSelectionController';
@@ -314,6 +315,13 @@ export function ReaderScreen({
 
   const { dictionary, lookup, setLookup, gloss, setGloss, requestGloss, lookUpWord } =
     useWordLookup({ storage });
+  const termGlossary = useTermGlossary(storage);
+  /** A double-tapped word. Where the browser selected it, a term of several words is found by it too. */
+  const lookUpTapped = useCallback(
+    (word: string, element: HTMLElement, anchor: SelectionAnchor | null) =>
+      lookUpWord(word, element, anchor ? cardsOf(termGlossary, termsAt(termGlossary, blocks, anchor)) : cardsOfWord(termGlossary, word)),
+    [lookUpWord, termGlossary, blocks],
+  );
 
   /** Every card kind shares the panel, and the anchor fields order them. */
   const allCards = useMemo<Card[]>(
@@ -484,7 +492,7 @@ export function ReaderScreen({
     logSelection,
     // No dictionary in a shared pair: the two books and nothing else.
     dictionary: pair ? null : dictionary,
-    lookUpWord,
+    lookUpWord: lookUpTapped,
     cancelWaitingTap: singleTap.cancel,
   });
 
@@ -1109,6 +1117,7 @@ export function ReaderScreen({
         selection={pair ? { ...selection, active: false } : selection}
         translator={translator}
         dictionary={dictionary}
+        termGlossary={termGlossary}
         biographyAvailable={biographyAvailable}
         withSelection={withSelection}
         setBiography={setBiography}

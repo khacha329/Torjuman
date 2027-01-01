@@ -165,7 +165,8 @@ export function useSelectionController({
   /** Whether the selection log records: Experimental features is on. */
   logSelection: boolean;
   dictionary: ReturnType<typeof useWordLookup>['dictionary'];
-  lookUpWord: ReturnType<typeof useWordLookup>['lookUpWord'];
+  /** Opens the dictionary for a word; the anchor is its selection, where the double-tap made one. */
+  lookUpWord: (word: string, element: HTMLElement, anchor: SelectionAnchor | null) => void;
   /**
    * Drops a Reading-mode tap still waiting out its 300 ms (readingTap.ts):
    * a double-tap is not a tap, whatever its first click started.
@@ -422,7 +423,7 @@ export function useSelectionController({
           ...(found.anchor ? selectionLog.describeAnchor(found.anchor) : selectionLog.excerpt(found.word)),
         });
       }
-      lookUpWord(found.word, found.element);
+      lookUpWord(found.word, found.element, found.anchor);
       startActing('dictionary');
       window.getSelection()?.removeAllRanges();
       setSelection({

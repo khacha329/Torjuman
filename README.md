@@ -2652,11 +2652,12 @@ system chip occupies.
   selection every action is about to read), and `env(safe-area-inset-left)`.
 - Labels come from `title` on a pointer and a long-press flyout on a touchscreen,
   where neither hover nor tooltips exist.
-- Meaning and Dictionary appear only for a single-word selection, as before.
+- Meaning and Dictionary appear only for a single-word selection, as before; Term only for
+  a technical term of the imported glossary, and Dictionary for its everyday phrases too.
 - **It decides nothing itself.** Which actions are offered, and whether each
   is ready, busy or unavailable, is `actionsFor` in
   `ui/reader/selectionActions.ts`, a pure function of the selection (one
-  word, short enough to be a name), the shared view, whether a translation is
+  word, short enough to be a name, a technical term), the shared view, whether a translation is
   under way, what is imported, and whether a meaning is cached or can be asked
   for. The rail renders that list and calls `run(id)`. A native menu in a
   Capacitor build would take the same list (`SelectionAction` in `types`)
@@ -2756,6 +2757,22 @@ A ḥadīth's sheet has the same, in a fold under the ḥadīth, and also by wor
 (`qul/hadithAttributes.ts`): a proving word must stand with the words beside it on the card, five in
 all. Not by number, since Riyāḍ and the sharḥs number ḥadīth their own way. All the cards' ḥadīth are
 one row, looked through on the tap. Plan: `docs/plans/attributes.md`.
+
+### Technical terms, from a private file
+
+A selected word or phrase that is a technical term of creed, fiqh or uṣūl has a **Term** button on
+the rail, and a card with its meaning, a scholar's definition and its source. This is Yunus Blum's
+glossary, private and credited as the attributes are: `npm run terms` makes the file, Settings →
+Library imports it, and the two share their import and removal (`qul/privateFile.ts`,
+`PrivateFileSection`). A shared view leaves it out.
+
+`termsOfSelection` (`qul/terms.ts`) finds the term, by a list of spellings in the file, with the
+words around the selection, so one word of a phrase is enough. A spelling is either clear, and has
+the button, or also an everyday word. Those fitted their sentence in only 28 of 40 tries, so they
+never take the button: they are a closed line, "Also a term", under the dictionary's entry, and
+the sheet opens for that line even where no dictionary is imported. Nothing is named unasked: a
+line under each paragraph was tried on four books and missed its mark on the fiqh one. Plan:
+`docs/plans/terms.md`.
 
 ### Compile generates, and is fenced accordingly
 

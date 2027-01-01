@@ -29,6 +29,7 @@ export type SelectionActionId =
   | 'translate'
   | 'sources'
   | 'biography'
+  | 'term'
   | 'meaning'
   | 'dictionary'
   | 'markRead'
