@@ -18,8 +18,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Scholar, ScholarDispute, ScholarLabels, ScholarName, ScholarSource, ScholarWork, ScholarYear } from '../src/types';
-import { buildScholarIndex, ownName, scholarsIn } from '../src/qul/scholars';
-import { normalize } from '../src/lib/arabic';
+import { buildScholarIndex, nameKey, ownName, scholarsIn } from '../src/qul/scholars';
 
 interface SourceYear {
   ah: number;
@@ -59,11 +58,12 @@ interface Source {
 const PROPHET = 'prophet';
 const ROOT = join(process.cwd(), 'local-data', 'scholars');
 const read = (name: string): unknown => JSON.parse(readFileSync(join(ROOT, name), 'utf8'));
-const source = read('source.json') as Source;
-const { names } = read('names.json') as { names: ScholarName[] };
-
+// Before the inputs are read: a slip in names.json stops the run there.
 const OUT = join(ROOT, 'torjuman-scholars.json');
 rmSync(OUT, { force: true });
+
+const source = read('source.json') as Source;
+const { names } = read('names.json') as { names: ScholarName[] };
 
 const problems: string[] = [];
 
@@ -120,9 +120,13 @@ const scholars = kept.map((man): Scholar => {
 for (const id of Object.keys(source.disputes)) if (!ids.has(id)) problems.push(`a dispute about ${id}, who does not exist`);
 
 // One name for two men would show whichever came first.
+const LEVELS: readonly string[] = ['clear', 'bare', 'shared'] satisfies ScholarName['level'][];
+const listed = new Set(names.map(({ text }) => nameKey(text)));
 const owner = new Map<string, string>();
 for (const { text, level, men, others, after, beside, then } of names) {
-  const key = normalize(text);
+  const key = nameKey(text);
+  if (!LEVELS.includes(level)) problems.push(`«${text}» has no level ${level}`);
+  for (const near of [...(beside ?? []), ...(then ?? [])]) if (!listed.has(nameKey(near))) problems.push(`«${text}» stands beside «${near}», which is not listed`);
   if (owner.has(key)) problems.push(`«${text}» is listed twice`);
   owner.set(key, men[0]);
   if (men.length === 0) problems.push(`«${text}» has no man`);
@@ -132,7 +136,7 @@ for (const { text, level, men, others, after, beside, then } of names) {
 }
 const full = new Map<string, string>();
 for (const { id, arabic } of scholars) {
-  const key = normalize(ownName(arabic));
+  const key = nameKey(ownName(arabic));
   const other = full.get(key);
   if (other && !owner.has(key)) problems.push(`«${arabic}» is the full name of both ${other} and ${id}`);
   full.set(key, id);

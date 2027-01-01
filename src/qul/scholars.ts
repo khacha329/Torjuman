@@ -8,8 +8,9 @@ import type { Scholar, ScholarName } from '../types';
 // names in general is here. The rules were built on four books and tested once
 // on four others, which are spent: change a rule only so that it names less.
 //
-// A wrong man looks as sure as a right one, so every doubt ends the same way:
-// the name is unclear, and the reader is given the list.
+// A wrong man looks as sure as a right one, so a doubtful name is never given
+// one man: it comes with everyone it may be, or is no hit where it is plainly
+// part of someone else's name or no name at all.
 
 export interface ScholarHit {
   /** One man when `sure`; else everyone in the file it may be, which may be one. */
@@ -51,7 +52,8 @@ function folded(word: string, first: boolean): string {
 }
 
 const nameWords = (text: string): string[] => normalize(text).split(' ').map((word, at) => folded(word, at === 0));
-const nameKey = (text: string): string => nameWords(text).join(' ');
+/** Two names with one key are one name to the matcher. */
+export const nameKey = (text: string): string => nameWords(text).join(' ');
 
 /** A man's own name as the file writes it, without what it says in brackets. */
 export const ownName = (arabic: string): string => arabic.replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -293,8 +295,8 @@ function inARow(text: string, words: Word[], a: Found, b: Found): boolean {
 export function scholarsIn(text: string, index: ScholarIndex): ScholarHit[] {
   const words = wordsOf(text);
   const chain = words.some((word) => CHAIN.test(word.text));
-  // One joined letter off, however short the word: «لكعب».
-  const forms = new Set(words.flatMap(({ text: word }) => (/^[وفبل]/.test(word) ? [word, word.slice(1)] : [word])));
+  // For `unless` a joined letter comes off however short the word is: «لكعب».
+  const forms = new Set(words.flatMap(({ text: word }) => [...formsOf(word).map((form) => form.text), ...(/^[وفبل]/.test(word) ? [word.slice(1)] : [])]));
   const found: Found[] = [];
   for (let at = 0; at < words.length; ) {
     const name = nameAt(text, words, at, index);
@@ -316,8 +318,11 @@ export function scholarsIn(text: string, index: ScholarIndex): ScholarHit[] {
   for (const [a, b] of rows) {
     if (!a.entry.then.has(key(b))) continue;
     for (const caliph of [a, b]) {
+      const men = caliph.men.filter((id) => index.companions.has(id));
+      // «عمر وعثمان البتي»: what follows the name has made him someone else.
+      if (caliph.level === 'shared' || men.length === 0) continue;
       caliph.level = 'clear';
-      caliph.men = caliph.men.filter((id) => index.companions.has(id));
+      caliph.men = men;
     }
   }
   // A name settled in this way may settle the one behind or before it.

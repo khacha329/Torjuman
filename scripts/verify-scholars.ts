@@ -1,6 +1,6 @@
 // Which scholar a name in a paragraph means (src/qul/scholars.ts,
-// docs/plans/scholars.md). Every man and sentence here is invented; the names
-// are made of common Arabic words and first names, as real ones are.
+// docs/plans/scholars.md). Every sentence and every man here is invented; only
+// the names of three caliphs are real, for the rule about the caliphs in a row.
 //
 //   npm run verify:scholars
 
@@ -96,6 +96,9 @@ check('﵁ after a later man: someone else', found('نهر ﵁'), ['نهر = ? r
 check('a place behind the honour is the next man’s name, not his', found('عن عمر ﵁ الوادي')[0], 'عمر = umar');
 check('the caliphs in a row settle each other', found('ولي أبو بكر وعمر'), ['أبو بكر = bakr', 'وعمر = umar']);
 check('… but «علي وعمر» may be anyone', found('جاء علي وعمر'), ['علي = ? ali +', 'وعمر = ? umar +']);
+check('… nor one with a further name behind him, or who is called a later man', [found('ولي عمر وأبو بكر الصحراوي'), found('ولي عمر وأبو بكر رحمه الله')], [
+  ['عمر = umar', 'وأبو بكر = ? bakr, late bakr +'], ['عمر = umar', 'وأبو بكر = ? late bakr +'],
+]);
 check('two men of one name are never called settled', found('قال أبو بكر'), ['أبو بكر = ? bakr, late bakr +']);
 
 // A selection.

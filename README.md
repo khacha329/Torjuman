@@ -2781,7 +2781,7 @@ field and with a search (`searchTerms`) that needs no dots, no ʿayn and no arti
 ### Scholars, from a private file
 
 **In the code, not yet in the app.** `npm run scholars` makes a third private file from Yunus Blum's
-tree: 693 scholars with school, death, works and teachers, and 464 short names as the books write
+tree: 693 scholars with school, death, works and teachers, and 463 short names as the books write
 them («الباجي»). `scholarsIn` (`qul/scholars.ts`) finds the names in a paragraph. It names a man only
 when the name is his alone or the words beside it settle it; every other name comes with everyone it
 may be. Tested once on four unopened books, it named the right man in 97 of 100 cases. Those books

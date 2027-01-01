@@ -79,12 +79,12 @@ export interface ScholarName {
   others?: true;
   /** `bare`: the words that settle it when right before it, in place of the usual ones. */
   after?: string[];
-  /** `bare`: the only names that settle it by standing in a row with it. */
+  /** `bare`: the only names that settle it by standing in a row with it, besides `then`. */
   beside?: string[];
   /** `bare`: names that, right after it, settle both: the caliphs in a row. */
   then?: string[];
   /** Words that make it unclear anywhere in the paragraph. */
   unless?: string[];
-  /** With a further name behind it: still `him` («أبو داود السجستاني»), or `another` man. */
+  /** With a place or family name behind it: still `him` («أبو داود السجستاني»), or `another` man. */
   followed?: 'him' | 'another';
 }
