@@ -20,6 +20,7 @@ export * from './cards';
 export * from './qul';
 export * from './attributes';
 export * from './terms';
+export * from './scholars';
 export * from './persistence';
 export * from './share';
 export * from './biography';
