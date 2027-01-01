@@ -27,6 +27,7 @@ export function PrivateFileSection<T extends Inspection>({
   commit,
   count,
   preview,
+  actions,
 }: {
   kind: PrivateKind;
   title: string;
@@ -38,6 +39,8 @@ export function PrivateFileSection<T extends Inspection>({
   commit: (storage: StorageAdapter, inspection: T) => Promise<unknown>;
   count: (inspection: T) => number;
   preview: (inspection: T) => ReactNode;
+  /** Buttons for the imported file, before Remove. */
+  actions?: ReactNode;
 }) {
   const { storage } = useApp();
   const [installed, setInstalled] = useState<QulResource | null>(null);
@@ -144,6 +147,7 @@ export function PrivateFileSection<T extends Inspection>({
           <span className="shrink-0 text-[11px] text-muted">
             {installed.entryCount} {noun} · {formatBytes(installed.byteSize)} · made {installed.madeAt}
           </span>
+          {actions}
           <Button variant="danger" onClick={remove} disabled={busy}>
             Remove
           </Button>

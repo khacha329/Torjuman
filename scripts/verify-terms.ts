@@ -8,7 +8,7 @@
 import type { TermCard, TermSpellings } from '../src/types';
 import { memory } from './memoryQul';
 
-const { buildTermIndex, termsIn, termsOfSelection } = await import('../src/qul/terms');
+const { buildTermIndex, searchTerms, termsIn, termsInOrder, termsOfSelection } = await import('../src/qul/terms');
 
 let failed = 0;
 let passed = 0;
@@ -105,6 +105,17 @@ check('a shared view on a device that has the file: no glossary', [await shared.
 await removePrivate(storage, 'terms');
 const left = await storage.listQulResources();
 check('removed: none of it is left, and the other private file stays', [privateResource(left, 'terms'), rows.size, left.map(({ kind }) => kind)], [null, 0, ['attributes']]);
+
+// The list of all terms.
+const listed = (translit: string, literal: string, arabic: string) => ({ ...card(translit, { clear: [arabic], everyday: [] }), literal });
+const list = [listed('misṭara', 'a ruler, for lines', 'المسطرة'), listed('al-Qalam al-azraq', 'the blue pen', 'القلم الأزرق'), listed('ʿamal', 'work', 'العَمَل')];
+const sought = (query: string) => searchTerms(list, query).map((term) => term.translit);
+check('in order, the article and the ʿayn left out', termsInOrder(list).map((term) => term.translit), ['ʿamal', 'misṭara', 'al-Qalam al-azraq']);
+check('nothing typed: all', sought('  ').length, 3);
+check('a name without its dots, its ʿayn or its hyphen', [sought('mistara'), sought('AMAL'), sought('qalam al azraq')], [['misṭara'], ['ʿamal'], ['al-Qalam al-azraq']]);
+check('words of the meaning, in any order', sought('pen blue'), ['al-Qalam al-azraq']);
+check('Arabic, without its article, vowels or hamza', [sought('مسطره'), sought('عمل'), sought('الازرق')], [['misṭara'], ['ʿamal'], ['al-Qalam al-azraq']]);
+check('not the explanation, and nothing for no match', [searchTerms([{ ...list[0], meaning: 'wood' }], 'wood').length, sought('blue ruler')], [0, []]);
 
 // What the rail offers.
 const { actionsFor } = await import('../src/ui/reader/selectionActions');

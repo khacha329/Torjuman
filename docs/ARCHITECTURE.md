@@ -357,7 +357,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-30 directories under `src/`, 173 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+30 directories under `src/`, 174 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -553,6 +553,7 @@ flowchart TB
   ui_settings --> translation_providers
   ui_settings --> ui
   ui_settings --> ui_kit
+  ui_settings --> ui_reader
   ui_share --> app
   ui_share --> share
   ui_share --> ui_kit
@@ -589,7 +590,7 @@ flowchart TB
 | `ui/kit` | 4 | app |
 | `ui/reader` | 4 | app, biography, components, dictionary, lib, madhhab, masala, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/review` | 4 | app, masala, translation, types _t_, ui/kit, ui/reader |
-| `ui/settings` | 4 | app, biography, components, dictionary, ingest, lib, library, platform/http, platform/storage _t_, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
+| `ui/settings` | 4 | app, biography, components, dictionary, ingest, lib, library, platform/http, platform/storage _t_, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit, ui/reader |
 | `ui/share` | 4 | app, share, ui/kit, ui/reader |
 
 <!-- docs:map:end -->
