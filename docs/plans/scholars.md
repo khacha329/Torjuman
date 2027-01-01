@@ -131,7 +131,7 @@ year of death) over all the main text of the eight books, 159,929 paragraphs and
 - The slowest paragraph takes 3 ms in the cloud, all of Fatḥ al-Bārī 4 s. Not measured on the PC.
 
 Yunus marks some teachers (`^`, `*`, `~`) and works (1, 2) and explains the marks nowhere that was
-found. The file keeps them; PR 2 shows none of them unless he says what they mean.
+found. The file keeps them; nothing shown explains them until he says what they mean.
 
 **PR 2, as built, 2027-01-02.** As described above, with these differences:
 

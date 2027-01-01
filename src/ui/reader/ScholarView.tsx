@@ -115,6 +115,7 @@ function Card({ scholar, scholarship, onOpen }: { scholar: Scholar; scholarship:
   const readerFont = useReaderFont();
   const works = worksOf(scholar);
   const creed = labelsText(scholar.creed);
+  const born = bornText(scholar);
   return (
     <article data-scholar={scholar.id}>
       <h3 className="flex flex-wrap items-baseline gap-x-3">
@@ -140,7 +141,7 @@ function Card({ scholar, scholarship, onOpen }: { scholar: Scholar; scholarship:
       <People label="Students" people={scholarship.students.get(scholar.id) ?? []} onOpen={onOpen} />
 
       <Fold label="More">
-        {scholar.born && <Words>{bornText(scholar) ?? ''}</Words>}
+        {born && <Words>{born}</Words>}
         <Label>Creed, as the author labels it</Label>
         <Words>{creed || 'Not stated'}</Words>
         {scholar.dispute && (

@@ -2790,8 +2790,8 @@ The file also holds 463 short names as the books write them («الباجي»). 
 (`qul/scholars.ts`) finds the names in a paragraph. It names a man only
 when the name is his alone or the words beside it settle it; every other name comes with everyone it
 may be. Tested once on four unopened books, it named the right man in 97 of 100 cases. Those books
-are spent, so its rules may only be changed to name less. Teachers and works with one of the author's marks
-that he explains nowhere are not shown. Plan: `docs/plans/scholars.md`.
+are spent, so its rules may only be changed to name less. Teachers with one of the author's unexplained marks, and
+works he marks 2, are not shown. Plan: `docs/plans/scholars.md`.
 
 ### Compile generates, and is fenced accordingly
 
