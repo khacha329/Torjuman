@@ -18,6 +18,7 @@ export * from './masala';
 export * from './catalog';
 export * from './cards';
 export * from './qul';
+export * from './attributes';
 export * from './persistence';
 export * from './share';
 export * from './biography';

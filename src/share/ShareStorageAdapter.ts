@@ -374,8 +374,9 @@ export class ShareStorageAdapter implements StorageAdapter {
   // the visitor's own. Compilations are written through because they are a
   // pure recomputation cache over data they already hold.
 
+  /** Without the attributes: their file is private, and a shared view never shows it. */
   async listQulResources(): Promise<QulResource[]> {
-    return this.own.listQulResources();
+    return (await this.own.listQulResources()).filter((resource) => resource.kind !== 'attributes');
   }
 
   async getQulEntry(resourceId: string, key: string): Promise<QulEntry | undefined> {

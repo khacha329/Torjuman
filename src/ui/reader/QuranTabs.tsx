@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { BidiText } from '../../components/BidiText';
-import type { QulResource } from '../../types';
+import { markedPieces } from '../../qul/attributes';
+import type { QulResource, WordRun } from '../../types';
 import {
   labelForAyah,
   qulTextBlocks,
@@ -29,7 +30,7 @@ import type { QuranEnglish, QuranIndex } from '../../quran/quranIndex';
  * as empty boxes (FOUND_ISSUES 38). Both bundled reader fonts draw every
  * character in the bundled muṣḥaf.
  */
-export function ArabicVerse({ text, size = 19 }: { text: string; size?: number }) {
+export function ArabicVerse({ text, size = 19, marks }: { text: string; size?: number; marks?: WordRun[] }) {
   const { settings } = useApp();
   return (
     <p
@@ -42,13 +43,23 @@ export function ArabicVerse({ text, size = 19 }: { text: string; size?: number }
         ['--reader-line-height' as string]: '2.1',
       }}
     >
-      {text}
+      {marks
+        ? markedPieces(text, marks).map((piece, index) =>
+            piece.marked ? (
+              <mark key={index} className="rounded bg-verse/20 text-verse">
+                {piece.text}
+              </mark>
+            ) : (
+              piece.text
+            ),
+          )
+        : text}
     </p>
   );
 }
 
 /** A related āyah, shown whole. There is no reader view to link to. */
-export function RelatedAyahView({ ayah }: { ayah: RelatedAyah }) {
+export function RelatedAyahView({ ayah, marks }: { ayah: RelatedAyah; marks?: WordRun[] }) {
   return (
     <div className="border-t border-rule pt-2 first:border-t-0 first:pt-0">
       {/* mb-3, not mb-1: in the reader font a stacked mark over the verse's
@@ -64,7 +75,7 @@ export function RelatedAyahView({ ayah }: { ayah: RelatedAyah }) {
           </span>
         )}
       </p>
-      {ayah.arabic && <ArabicVerse text={ayah.arabic} size={17} />}
+      {ayah.arabic && <ArabicVerse text={ayah.arabic} size={17} marks={marks} />}
       {ayah.english && (
         <p dir="ltr" className="ltr-isolate mt-1 text-[13px] leading-relaxed">
           <BidiText>{ayah.english}</BidiText>

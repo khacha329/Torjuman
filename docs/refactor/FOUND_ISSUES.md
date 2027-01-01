@@ -8470,3 +8470,10 @@ row with the marks of the pages there are. The importer keeps the stamps as it a
 pages, so the later ones show no verses or ḥadīth until the import completes and
 looks through the whole book. For good, if it stays paused. `app/masalaQuestions.ts`
 sends nothing of such a book; the reader still shows it so.
+
+## 268. A strip of the text shows above the verse sheet's tabs when it is scrolled (2026-12-30, seen in screenshots; attributes PR 2)
+
+`QuranSheet`'s tab bar is `sticky top-0` inside a panel body with 12 px of padding at
+its top, so it stops 12 px below the panel's heading and what scrolls past shows in the
+gap. Every tab has it; the longer ones show it more. `-top-3` in place of `top-0`
+should close it.

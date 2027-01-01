@@ -5,6 +5,7 @@ import type {
   TafsirResult,
   TopicResult,
 } from '../../qul/service';
+import type { ProvenAttribute } from '../../qul/attributes';
 import type { QuranVerse } from '../../types';
 
 // What a verse sheet loads for its āyah. QuranSheet fills it and CompileTab
@@ -16,6 +17,7 @@ export interface QuranSheetData {
   verse: QuranVerse | null;
   bundledEnglish: string;
   bundledName: string;
+  attributes: ProvenAttribute[];
   tafsir: TafsirResult[];
   similar: RelatedAyah[];
   topics: TopicResult[];

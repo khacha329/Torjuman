@@ -1,6 +1,7 @@
 // Qurʾān Universal Library resources.
 // Re-exported by index.ts: outside types/, import them from `types`.
 
+import type { AttributeRecord, AttributesForAyah, ResourceCredit } from './attributes';
 import type { ProviderId, TranslationUsage } from './translation';
 
 // ------------------------------------------------------------------ QUL
@@ -21,7 +22,10 @@ export type QulResourceKind =
   // would need a schema bump on every tablet for data that is only ever read by
   // key. Its rows are keyed "collection:number", not by āyah, and the Qurʾān
   // screens never ask for this kind. See retrieval/hadithJson.ts.
-  | 'hadith-json';
+  | 'hadith-json'
+  // Not QUL's either, kept here for the same reasons: Allah's attributes, from
+  // a private file (qul/attributes.ts, docs/plans/attributes.md).
+  | 'attributes';
 
 export interface QulResource {
   id: string;
@@ -64,6 +68,9 @@ export interface QulResource {
   sourceConvertedAt?: string;
   /** `numbering: 'sunnah'` only: how the converter wrote the honorific (owner's answer to Q7: 'normalize'). */
   honorifics?: 'normalize' | 'keep';
+  /** `attributes` only: whose work it is, and the day the file was made. */
+  credit?: ResourceCredit;
+  madeAt?: string;
 }
 
 /**
@@ -83,6 +90,7 @@ export interface QulEntry {
    *   ayah-matching  "2:255"
    *   topics         "ayah:2:255" and "topic:1837"
    *   surah-info     "2"
+   *   attributes     "ayah:5:64" and "attribute:hands"
    */
   key: string;
   value: QulEntryValue;
@@ -97,7 +105,9 @@ export type QulEntryValue =
   | SurahInfo
   | HadithJsonEntry
   | HadithIndexPart
-  | HadithNumbers;
+  | HadithNumbers
+  | AttributeRecord
+  | AttributesForAyah;
 
 /**
  * A passage of commentary, with every āyah it covers.
