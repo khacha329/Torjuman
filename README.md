@@ -26,6 +26,7 @@ Other scripts:
 | `npm run glossary` | Merges `glossary-sources/*.json` into `glossary-import.json`, reporting every overridden term. |
 | `npm run catalog` | Rebuilds `public/catalog.json` by reading each recommended book's page off Shamela. Needs the dev server running. |
 | `npm run attributes` | Turns Yunus Blum's attribute cards into the private file that Settings → Library imports, checking each quote on its page. Needs `local-data/attributes/` ([plan](docs/plans/attributes.md)). |
+| `npm run measure:attributes -- <book>` | How often the attributes a paragraph's verses prove are what it speaks of. Needs the private file and the book's turath file ([plan](docs/plans/attributes.md)). |
 | `npm run build` | Type-checks and produces a production bundle. |
 | `npm run typecheck` | Types only. |
 
@@ -2745,7 +2746,9 @@ then the attribute is not its subject, so the file marks the proving words by nu
 `attributesFor` (`qul/attributes.ts`) shows an attribute only when all the words of one of its
 marks are among those quoted. The numbers are `mushafWords`' over the bundled muṣḥaf, so a file
 made for another edition is refused. The Salaf and Ahl al-Ḥadīth stand open; every other school is
-folded, under its own name. Plan: `docs/plans/attributes.md`.
+folded, under its own name. It is shown only for a verse the reader asks about: a line under each
+paragraph was tried on a whole book and named something else than the paragraph's subject one
+time in three. Plan: `docs/plans/attributes.md`.
 
 ### Compile generates, and is fenced accordingly
 

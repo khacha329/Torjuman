@@ -46,7 +46,7 @@ its source, and removing the file in Settings takes every trace of it out of the
 
 ## What the owner sees
 
-**Reading mode.** An opened paragraph has one quiet line, "Attributes: Hands · Face", with at
+**Reading mode.** (Not built: the fourth pass mark failed.) An opened paragraph has one quiet line, "Attributes: Hands · Face", with at
 most three names, then "+2". A tap opens the verse sheet at its Attributes tab. No line when
 there is nothing to show.
 
@@ -119,7 +119,7 @@ buttons at the top and one is shown at a time.
 **PR 3, the rule and the test, frozen 2027-01-01 before 8352 was opened.** The line shows the
 attributes that the paragraph's own verses prove: every verse the finder is sure of whose quoted
 words hold the words that prove the attribute, in the order of the paragraph
-(`attributesOfVerses`, `src/qul/attributes.ts`). Ambiguous verses are passed over. The test is
+(`attributesOfVerses`, now in `scripts/measure-attributes.ts`). Ambiguous verses are passed over. The test is
 `npm run measure:attributes -- 8352 60 1` and is run once:
 
 - *Reference.* Of the verses that bring a line, those with a printed reference right after them
@@ -132,12 +132,32 @@ words hold the words that prove the attribute, in the order of the paragraph
 - The labels are written by Claude. The owner judges 20 of the 60, the first 20 drawn, and
   his judgement replaces Claude's.
 
+**The result, 2027-01-01: the fourth mark failed, and the Reading mode line does not ship.**
+
+- *Cases: 40 of 60 fit, 67%; 51 were needed.* The labels were written before the answers were
+  opened. The owner's 20 were not asked for, because they could not change the outcome: 5 of
+  the first 20 were labelled as not fitting, so at most the count becomes 45, 75%.
+- *Why.* The verse does prove the attribute, but the author quotes it for something else. «Say:
+  if you love Allah, follow me» (3:31) was drawn three times, each time for following the
+  Messenger, and the line would have said "Love". Other verses name two attributes and the
+  paragraph is about one of them.
+- *Reference: 112 of 116 agree, 96.6%.* In the other four (2:257, 55:26-27, 76:2-3, 32:5) the
+  words quoted are in the verse the app names and in no other, so the printed reference looks
+  like the book's slip. Read by Claude, not settled by the owner.
+- *The opening time on 11250* was not measured, as no line was built.
+- No rule was changed after the run, and 8352 is spent. Another rule would need a new test book.
+
+**What is there instead.** In Reading mode the verses of an opened paragraph are already buttons
+under its translation, and a verse's button opens the sheet with the Attributes tab. That is the
+reader asking about one verse, which the test does not speak against.
+
 ## PRs
 
 1. **The file.** Build script, quote check, the plan. No app change.
 2. **Import and the Study tab.** The new kind, its Settings section, the tab, `verify:attributes`.
    Usable from here.
-3. **The Reading mode line**, after the one measured run on 8352.
+3. **The Reading mode line**, after the one measured run on 8352. Measured and not built: see the
+   result above.
 4. **Hadith.** The hadith sheet shows the attribute when the hadith's collection and number are
    among the 153 on the cards. Smaller than it sounds: a sharḥ's quoted hadith are not tappable
    today, so this serves hadith books first.

@@ -1,6 +1,8 @@
-// How well the attributes line of Reading mode does on a whole book
-// (src/qul/attributes.ts, docs/plans/attributes.md, "Pass marks").
-// Measurement, not a check: it prints numbers and fails nothing.
+// How often an attribute that a paragraph's verses prove is also what the
+// paragraph speaks of, on a whole book (docs/plans/attributes.md, "Pass marks").
+// It decided against a line of attributes under a paragraph in Reading mode, so
+// the rule is kept here and not in the app. Measurement, not a check: it prints
+// numbers and fails nothing.
 //
 //   npm run measure:attributes -- <shamela id> [cases] [seed]
 //
@@ -12,14 +14,14 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { QulEntry, QulResource } from '../src/types';
+import type { Entity, QulEntry, QulResource } from '../src/types';
 import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 import { loadTurath } from './referenceWorks';
 
 const { buildQuranIndex } = await import('../src/quran/quranIndex');
 const { detectEntities } = await import('../src/quran/detectEntities');
 const { entityText, markableByBlock } = await import('../src/quran/entityService');
-const { attributesOfVerses, commitAttributes, inspectAttributes } = await import('../src/qul/attributes');
+const { attributesFor, commitAttributes, inspectAttributes } = await import('../src/qul/attributes');
 const { surahNumber } = await import('../src/shamela/quranRefs');
 
 const DATA = join(process.cwd(), 'local-data', 'attributes');
@@ -39,6 +41,22 @@ const storage = {
 } as unknown as StorageAdapter;
 const text = readFileSync(join(DATA, 'attributes.json'), 'utf8');
 await commitAttributes(storage, inspectAttributes(text, 'attributes.json', text.length, quran));
+
+/**
+ * The attributes the verses of a paragraph prove, in the order it comes to
+ * them, each with the first verse that proves it. A verse whose wording is in
+ * more than one place of the muṣḥaf ('partial') is passed over.
+ */
+async function attributesOfVerses(verses: { entity: Entity; quoted: string }[]) {
+  const found = new Map<string, { key: string; name: string; verse: Entity }>();
+  for (const { entity, quoted } of verses) {
+    if (entity.matchQuality !== 'exact') continue;
+    for (const { card } of await attributesFor(storage, resources, entity.reference, quoted, quran)) {
+      if (!found.has(card.key)) found.set(card.key, { key: card.key, name: card.name, verse: entity });
+    }
+  }
+  return [...found.values()];
+}
 
 const { book, blocks, pages } = loadTurath(id, String(id), '', 'attributes/books');
 const verses = detectEntities(book.id, blocks, { quran, hadithCollection: null }).filter((entity) => entity.type === 'quran');
@@ -61,7 +79,7 @@ for (const block of blocks) {
   if (ranges.length === 0) continue;
   const quoted = ranges.map(({ entity }) => ({ entity, quoted: entityText(entity, between(entity.startBlockId, entity.endBlockId)) }));
   const started = performance.now();
-  const found = await attributesOfVerses(storage, resources, quoted, quran);
+  const found = await attributesOfVerses(quoted);
   slowest = Math.max(slowest, performance.now() - started);
   if (found.length === 0) continue;
   shown.push({ blockId: block.id, attributes: found.map(({ key, name, verse }) => ({ key, name, verse: verse.reference })) });
