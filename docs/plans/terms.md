@@ -1,7 +1,7 @@
 # The glossary of terms: what a word means as a technical term
 
-Status: **approved by the owner on 2027-01-01.** PRs 1 and 2 are merged (#130,
-#131); PR 3, the last, is on `claude/terms-list`.
+Status: **approved by the owner on 2027-01-01.** All three PRs are merged
+(#130, #131, #132).
 Base commit: 42b3ee0. Second of four parts: attributes (done), **terms**, scholar cards, colours.
 
 While reading, the owner selects a word such as «المنطوق» or «القوانين الوضعية» and presses
