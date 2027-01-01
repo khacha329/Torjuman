@@ -2773,7 +2773,7 @@ never take the button: they are a closed line, "Also a term", under the dictiona
 the sheet opens for that line even where no dictionary is imported. Nothing is named unasked: a
 line under each paragraph was tried on four books and missed its mark on the fiqh one.
 
-**All terms**, on a card and in Settings, lists the whole glossary for studying without a book, by
+**All terms**, on a card in the Term sheet and in Settings, lists the whole glossary for studying without a book, by
 field and with a search (`searchTerms`) that needs no dots, no ʿayn and no article. Plan:
 `docs/plans/terms.md`.
 
