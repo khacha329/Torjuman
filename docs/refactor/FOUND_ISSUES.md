@@ -8477,3 +8477,9 @@ sends nothing of such a book; the reader still shows it so.
 its top, so it stops 12 px below the panel's heading and what scrolls past shows in the
 gap. Every tab has it; the longer ones show it more. `-top-3` in place of `top-0`
 should close it.
+
+## 269. ʿAbd al-Bāqī's Ṣaḥīḥ Muslim (1727): few of its ḥadīth are marked, and under the chapter's number (2027-01-01, attributes PR 4's measurement)
+
+It prints «١٦ - (٢٣٣)», the number within the chapter and then the standard one. The
+detection (`shamela/structure.ts`) takes 397 of them for ḥadīth where there are more than
+3,000, and keeps the first number, so a marked ḥadīth can carry another's.

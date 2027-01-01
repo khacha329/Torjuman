@@ -223,6 +223,13 @@ async function run(browser, base, name, viewport, colorScheme) {
   is('Reading mode: the verse’s button under the translation leads to the same tab', await body.getByRole('group').getByRole('button').allTextContents(), ['First attribute', 'Second attribute']);
   await shot('06-reading-mode');
   await page.reload();
+  await page.locator(`p[data-block-id="${idOf(PROVES)}"]`).waitFor();
+  await page.waitForTimeout(400);
+  await page.locator(`p[data-block-id="${idOf(PROVES)}"]`).tap({ position: { x: 30, y: 12 } });
+  await page.locator('[data-quick-entities]').getByRole('button', { name: /^Ḥadīth/ }).tap();
+  await sheet.locator('[data-hadith-attributes]').waitFor();
+  is('  and a ḥadīth’s button to its sheet, with the attribute', await sheet.locator('[data-hadith-attributes] > summary').textContent(), 'Attributes: Second attribute');
+  await page.reload();
   // The mode is remembered, and the last look below is in Study.
   await page.getByRole('button', { name: 'Study', exact: true }).tap();
 
@@ -231,7 +238,7 @@ async function run(browser, base, name, viewport, colorScheme) {
     await page.goto(`${base}#/`);
     await page.locator(`[data-book-card="${NUMBER}"]`).waitFor();
     await page.goto(`${base}#/read/${BOOK}`);
-    // Once of sixteen, a tap in the moment the page was still settling opened nothing.
+    // A tap while a page just loaded is still settling can open nothing.
     await page.locator(`p[data-block-id="${idOf(n)}"] .entity-hadith`).first().waitFor();
     await page.waitForTimeout(400);
     await page.locator(`p[data-block-id="${idOf(n)}"] .entity-hadith`).first().tap();

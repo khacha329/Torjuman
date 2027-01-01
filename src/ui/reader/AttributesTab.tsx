@@ -138,7 +138,7 @@ function Proof({ proof }: { proof: HadithProof }) {
       <p dir="ltr" className="ltr-isolate mt-1 text-[11px] text-muted">
         {proof.ref}, in the card’s wording
         {/^https?:\/\//.test(proof.url) && (
-          <a href={proof.url} target="_blank" rel="noreferrer" className="ml-1 inline-flex min-h-9 items-center px-2 text-[12px] text-accent underline">
+          <a href={proof.url} target="_blank" rel="noreferrer" className="ml-1 inline-flex min-h-11 items-center px-2 text-[12px] text-accent underline">
             source
           </a>
         )}
