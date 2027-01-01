@@ -87,7 +87,7 @@ Long-press selects in Reading mode too, so it works the same there.
 ## The file
 
 - `npm run terms` makes `terms.json` from the site's data and the spelling list, and stops if a
-  term has no source or a related term does not exist. About 170 KB.
+  term has no source or a related term does not exist. About 150 KB.
 - Both inputs and the result stay in `/local-data/` and the project's private files, **never in
   the repository**; checks use invented terms.
 - Imported in Settings → Library beside Attributes, with a preview, credit and Remove. It is a new
