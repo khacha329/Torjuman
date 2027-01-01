@@ -134,16 +134,17 @@ words hold the words that prove the attribute, in the order of the paragraph
 
 **The result, 2027-01-01: the fourth mark failed, and the Reading mode line does not ship.**
 
-- *Cases: 40 of 60 fit, 67%; 51 were needed.* The labels were written before the answers were
-  opened. The owner's 20 were not asked for, because they could not change the outcome: 5 of
+- *Cases: 40 of 60 fit, 67%; 51 were needed.* Claude wrote the labels before opening the
+  answers, having written the rule as well. The owner's 20 were not asked for, because they could not change the outcome: 5 of
   the first 20 were labelled as not fitting, so at most the count becomes 45, 75%.
 - *Why.* The verse does prove the attribute, but the author quotes it for something else. «Say:
   if you love Allah, follow me» (3:31) was drawn three times, each time for following the
   Messenger, and the line would have said "Love". Other verses name two attributes and the
   paragraph is about one of them.
-- *Reference: 112 of 116 agree, 96.6%.* In the other four (2:257, 55:26-27, 76:2-3, 32:5) the
-  words quoted are in the verse the app names and in no other, so the printed reference looks
-  like the book's slip. Read by Claude, not settled by the owner.
+- *Reference: 112 of 116 agree, 96.6%, so the third mark (97%) is not met either as it stands.*
+  In the other four (2:257, 55:26-27, 76:2-3, 32:5) the finder places the quoted words in one
+  passage only, the one the app names, so the printed reference looks like the book's slip. If the
+  owner agrees on any one of them the mark is met. He was not asked: it changes nothing here.
 - *The opening time on 11250* was not measured, as no line was built.
 - No rule was changed after the run, and 8352 is spent. Another rule would need a new test book.
 
