@@ -1,6 +1,6 @@
 # Scholar cards: who is the man this book quotes
 
-Status: **waiting for the owner's approval.** Plan only; no app code is written.
+Status: **approved by the owner on 2027-01-01.** PR 1 is on `claude/scholars-file`.
 Base commit: 2c5c187. Third of four parts: attributes (done), terms (done), **scholar cards**, colours.
 
 While reading, the owner selects «القرافي» or «ابن عبد البر» and presses **Biography**. The first
@@ -21,7 +21,7 @@ the file in Settings takes every trace out of the reader.
 | --- | --- | --- |
 | A new "Scholar" button on the rail | The Biography button that is there | It asks the same question, and the rail is full at 600 px. It also works when no biography book is imported |
 | Mark the names in the text | No new mark | In Bidāyat al-Mujtahid 44% of the paragraphs name one of these men. Colours are the next plan |
-| Match the names as Yunus writes them | A hand-made list of 463 short names, besides his full ones | Books write «الباجي», his file «أبو الوليد الباجي» |
+| Match the names as Yunus writes them | A hand-made list of 464 short names, besides his full ones | Books write «الباجي», his file «أبو الوليد الباجي» |
 | Use the author's year of death to rule out later men | Left out | It settled 11 of 38,870 names, and the app does not store the year |
 | Show the creed label "with its source" | Under "More", with the sources of the whole entry | **The data has no source for the label itself**, see Risks |
 
@@ -91,7 +91,7 @@ It is kept on the tablet and can be undone in the same place.
 ## The file
 
 - `npm run scholars` makes `torjuman-scholars.json` from Yunus's data and the list of short names,
-  about 1 MB. It stops if a teacher does not exist or a short name has no man. The Prophet ﷺ, who
+  877 KB. It stops if a teacher does not exist or a short name has no man. The Prophet ﷺ, who
   stands at the root of Yunus's tree, is left out.
 - Inputs and result stay in `/local-data/` and the project's private files, **never in the
   repository**; checks use invented men.
@@ -116,6 +116,21 @@ Marks for these, set now:
 | Faults found in the test are repaired only by naming less | no new man named in the four test books, apart from the left-out year of death |
 | Looking a selection up | at most 50 ms on the PC (the trial: 4 ms a paragraph) |
 | 30 random men of the file who died before 700 AH: the full name finds his entry in Siyar or Usd among the first three | 24 of 30 when he is in the book; if not, the offer is left out |
+
+**PR 1's marks, 2027-01-01: all met.** The app's matcher was run beside the trial's rule (without the
+year of death) over all the main text of the eight books, 159,929 paragraphs and some 217,000 names:
+
+- **No new man is named**, in any of the eight. In 156,761 places both name the same man.
+- «أبو بكر»: the trial could call it settled and still give two men. Six times, beside ʿUmar or ʿAlī,
+  it is now the caliph alone, rightly in all six; 409 times it is now unclear.
+- 56 other names are now unclear: nearly all a bare name with a nisba behind it, as «عثمان البتي».
+- 502 are no name any more: «محمد ﷺ», «لا شريك له», and the prophets before ﵇.
+- Left as tested, though too careful, since mending it would name men untested: «أبي موسى إلى» and
+  «أبي موسى الذي» are unclear, because «إلى» and «الذي» look like a nisba.
+- The slowest paragraph takes 3 ms in the cloud, all of Fatḥ al-Bārī 4 s. Not measured on the PC.
+
+Yunus marks some teachers (`^`, `*`, `~`) and works (1, 2) and explains the marks nowhere that was
+found. The file keeps them; PR 2 shows none of them unless he says what they mean.
 
 Checks: `typecheck`, `build`, `layers`, `verify:scholars`, `verify:selection`, `verify:terms`,
 `verify:attributes`, `verify:storage`, `verify:share` (the new kind must stay out of shared links),

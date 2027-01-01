@@ -27,6 +27,7 @@ Other scripts:
 | `npm run catalog` | Rebuilds `public/catalog.json` by reading each recommended book's page off Shamela. Needs the dev server running. |
 | `npm run attributes` | Turns Yunus Blum's attribute cards into the private file that Settings → Library imports, checking each quote on its page. Needs `local-data/attributes/` ([plan](docs/plans/attributes.md)). |
 | `npm run terms` | Turns Yunus Blum's glossary into the private file of technical terms, checking each definition on its page. Needs `local-data/terms/` ([plan](docs/plans/terms.md)). |
+| `npm run scholars` | Turns Yunus Blum's tree of scholarship and a hand-made list of short names into the private file of scholars. Needs `local-data/scholars/` ([plan](docs/plans/scholars.md)). |
 | `npm run measure:hadith-attributes -- <book> [Bukhari\|Muslim]` | Which attributes a book's ḥadīth reach by their words. Needs the private file and the book's turath file. |
 | `npm run measure:attributes -- <book>` | How often the attributes a paragraph's verses prove are what it speaks of. Needs the private file and the book's turath file ([plan](docs/plans/attributes.md)). |
 | `npm run build` | Type-checks and produces a production bundle. |
@@ -2776,6 +2777,15 @@ line under each paragraph was tried on four books and missed its mark on the fiq
 **All terms**, on a card in the Term sheet and in Settings, lists the whole glossary for studying without a book, by
 field and with a search (`searchTerms`) that needs no dots, no ʿayn and no article. Plan:
 `docs/plans/terms.md`.
+
+### Scholars, from a private file
+
+**In the code, not yet in the app.** `npm run scholars` makes a third private file from Yunus Blum's
+tree: 693 scholars with school, death, works and teachers, and 464 short names as the books write
+them («الباجي»). `scholarsIn` (`qul/scholars.ts`) finds the names in a paragraph. It names a man only
+when the name is his alone or the words beside it settle it; every other name comes with everyone it
+may be. Tested once on four unopened books, it named the right man in 97 of 100 cases. Those books
+are spent, so its rules may only be changed to name less. Plan: `docs/plans/scholars.md`.
 
 ### Compile generates, and is fenced accordingly
 
