@@ -7,7 +7,8 @@
 //
 // What it drives, with the network off: a wrong file refused; the preview, then
 // the import; a verse tapped in Study, with its tab; a quotation of another part
-// of the same verse, with no tab; Remove, after which nothing is left.
+// of the same verse, with no tab; the same tab from Reading mode; Remove, after
+// which nothing is left.
 //
 // The book and every card are invented, and the verses are the bundled
 // muṣḥaf's, so the screenshots in .verify/attributes/ may be published with a
@@ -204,6 +205,20 @@ async function run(browser, base, name, viewport, colorScheme) {
 
   await tapVerse(NEITHER);
   is('another part of the same verse: no Attributes tab', await tab.count(), 0);
+
+  // Reading mode: a tap on a verse is its paragraph's, so the sheet opens from the
+  // verse's button under the translation, which fails here: the key is invented and the network is off.
+  await page.evaluate(() => localStorage.setItem('shamela-reader.gemini-api-key', 'not-a-real-key'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Reading', exact: true }).tap();
+  await page.locator(`p[data-block-id="${idOf(BOTH)}"]`).tap({ position: { x: 30, y: 12 } });
+  await page.locator('[data-quick-entities]').getByRole('button', { name: /^Qurʾān/ }).tap();
+  await tab.tap();
+  is('Reading mode: the verse’s button under the translation leads to the same tab', await body.getByRole('group').getByRole('button').allTextContents(), ['First attribute', 'Second attribute']);
+  await shot('06-reading-mode');
+  await page.reload();
+  // The mode is remembered, and the last look below is in Study.
+  await page.getByRole('button', { name: 'Study', exact: true }).tap();
 
   // Removed.
   await page.goto(`${base}#/settings/library`);
