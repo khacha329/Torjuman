@@ -152,6 +152,25 @@ words hold the words that prove the attribute, in the order of the paragraph
 under its translation, and a verse's button opens the sheet with the Attributes tab. That is the
 reader asking about one verse, which the test does not speak against.
 
+**PR 4, the rule and the test, frozen 2027-01-01 before the test book was opened.** The plan said
+"collection and number". That would show almost nothing: a book numbers ḥadīth its own way
+(Riyāḍ, a sharḥ), and only the two Ṣaḥīḥs have the numbers the cards cite. So it goes by words,
+as for a verse: the attribute is shown when its proving words stand in the tapped ḥadīth together
+with the words beside them on the card, five in all (`src/qul/hadithAttributes.ts`). Built on Sharḥ
+Riyāḍ al-Ṣāliḥīn (9260: 41 of 1,712 ḥadīth show an attribute, 49 in all) and Ṣaḥīḥ al-Bukhārī
+(1681: 35 of the 41 cited ḥadīth found; 4 of the other 6 run over a page's end, and the app's ḥadīth
+ends with the page). The test is Ṣaḥīḥ Muslim (1727), run once with
+`npm run measure:hadith-attributes -- 1727 Muslim 60 1`:
+
+- *Found.* Of the ḥadīth the cards cite from Muslim that stand in the book under their number, not
+  counting those cut by a page's end before the proving words: at least 85%.
+- *Right.* Of up to 60 random cases, the words agreed on speak of that attribute of Allah in the
+  ḥadīth tapped: at least 95%. Judged by Claude; here the question is what the words say, not what
+  an author is discussing, since the reader has asked about this ḥadīth.
+- *Quick.* The look-up takes no more than 50 ms on the PC.
+
+If one of the first two fails, the ḥadīth sheet does not show attributes.
+
 ## PRs
 
 1. **The file.** Build script, quote check, the plan. No app change.
@@ -160,7 +179,7 @@ reader asking about one verse, which the test does not speak against.
 3. **The Reading mode line**, after the one measured run on 8352. Measured and not built: see the
    result above.
 4. **Hadith.** The hadith sheet shows the attribute when the hadith's collection and number are
-   among the 153 on the cards. Smaller than it sounds: a sharḥ's quoted hadith are not tappable
+   among the 153 on the cards (changed to the proving words, see above). Smaller than it sounds: a sharḥ's quoted hadith are not tappable
    today, so this serves hadith books first.
 
 PR 2 starts after #124 is merged, since it touches the reader (#125 is in already); PR 1 touches no app code. One PR at a time, reviewer

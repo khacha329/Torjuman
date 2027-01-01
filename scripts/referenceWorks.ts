@@ -124,12 +124,13 @@ export function turathHeadingsAsTheAppReads(id: number): number {
  * turath.io's file for a book, converted exactly as the fast import converts
  * it. `folder` is where in local-data/ the file is.
  */
-export function loadTurath(id: number, title: string, category: string, folder = 'turath'): LoadedBook {
+export function loadTurath(id: number, title: string, category: string, folder = 'turath', structureProfile: Book['structureProfile'] = 'generic'): LoadedBook {
   const raw = JSON.parse(readFileSync(join(localData, folder, `${id}.json`), 'utf8'));
   const file = decodeTurathBook(raw);
   if (!file) throw new Error(`turath file for ${id} did not decode.`);
   const book = bookRecord(id, title, category, {
     source: 'turath',
+    structureProfile,
     volumeStarts: turathVolumeStarts(file),
     totalPages: file.pages.length,
     fetchedPages: file.pages.length,

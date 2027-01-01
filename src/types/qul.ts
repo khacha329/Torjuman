@@ -1,7 +1,7 @@
 // Qurʾān Universal Library resources.
 // Re-exported by index.ts: outside types/, import them from `types`.
 
-import type { AttributeRecord, AttributesForAyah, ResourceCredit } from './attributes';
+import type { AttributeRecord, AttributesForAyah, HadithProofs, ResourceCredit } from './attributes';
 import type { ProviderId, TranslationUsage } from './translation';
 
 // ------------------------------------------------------------------ QUL
@@ -107,7 +107,8 @@ export type QulEntryValue =
   | HadithIndexPart
   | HadithNumbers
   | AttributeRecord
-  | AttributesForAyah;
+  | AttributesForAyah
+  | HadithProofs;
 
 /**
  * A passage of commentary, with every āyah it covers.

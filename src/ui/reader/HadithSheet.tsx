@@ -20,6 +20,7 @@ import type {
 } from '../../types';
 import { commentaryWorks } from '../../retrieval/sharh';
 import { AnchoredPanel } from './AnchoredPanel';
+import { HadithAttributes } from './HadithAttributes';
 import { Button, Spinner } from '../kit';
 
 // The ḥadīth sheet, which EntitySheet opens for a tapped ḥadīth: dorar.net's
@@ -402,6 +403,8 @@ export function HadithSheet({
           )}
         </p>
       )}
+
+      <HadithAttributes text={sourceText} />
 
       {gradings.find((grading) => grading.takhrij) && (
         <p dir="rtl" lang="ar" className="arabic mt-3 text-[12px] text-muted">
