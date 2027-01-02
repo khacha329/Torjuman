@@ -2,12 +2,13 @@ import { newId } from '../lib/id';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { QulEntry, QulResource, ResourceCredit } from '../types';
 
-// What the two private files have in common (attributes.ts, termsFile.ts): one
+// What the private files have in common (attributes.ts, termsFile.ts,
+// scholarsFile.ts): one
 // copy on the device, replaced whole and removed whole. Each is a kind of its
 // own in the store of the QUL resources, because it has their shape: a key and
 // a row, and one delete that takes all of it away.
 
-export type PrivateKind = Extract<QulResource['kind'], 'attributes' | 'terms'>;
+export type PrivateKind = Extract<QulResource['kind'], 'attributes' | 'terms' | 'scholars'>;
 
 /** A file that is not the one asked for, or is damaged: its message is for the owner. */
 export class PrivateFileError extends Error {}

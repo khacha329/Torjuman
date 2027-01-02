@@ -46,7 +46,7 @@ The owner is on a small plan.
 | `npm run verify:madhhab-reader` | the schools' names in the reader, their switch in the Library menu (~1.5 min) |
 | `npm run verify:attributes` | the attributes file, `qul/attributes.ts`, the verse sheet's Attributes tab (~20 s) |
 | `npm run verify:terms` | `qul/terms.ts`, `qul/termsFile.ts`, the rail's Term button, the term card and its line under the dictionary (~20 s) |
-| `npm run verify:scholars` | `qul/scholars.ts`: which scholar a name in a paragraph means (~5 s) |
+| `npm run verify:scholars` | `qul/scholars.ts`, `qul/scholarsFile.ts`, the scholar's card at the head of the Biography sheet (~30 s) |
 | `npm run verify:markup` | shared UI pieces (~13 min) |
 | `npm run verify:contrast` | colours, `index.css`, the theme (the deploy runs it) |
 | `npm run layers -- --check` | imports (the deploy runs it) |

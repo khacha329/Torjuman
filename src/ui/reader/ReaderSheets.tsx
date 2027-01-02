@@ -30,8 +30,10 @@ import { SelectionRail } from './SelectionRail';
 import { actionsFor } from './selectionActions';
 import type { useTranslator } from './useTranslator';
 import type { useWordLookup } from './useWordLookup';
+import type { Scholarship } from '../../qul/scholarsFile';
 import type { TermGlossary } from '../../qul/termsFile';
 import { TermSheet, type TermLookup } from './TermSheet';
+import { scholarsAt, type BiographyAsked } from './useScholars';
 import { cardsOf, termsAt, useSelectionTerms } from './useTerms';
 import type { useReaderNavigation } from './useReaderNavigation';
 
@@ -47,6 +49,7 @@ export function ReaderSheets({
   translator,
   dictionary,
   termGlossary,
+  scholarship,
   biographyAvailable,
   withSelection,
   setBiography,
@@ -98,9 +101,11 @@ export function ReaderSheets({
   dictionary: ReturnType<typeof useWordLookup>['dictionary'];
   /** The imported glossary of technical terms (useTerms.ts). */
   termGlossary: TermGlossary | null;
+  /** The imported scholars (useScholars.ts). */
+  scholarship: Scholarship | null;
   biographyAvailable: boolean;
   withSelection: (action: SelectionActionId, act: (anchor: SelectionAnchor) => void) => void;
-  setBiography: Dispatch<SetStateAction<{ selection: string; anchor: HTMLElement } | null>>;
+  setBiography: Dispatch<SetStateAction<BiographyAsked | null>>;
   runTranslate: (anchor: SelectionAnchor) => Promise<void>;
   sources: ReturnType<typeof useSources>;
   setActiveCardId: Dispatch<SetStateAction<string | null>>;
@@ -109,7 +114,7 @@ export function ReaderSheets({
   blocks: Block[];
   requestGloss: ReturnType<typeof useWordLookup>['requestGloss'];
   marks: ReturnType<typeof useMarks>;
-  biography: { selection: string; anchor: HTMLElement } | null;
+  biography: BiographyAsked | null;
   lookup: ReturnType<typeof useWordLookup>['lookup'];
   gloss: ReturnType<typeof useWordLookup>['gloss'];
   setLookup: ReturnType<typeof useWordLookup>['setLookup'];
@@ -151,13 +156,13 @@ export function ReaderSheets({
     busy: translator.busy,
     dictionaryAvailable: dictionary !== null,
     meaningAvailable,
-    biographyAvailable,
+    biographyAvailable: biographyAvailable || scholarship !== null,
     term,
   });
   const actionFor: Record<SelectionActionId, (anchor: SelectionAnchor) => void> = {
     biography: (anchor) => {
       const element = blockElementFor(anchor.startBlockId);
-      if (element) setBiography({ selection: anchor.sourceText, anchor: element });
+      if (element) setBiography({ selection: anchor.sourceText, anchor: element, scholars: scholarsAt(scholarship, blocks, anchor) });
     },
     translate: (anchor) => void runTranslate(anchor),
     sources: (anchor) => {
@@ -200,6 +205,7 @@ export function ReaderSheets({
       {biography && (
         <BiographySheet
           selection={biography.selection}
+          scholars={biography.scholars}
           anchor={biography.anchor}
           onClose={() => setBiography(null)}
         />

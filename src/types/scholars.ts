@@ -64,6 +64,14 @@ export interface ScholarSource {
   covers: string;
 }
 
+/** The file's content as stored: one row, since a selection is looked for among all names. */
+export interface ScholarsRecord {
+  t: 'scholars';
+  scholars: Scholar[];
+  names: ScholarName[];
+  sources: Record<string, ScholarSource>;
+}
+
 /**
  * A name as the books write it, and whose it is.
  *

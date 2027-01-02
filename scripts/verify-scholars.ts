@@ -1,10 +1,14 @@
 // Which scholar a name in a paragraph means (src/qul/scholars.ts,
-// docs/plans/scholars.md). Every sentence and every man here is invented; only
+// docs/plans/scholars.md), and the import of their file (src/qul/scholarsFile.ts). Every sentence and every man here is invented; only
 // the names of three caliphs are real, for the rule about the caliphs in a row.
+//
+// What the reader shows is driven by scripts/verify-scholars.mjs, which the same
+// command runs after this.
 //
 //   npm run verify:scholars
 
 import type { Scholar, ScholarName } from '../src/types';
+import { memory } from './memoryQul';
 import { buildScholarIndex, ownName, scholarsIn, scholarsOfSelection } from '../src/qul/scholars';
 
 let failed = 0;
@@ -113,6 +117,59 @@ check('the sure man first', asked('الجبلي في كتاب له عن الوا
 check('a man named twice is given once', asked('ابن العصفور ونقل ذلك الجبلي في كتاب له عن').length, 2);
 check('a longer selection is a passage', asked(text), []);
 check('nothing in a space or an empty text', [scholarsOfSelection(text, 3, 4, index), scholarsIn('', index)], [[], []]);
+
+// The file.
+const { bornText, commitScholars, diedText, inspectScholars, labelsText, loadScholars, teachersOf, whoText, worksOf } = await import('../src/qul/scholarsFile');
+const { commitPrivate, privateResource, removePrivate } = await import('../src/qul/privateFile');
+const { ShareStorageAdapter } = await import('../src/share/ShareStorageAdapter');
+const work = (title: string, mark?: number) => ({ title, arabic: 'كتاب', english: '', about: '', source: 'invented', ...(mark ? { mark } : {}) });
+const teacher: Scholar = { ...man('teacher', 'معلم بن كاتب'), died: { ah: 250, ce: 864 } };
+const late: Scholar = { ...man('late', 'متأخر بن كاتب'), died: { ah: 400, ce: 1009, circa: true }, teachers: [{ id: 'teacher' }], school: { labels: ['First', 'Second'], how: 'changed' } };
+const early: Scholar = { ...man('early', 'مبكر بن كاتب'), teachers: [{ id: 'teacher' }, { id: 'late', mark: '^' }], works: [work('sound'), work('doubted', 2), work('known', 1)] };
+const file = (changes: Record<string, unknown> = {}) => JSON.stringify({
+  format: 'torjuman-scholars', version: 1, credit: { name: 'Invented author', site: 'example.org', url: 'https://example.org/' }, made: '2026-01-02',
+  sources: { invented: { citation: 'Invented book', url: 'https://example.org/1', covers: '' } }, scholars: [teacher, late, early],
+  names: [{ text: 'المعلم', level: 'clear', men: ['teacher'] }], ...changes,
+});
+const inspect = (content: string) => inspectScholars(content, 'invented.json', content.length);
+const refused = (content: string) => {
+  try {
+    inspect(content);
+    return 'taken';
+  } catch (error) {
+    return (error as Error).message;
+  }
+};
+check('not JSON', refused('{'), 'That file is not JSON.');
+check('another file', refused(file({ format: 'torjuman-terms' })), 'That is not a scholars file. The one to choose is made by "npm run scholars".');
+check('a later version', refused(file({ version: 2 })), 'That scholars file is of another version than this app reads.');
+check('damaged files', [
+  file({ scholars: [] }), file({ scholars: [{ ...teacher, died: undefined }] }), file({ scholars: [{ ...teacher, teachers: ['late'] }] }), file({ sources: { invented: 1 } }),
+  file({ names: [{ text: 'المعلم', level: 'sure', men: ['teacher'] }] }), file({ credit: { name: 'Invented author', site: 'example.org', url: 'javascript:alert(1)' } }),
+].map(refused), Array(6).fill('That scholars file is damaged: a part of it is missing.'));
+
+const { storage, rows, resources } = memory();
+check('no file: no scholars', await loadScholars(storage), null);
+await commitScholars(storage, inspect(file()));
+await commitScholars(storage, inspect(file({ made: '2026-02-03' })));
+const loaded = await loadScholars(storage);
+check('imported twice: one copy, the later', [resources.size, rows.size, [...resources.values()][0].madeAt], [1, 1, '2026-02-03']);
+check('read back: the author, and a listed name', [loaded?.credit.name, loaded && scholarsIn('كتاب المعلم', loaded.index).map((hit) => hit.men[0])], ['Invented author', ['teacher']]);
+check('students, the earliest first', loaded?.students.get('teacher')?.map(({ id }) => id), ['early', 'late']);
+check('a teacher with an unexplained mark is not named, nor is he given a student', [teachersOf(early), loaded?.students.has('late')], [['teacher'], false]);
+check('a doubted work is left out', worksOf(early).map(({ title }) => title), ['sound', 'known']);
+await commitPrivate(storage, { kind: 'terms', name: '', fileName: '', byteSize: 0, entryCount: 0 }, []);
+const shared = new ShareStorageAdapter({ blocks: [], pageMeta: [], sourceBook: {}, resolved: { narrators: [], hadiths: [] } } as unknown as ConstructorParameters<typeof ShareStorageAdapter>[0], storage);
+check('a shared view on a device that has the file: no scholars', [await shared.listQulResources(), await loadScholars(shared)], [[], null]);
+await removePrivate(storage, 'scholars');
+const left = await storage.listQulResources();
+check('removed: none of it is left, and the other private file stays', [privateResource(left, 'scholars'), rows.size, left.map(({ kind }) => kind)], [null, 0, ['terms']]);
+
+// What is said of a man.
+check('school and death', [whoText(teacher), whoText(late)], ['School not stated · died 250 AH / 864', 'First, then Second · died about 400 AH / 1009']);
+check('a disputed label', labelsText({ labels: ['One', 'Other'], how: 'disputed' }), 'Disputed: One or Other');
+const known = { ...teacher, died: { ah: 250, ce: 864, flourished: true as const } };
+check('a year he was alive in is not his death, and no birth is made up', [diedText(known), bornText(known), bornText({ ...known, born: { ah: 200, ce: 815 } })], ['alive in 250 AH / 864', null, 'Born 200 AH / 815']);
 
 console.log(`${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

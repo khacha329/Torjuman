@@ -114,9 +114,9 @@ export function QuranSheet({
         surah,
         quran,
         english,
-        // Not the attributes or the terms: no compilation is made from them, so
+        // Not the private files' (attributes, terms, scholars): no compilation is made from them, so
         // installing them must not drop the ones already made.
-        resourceIds: resources.filter(({ kind }) => kind !== 'attributes' && kind !== 'terms').map((resource) => resource.id),
+        resourceIds: resources.filter(({ kind }) => kind !== 'attributes' && kind !== 'terms' && kind !== 'scholars').map((resource) => resource.id),
       });
 
       const verse = await fetchVerse(http, storage, ayahKey, {
